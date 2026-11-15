@@ -11,6 +11,18 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 import ru.fet1sov.akinorev.data.remote.dto.ApiEnvelope
 import ru.fet1sov.akinorev.data.remote.dto.AuthPayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.ConversationDraftDto
+import ru.fet1sov.akinorev.data.remote.dto.ConversationListDto
+import ru.fet1sov.akinorev.data.remote.dto.ConversationPayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.DraftRequest
+import ru.fet1sov.akinorev.data.remote.dto.DraftListDto
+import ru.fet1sov.akinorev.data.remote.dto.EditMessageRequest
+import ru.fet1sov.akinorev.data.remote.dto.MessageHistoryDto
+import ru.fet1sov.akinorev.data.remote.dto.MessagePayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.MessagePinDto
+import ru.fet1sov.akinorev.data.remote.dto.MessageReactionRequest
+import ru.fet1sov.akinorev.data.remote.dto.MessageReactionsDto
+import ru.fet1sov.akinorev.data.remote.dto.RequestConversationRequest
 import ru.fet1sov.akinorev.data.remote.dto.CatalogGamePayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.CatalogGamesPayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.CatalogGenresPayloadDto
@@ -345,5 +357,77 @@ interface AcinorevApi {
     suspend fun deleteEmoji(
         @Path("id") id: String,
     ): Response<ApiEnvelope<EmojiDeletedDto>>
+
+    @GET("messages")
+    suspend fun getConversations(): Response<ApiEnvelope<ConversationListDto>>
+
+    @GET("messages/{id}")
+    suspend fun getMessages(
+        @Path("id") id: String,
+        @Query("limit") limit: Int,
+        @Query("before") before: String? = null,
+    ): Response<ApiEnvelope<MessageHistoryDto>>
+
+    @POST("messages/request")
+    suspend fun requestConversation(
+        @Body body: RequestConversationRequest,
+    ): Response<ApiEnvelope<ConversationPayloadDto>>
+
+    @POST("messages/{id}/accept")
+    suspend fun acceptConversation(
+        @Path("id") id: String,
+    ): Response<ApiEnvelope<ConversationPayloadDto>>
+
+    @DELETE("messages/{id}")
+    suspend fun deleteConversation(
+        @Path("id") id: String,
+    ): Response<ApiEnvelope<ConversationPayloadDto>>
+
+    @PUT("messages/{id}/{msgId}")
+    suspend fun editMessage(
+        @Path("id") id: String,
+        @Path("msgId") msgId: String,
+        @Body body: EditMessageRequest,
+    ): Response<ApiEnvelope<MessagePayloadDto>>
+
+    @DELETE("messages/{id}/{msgId}")
+    suspend fun deleteMessage(
+        @Path("id") id: String,
+        @Path("msgId") msgId: String,
+    ): Response<ApiEnvelope<MessagePayloadDto>>
+
+    @PUT("messages/{id}/{msgId}/pin")
+    suspend fun pinMessage(
+        @Path("id") id: String,
+        @Path("msgId") msgId: String,
+    ): Response<ApiEnvelope<MessagePinDto>>
+
+    @DELETE("messages/{id}/{msgId}/pin")
+    suspend fun unpinMessage(
+        @Path("id") id: String,
+        @Path("msgId") msgId: String,
+    ): Response<ApiEnvelope<MessagePinDto>>
+
+    @PUT("messages/{id}/{msgId}/reaction")
+    suspend fun addReaction(
+        @Path("id") id: String,
+        @Path("msgId") msgId: String,
+        @Body body: MessageReactionRequest,
+    ): Response<ApiEnvelope<MessageReactionsDto>>
+
+    @DELETE("messages/{id}/{msgId}/reaction")
+    suspend fun removeReaction(
+        @Path("id") id: String,
+        @Path("msgId") msgId: String,
+    ): Response<ApiEnvelope<MessageReactionsDto>>
+
+    @GET("messages/drafts")
+    suspend fun getDrafts(): Response<ApiEnvelope<DraftListDto>>
+
+    @PUT("messages/drafts/{id}")
+    suspend fun saveDraft(
+        @Path("id") id: String,
+        @Body body: DraftRequest,
+    ): Response<ApiEnvelope<ConversationDraftDto>>
 }
 

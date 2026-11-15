@@ -1194,17 +1194,32 @@ class DefaultMessengerSession(
             }
             return@withLock cached
         }
-        val custody = when (val result = authRepository.fetchKeyCustody()) {
-            is AuthResult.Success -> result.value
-            is AuthResult.Failure -> return@withLock null
+        val custodyPrivateKey = when (val result = authRepository.fetchKeyCustody()) {
+            is AuthResult.Success -> result.value.privateKey?.takeIf { it.isNotBlank() }
+            is AuthResult.Failure -> null
         }
-        val privateJwk = custody.privateKey?.takeIf { it.isNotBlank() } ?: return@withLock null
+        val privateJwk = custodyPrivateKey ?: bootstrapKeyPair() ?: return@withLock null
         val publicJwk = crypto.publicJwkFromPrivate(privateJwk)
         if (publicJwk.isBlank()) return@withLock null
         val material = E2eKeyMaterial(privateJwk = privateJwk, publicJwk = publicJwk)
         keyStore.write(userId, material)
         runCatching { authRepository.updateProfile(dhPubKey = publicJwk) }
         material
+    }
+
+    private suspend fun bootstrapKeyPair(): String? {
+        val generated = crypto.generateKeyPair()
+        return when (
+            val result = authRepository.depositKeyCustody(
+                privateKey = generated.privateJwk,
+                dhPubKey = generated.publicJwk,
+            )
+        ) {
+            is AuthResult.Success -> result.value.privateKey?.takeIf { it.isNotBlank() }
+                ?: generated.privateJwk
+
+            is AuthResult.Failure -> null
+        }
     }
 
     private data class PendingSend(

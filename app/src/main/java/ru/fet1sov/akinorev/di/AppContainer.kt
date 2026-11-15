@@ -1,6 +1,7 @@
 ﻿package ru.fet1sov.akinorev.di
 
 import android.content.Context
+import android.os.BatteryManager
 import ru.fet1sov.akinorev.BuildConfig
 import ru.fet1sov.akinorev.data.auth.AuthRepository
 import ru.fet1sov.akinorev.data.auth.DefaultAuthRepository
@@ -18,6 +19,13 @@ import ru.fet1sov.akinorev.data.files.ContentResolverImageFileSource
 import ru.fet1sov.akinorev.data.files.ImageFileSource
 import ru.fet1sov.akinorev.data.library.DefaultLibraryRepository
 import ru.fet1sov.akinorev.data.library.LibraryRepository
+import ru.fet1sov.akinorev.data.messages.ChatCrypto
+import ru.fet1sov.akinorev.data.messages.DefaultMessagesRepository
+import ru.fet1sov.akinorev.data.messages.DefaultMessengerSession
+import ru.fet1sov.akinorev.data.messages.MessagesRepository
+import ru.fet1sov.akinorev.data.messages.MessengerSession
+import ru.fet1sov.akinorev.data.messages.SharedPreferencesE2eKeyStore
+import ru.fet1sov.akinorev.data.messages.E2eKeyStore
 import ru.fet1sov.akinorev.data.navigation.InMemoryNavigationRepository
 import ru.fet1sov.akinorev.data.navigation.NavigationRepository
 import ru.fet1sov.akinorev.data.notifications.DefaultNotificationPreferencesRepository
@@ -59,6 +67,8 @@ interface AppContainer {
     val appSettingsRepository: AppSettingsRepository
     val realtimeSocket: RealtimeSocket
     val pushRegistrar: PushRegistrar
+    val messagesRepository: MessagesRepository
+    val messengerSession: MessengerSession
 }
 
 class DefaultAppContainer(
@@ -191,5 +201,36 @@ class DefaultAppContainer(
                 client = apiClient,
             ),
         )
+    }
+
+    private val e2eKeyStore: E2eKeyStore by lazy {
+        SharedPreferencesE2eKeyStore(applicationContext)
+    }
+
+    override val messagesRepository: MessagesRepository by lazy {
+        DefaultMessagesRepository(
+            api = networkModule.api,
+            client = apiClient,
+        )
+    }
+
+    override val messengerSession: MessengerSession by lazy {
+        DefaultMessengerSession(
+            repository = messagesRepository,
+            cdnApi = networkModule.cdnApi,
+            authRepository = authRepository,
+            realtimeSocket = realtimeSocket,
+            keyStore = e2eKeyStore,
+            crypto = ChatCrypto(),
+            httpClient = networkModule.httpClient,
+            batteryLevel = ::currentBatteryLevel,
+        )
+    }
+
+    private fun currentBatteryLevel(): Int? {
+        val manager = applicationContext.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+            ?: return null
+        val level = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        return level.takeIf { it in 0..100 }
     }
 }

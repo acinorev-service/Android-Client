@@ -246,7 +246,6 @@ class MessagesViewModel(
             }
         val requests = conversations
             .filter { it.isPending }
-            .filterNot { it.isIncoming && conversationBlockedFor(conversation = it, myId = myId) }
             .map { conversation ->
                 RequestListUi(
                     id = conversation.id,
@@ -268,9 +267,6 @@ class MessagesViewModel(
             )
         }
     }
-
-    private fun conversationBlockedFor(conversation: Conversation, myId: String): Boolean =
-        conversation.blockState != ConversationBlockState.None && myId.isNotBlank()
 
     private fun toChatUi(
         conversation: Conversation,

@@ -112,7 +112,12 @@ fun ChatScreen(
 
                 is ChatEffect.ScrollToMessage -> {
                     val index = uiState.feed.indexOfFirst { it.key == effect.messageId }
-                    if (index >= 0) listState.animateScrollToItem(index)
+                    if (index >= 0) {
+                        listState.animateScrollToItem(index)
+                    } else if (uiState.feed.isNotEmpty()) {
+                        listState.animateScrollToItem(uiState.feed.lastIndex)
+                    }
+                    unreadWhileScrolled = 0
                 }
 
                 ChatEffect.Close -> onBack()

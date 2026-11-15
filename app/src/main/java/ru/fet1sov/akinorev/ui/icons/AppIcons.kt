@@ -56,6 +56,9 @@ enum class AppIconKind {
     Lock,
     Check,
     Send,
+    ArrowDown,
+    Reply,
+    Battery,
 }
 
 @Composable
@@ -123,6 +126,9 @@ private fun AppIconKind.toVector(): ImageVector? = when (this) {
     AppIconKind.Lock -> AppIcons.Lock
     AppIconKind.Check -> AppIcons.Check
     AppIconKind.Send -> AppIcons.Send
+    AppIconKind.ArrowDown -> AppIcons.ArrowDown
+    AppIconKind.Reply -> AppIcons.Reply
+    AppIconKind.Battery -> AppIcons.Battery
     AppIconKind.Home,
     AppIconKind.Logotype,
     -> null
@@ -459,6 +465,44 @@ object AppIcons {
         vector(
             viewport = 24f,
             VectorShape("M2.01 21L23 12 2.01 3l-.03 7 15.015 2L1.98 14l.03 7z"),
+        )
+    }
+
+    val ArrowDown: ImageVector by lazy {
+        vector(
+            viewport = 24f,
+            VectorShape(
+                "M12 19.5C11.6023 19.5 11.2208 19.3417 10.9395 19.0604L3.51451 11.6437" +
+                    "C3.2333 11.3625 3.07533 10.981 3.07533 10.5833C3.07533 10.1855 3.2333 9.80408 " +
+                    "3.51451 9.52287C3.7958 9.24166 4.17725 9.08369 4.575 9.08369C4.97275 9.08369 " +
+                    "5.35421 9.24166 5.6355 9.52287L12 15.8871L18.3745 9.52287C18.6557 9.24166 " +
+                    "19.0372 9.08369 19.4349 9.08369C19.8327 9.08369 20.2141 9.24166 20.4954 9.52287" +
+                    "C20.7766 9.80408 20.9345 10.1855 20.9345 10.5833C20.9345 10.981 20.7766 11.3625 " +
+                    "20.4954 11.6437L13.0704 19.0604C12.7892 19.3417 12.4077 19.5 12.01 19.5H12Z",
+            ),
+        )
+    }
+
+    val Reply: ImageVector by lazy {
+        vector(
+            viewport = 32f,
+            VectorShape(
+                "M3.488 15.136q0 0.96 0.8 1.472l10.72 7.136q0.416 0.288 0.896 0.32t0.928-0.224 " +
+                    "0.704-0.672 0.256-0.896v-3.584q3.456 0 6.208 1.984t3.872 5.152q0.64-1.792 " +
+                    "0.64-3.552 0-2.912-1.44-5.376t-3.904-3.904-5.376-1.44v-3.584q0-0.48-0.256-0.896" +
+                    "t-0.704-0.672-0.928-0.224-0.896 0.32l-10.72 7.136q-0.8 0.512-0.8 1.504z",
+            ),
+        )
+    }
+
+    val Battery: ImageVector by lazy {
+        vector(
+            viewport = 64f,
+            VectorShape(
+                "M60 20h-4v-4.031c0-2.211-1.789-4-4-4H4c-2.211 0-4 1.789-4 4V48c0 2.211 1.789 4 4 4" +
+                    "h48c2.211 0 4-1.789 4-4v-4h4c2.211 0 4-1.789 4-4V24c0-2.211-1.789-4-4-4z" +
+                    "M32 40H12V24h28L32 40z",
+            ),
         )
     }
 }

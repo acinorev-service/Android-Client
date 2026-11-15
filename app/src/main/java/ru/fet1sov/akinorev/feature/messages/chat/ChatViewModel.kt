@@ -65,15 +65,18 @@ class ChatViewModel(
     private val pendingImages = MutableStateFlow<List<PendingImage>>(emptyList())
     private val selectedIds = MutableStateFlow<Set<String>>(emptySet())
     private val emojisState = MutableStateFlow<List<Emoji>>(emptyList())
+    private val emojiUrlsState = MutableStateFlow<Map<String, String>>(emptyMap())
     private val forwardingMessages = mutableListOf<String>()
     private var emojisLoading = false
 
     val emojis: StateFlow<List<Emoji>> = emojisState.asStateFlow()
+    val emojiUrls: StateFlow<Map<String, String>> = emojiUrlsState.asStateFlow()
 
     private var draftJob: Job? = null
     private var draftOwnerText: String = ""
     private var draftRestored = false
     private var watchingUsername: String = ""
+    private var renderedWindow = RenderChunk
 
     init {
         viewModelScope.launch { session.conversations.collect { rebuild() } }
@@ -97,7 +100,13 @@ class ChatViewModel(
         }
         viewModelScope.launch { session.hasOlder.collect { rebuild() } }
         viewModelScope.launch { session.isLoadingHistory.collect { loading ->
+            if (loading) {
+                renderedWindow = RenderChunk
+            } else {
+                renderedWindow = maxOf(renderedWindow, currentMessages().size)
+            }
             mutableUiState.update { it.copy(isLoadingHistory = loading) }
+            rebuild()
         } }
         viewModelScope.launch { session.isLoadingOlder.collect { loading ->
             mutableUiState.update { it.copy(isLoadingOlder = loading) }
@@ -113,6 +122,11 @@ class ChatViewModel(
                 if (event.type == PresenceEventType) {
                     onPresence(event.payload as? JsonObject ?: return@collect)
                 }
+            }
+        }
+        viewModelScope.launch {
+            session.messages.collect { state ->
+                resolveEmojiUrls(state[conversationId].orEmpty())
             }
         }
         viewModelScope.launch {
@@ -138,6 +152,24 @@ class ChatViewModel(
     fun loadOlderMessages() {
         if (mutableUiState.value.isLoadingOlder || !mutableUiState.value.hasOlder) return
         viewModelScope.launch { session.loadOlderMessages(conversationId) }
+    }
+
+    fun expandRenderWindow() {
+        val messages = currentMessages()
+        if (renderedWindow < messages.size) {
+            renderedWindow = minOf(messages.size, renderedWindow + RenderChunk)
+            rebuild()
+            return
+        }
+        if (mutableUiState.value.isLoadingOlder) return
+        if (session.hasOlder.value[conversationId] != true) return
+        viewModelScope.launch {
+            val before = currentMessages().size
+            session.loadOlderMessages(conversationId)
+            val added = currentMessages().size - before
+            renderedWindow += maxOf(RenderChunk, added)
+            rebuild()
+        }
     }
 
     fun onVisibleMessage(messageId: String) {
@@ -571,7 +603,12 @@ class ChatViewModel(
         val header = conversation?.let {
             toHeader(it, presence, typing)
         }
-        val feed = buildFeed(messages, conversation, myId, selected)
+        val feed = buildFeed(
+            messages = messages.takeLast(renderedWindow.coerceAtLeast(1)),
+            conversation = conversation,
+            myId = myId,
+            selected = selected,
+        )
         val pinnedUi = pinnedMessages.map { toMessageUi(it, conversation, myId, selected) }
 
         val selectedMessages = messages.filter { it.id in selected }
@@ -739,6 +776,26 @@ class ChatViewModel(
         }
     }
 
+    private fun resolveEmojiUrls(messages: List<DmMessage>) {
+        if (messages.isEmpty()) return
+        val names = buildSet {
+            messages.forEach { message ->
+                EmojiNameMarker.findAll(message.text).forEach { match -> add(match.groupValues[1]) }
+                message.quote?.text?.let { quote ->
+                    EmojiNameMarker.findAll(quote).forEach { match -> add(match.groupValues[1]) }
+                }
+            }
+        }
+        val missing = names - emojiUrlsState.value.keys
+        if (missing.isEmpty()) return
+        viewModelScope.launch {
+            val resolved = emojisRepository.resolveUrls(missing)
+            if (resolved.isNotEmpty()) {
+                emojiUrlsState.value = emojiUrlsState.value + resolved
+            }
+        }
+    }
+
     private fun watchPresence(username: String) {
         if (username.isBlank()) return
         val frame = buildJsonObject {
@@ -786,6 +843,7 @@ class ChatViewModel(
         private const val DraftSaveDelayMillis = 700L
         private const val LowBatteryThreshold = 25
         private const val EmojiPageSize = 48
+        private const val RenderChunk = 40
 
         fun factory(conversationId: String): ViewModelProvider.Factory = viewModelFactory {
             initializer {
@@ -808,6 +866,7 @@ private fun parseIsoMillis(value: String): Long? =
         ?: runCatching { Instant.parse(value).toEpochMilli() }.getOrNull()
 
 private val ImageMarkerPattern = Regex("\\[\\[img:\\d+]]")
+private val EmojiNameMarker = Regex(":([a-zA-Z0-9_]{1,32}):")
 
 private fun stripImageMarkers(text: String): String =
     text.replace(ImageMarkerPattern, "").trim()

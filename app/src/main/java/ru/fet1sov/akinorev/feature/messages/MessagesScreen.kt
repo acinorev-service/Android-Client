@@ -68,7 +68,7 @@ import java.time.ZoneId
 
 @Composable
 fun MessagesScreen(
-    onOpenProfile: (String) -> Unit,
+    onOpenConversation: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: MessagesViewModel = viewModel(factory = MessagesViewModel.Factory),
 ) {
@@ -90,43 +90,16 @@ fun MessagesScreen(
             modifier = modifier,
         )
 
-        else -> AnimatedContent(
-            targetState = uiState.activeConversationId,
-            modifier = modifier.fillMaxSize(),
-            transitionSpec = {
-                if (targetState != null) {
-                    (slideInHorizontally(tween(260)) { it } + fadeIn(tween(180)))
-                        .togetherWith(slideOutHorizontally(tween(220)) { -it / 6 } + fadeOut(tween(160)))
-                } else {
-                    (slideInHorizontally(tween(240)) { -it / 6 } + fadeIn(tween(180)))
-                        .togetherWith(slideOutHorizontally(tween(220)) { it } + fadeOut(tween(160)))
-                }
-            },
-            label = "messages-content",
-        ) { conversationId ->
-            if (conversationId == null) {
-                MessagesList(
-                    uiState = uiState,
-                    palette = palette,
-                    onOpenConversation = viewModel::openConversation,
-                    onSelectPanel = viewModel::selectPanel,
-                    onOpenRequestDialog = viewModel::openRequestDialog,
-                    onAcceptRequest = viewModel::acceptRequest,
-                    onRejectRequest = viewModel::rejectRequest,
-                )
-            } else {
-                val chatViewModel: ChatViewModel = viewModel(
-                    key = "chat-$conversationId",
-                    factory = ChatViewModel.factory(conversationId),
-                )
-                ChatScreen(
-                    conversationId = conversationId,
-                    onBack = viewModel::closeConversation,
-                    onOpenProfile = onOpenProfile,
-                    chatViewModel = chatViewModel,
-                )
-            }
-        }
+        else -> MessagesList(
+            uiState = uiState,
+            palette = palette,
+            onOpenConversation = onOpenConversation,
+            onSelectPanel = viewModel::selectPanel,
+            onOpenRequestDialog = viewModel::openRequestDialog,
+            onAcceptRequest = viewModel::acceptRequest,
+            onRejectRequest = viewModel::rejectRequest,
+            modifier = modifier,
+        )
     }
 
     if (uiState.isRequestDialogOpen) {
@@ -159,8 +132,9 @@ private fun MessagesList(
     onOpenRequestDialog: () -> Unit,
     onAcceptRequest: (String) -> Unit,
     onRejectRequest: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = modifier.fillMaxSize()) {
         MessagesHeader(palette = palette, onNewRequest = onOpenRequestDialog)
         MessagesTabs(
             panel = uiState.panel,
@@ -362,7 +336,6 @@ private fun ChatRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .background(if (chat.isActive) palette.bar else Color.Transparent)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

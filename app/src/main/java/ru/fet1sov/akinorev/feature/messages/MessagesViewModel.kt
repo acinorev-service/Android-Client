@@ -120,21 +120,6 @@ class MessagesViewModel(
         mutableUiState.update { it.copy(panel = panel) }
     }
 
-    fun openConversation(conversationId: String) {
-        mutableUiState.update { state ->
-            state.copy(activeConversationId = conversationId, panel = MessagesPanel.Chats)
-        }
-        session.setActiveConversation(conversationId)
-        rebuild()
-        viewModelScope.launch { session.openConversation(conversationId) }
-    }
-
-    fun closeConversation() {
-        mutableUiState.update { it.copy(activeConversationId = null) }
-        session.setActiveConversation(null)
-        rebuild()
-    }
-
     fun openRequestDialog() {
         requestedUsername = ""
         mutableUiState.update {
@@ -195,10 +180,6 @@ class MessagesViewModel(
     fun confirmDeleteConversation() {
         val target = mutableUiState.value.deleteTargetId ?: return
         mutableUiState.update { it.copy(isDeleteDialogOpen = false, deleteTargetId = null) }
-        if (mutableUiState.value.activeConversationId == target) {
-            mutableUiState.update { it.copy(activeConversationId = null) }
-            session.setActiveConversation(null)
-        }
         viewModelScope.launch { session.deleteConversation(target) }
     }
 
@@ -229,7 +210,6 @@ class MessagesViewModel(
         val typing = session.typing.value
         val drafts = session.drafts.value
         val presence = presenceByUsername.value
-        val activeId = mutableUiState.value.activeConversationId
         val myId = session.currentUserId.orEmpty()
 
         val chats = conversations
@@ -241,7 +221,6 @@ class MessagesViewModel(
                     lastMessage = messages[conversation.id]?.lastOrNull(),
                     typing = typing[conversation.id] == true,
                     draft = drafts[conversation.id].orEmpty(),
-                    activeId = activeId,
                 )
             }
         val requests = conversations
@@ -274,7 +253,6 @@ class MessagesViewModel(
         lastMessage: DmMessage?,
         typing: Boolean,
         draft: String,
-        activeId: String?,
     ): ChatListUi {
         val online = presence?.online ?: false
         val preview = lastMessage?.text?.let(::stripImageMarkers).orEmpty()
@@ -302,7 +280,6 @@ class MessagesViewModel(
             isSubscribed = conversation.peerIsSubscribed,
             nameColor = conversation.peerNameColor,
             nameAnimation = conversation.peerNameAnimation,
-            isActive = activeId == conversation.id,
         )
     }
 

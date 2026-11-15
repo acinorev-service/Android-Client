@@ -40,6 +40,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,6 +50,7 @@ import ru.fet1sov.akinorev.R
 import ru.fet1sov.akinorev.model.DmReaction
 import ru.fet1sov.akinorev.model.Emoji
 import ru.fet1sov.akinorev.model.MessageDelivery
+import ru.fet1sov.akinorev.ui.components.EmojiRichText
 import ru.fet1sov.akinorev.ui.components.RemoteImage
 import ru.fet1sov.akinorev.ui.components.UserAvatar
 import ru.fet1sov.akinorev.ui.components.resolveMediaUrl
@@ -65,6 +67,7 @@ fun ChatBubble(
     palette: NavigationPalette,
     selectionMode: Boolean,
     pickerEmojis: List<Emoji>,
+    emojiUrls: Map<String, String>,
     imageLoader: suspend (Int) -> ByteArray?,
     onLongPress: () -> Unit,
     onTap: () -> Unit,
@@ -179,6 +182,7 @@ fun ChatBubble(
                         QuoteBlock(
                             ui = ui,
                             contentColor = contentColor,
+                            emojiUrls = emojiUrls,
                             onClick = {
                                 if (ui.quoteMessageId.isNotBlank()) onQuoteJump(ui.quoteMessageId)
                             },
@@ -187,11 +191,17 @@ fun ChatBubble(
                     }
 
                     if (ui.text.isNotBlank()) {
-                        Text(
+                        EmojiRichText(
                             text = ui.text,
-                            color = contentColor,
-                            fontSize = 15.sp,
-                            lineHeight = 20.sp,
+                            emojiUrls = emojiUrls,
+                            style = TextStyle(
+                                color = contentColor,
+                                fontSize = 15.sp,
+                                lineHeight = 20.sp,
+                            ),
+                            maxLines = Int.MAX_VALUE,
+                            overflow = TextOverflow.Clip,
+                            emojiSize = 18.sp,
                         )
                     }
 
@@ -291,6 +301,7 @@ private fun ForwardedHeader(
 private fun QuoteBlock(
     ui: ChatMessageUi,
     contentColor: Color,
+    emojiUrls: Map<String, String>,
     onClick: () -> Unit,
 ) {
     Column(
@@ -315,13 +326,17 @@ private fun QuoteBlock(
             if (ui.quoteHasImage) stringResource(R.string.messages_image_placeholder) else ""
         }
         if (body.isNotBlank()) {
-            Text(
+            EmojiRichText(
                 text = body,
-                color = contentColor.copy(alpha = 0.8f),
-                fontSize = 13.sp,
-                lineHeight = 17.sp,
+                emojiUrls = emojiUrls,
+                style = TextStyle(
+                    color = contentColor.copy(alpha = 0.8f),
+                    fontSize = 13.sp,
+                    lineHeight = 17.sp,
+                ),
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
+                emojiSize = 15.sp,
             )
         }
     }

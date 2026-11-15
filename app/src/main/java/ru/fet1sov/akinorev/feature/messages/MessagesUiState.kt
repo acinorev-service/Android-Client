@@ -25,7 +25,6 @@ data class ChatListUi(
     val isSubscribed: Boolean,
     val nameColor: String,
     val nameAnimation: String,
-    val isActive: Boolean,
 )
 
 data class RequestListUi(
@@ -47,7 +46,6 @@ data class MessagesUiState(
     val chats: List<ChatListUi> = emptyList(),
     val requests: List<RequestListUi> = emptyList(),
     val incomingRequests: Int = 0,
-    val activeConversationId: String? = null,
     val isRequestDialogOpen: Boolean = false,
     val isRequestSending: Boolean = false,
     val requestUsername: String = "",

@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
 import ru.fet1sov.akinorev.R
 import ru.fet1sov.akinorev.ui.components.ProfileName
@@ -69,11 +70,15 @@ fun ChatScreen(
     conversationId: String,
     onBack: () -> Unit,
     onOpenProfile: (String) -> Unit,
-    chatViewModel: ChatViewModel,
     modifier: Modifier = Modifier,
+    chatViewModel: ChatViewModel = viewModel(
+        key = "chat-$conversationId",
+        factory = ChatViewModel.factory(conversationId),
+    ),
 ) {
     val uiState by chatViewModel.uiState.collectAsStateWithLifecycle()
     val emojis by chatViewModel.emojis.collectAsStateWithLifecycle()
+    val emojiUrls by chatViewModel.emojiUrls.collectAsStateWithLifecycle()
     val palette = navigationPalette()
     val context = LocalContext.current
     val listState = rememberLazyListState()
@@ -155,7 +160,7 @@ fun ChatScreen(
 
     LaunchedEffect(listState) {
         snapshotFlow { listState.firstVisibleItemIndex }
-            .collect { index -> if (index <= 1) chatViewModel.loadOlderMessages() }
+            .collect { index -> if (index <= 1) chatViewModel.expandRenderWindow() }
     }
 
     LaunchedEffect(listState, feedSize) {
@@ -276,6 +281,7 @@ fun ChatScreen(
                                 palette = palette,
                                 selectionMode = uiState.selectionMode,
                                 pickerEmojis = emojis,
+                                emojiUrls = emojiUrls,
                                 imageLoader = { index ->
                                     chatViewModel.loadImage(item.message.id, index)
                                 },
@@ -346,8 +352,6 @@ fun ChatScreen(
                 onRemoveImage = chatViewModel::removePendingImage,
             )
         }
-
-        Spacer(modifier = Modifier.navigationBarsPadding())
     }
 
     openedImage?.let { image ->

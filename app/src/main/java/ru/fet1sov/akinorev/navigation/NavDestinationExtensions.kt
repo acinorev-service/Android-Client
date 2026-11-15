@@ -3,6 +3,7 @@ package ru.fet1sov.akinorev.navigation
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import ru.fet1sov.akinorev.model.CommunityDestination
+import ru.fet1sov.akinorev.model.ChatDestination
 import ru.fet1sov.akinorev.model.CreateDestination
 import ru.fet1sov.akinorev.model.EmojiCreateDestination
 import ru.fet1sov.akinorev.model.EmojisDestination
@@ -23,6 +24,7 @@ fun NavDestination.toTopLevelDestination(): TopLevelDestination? = when {
     hasRoute<MenuDestination>() -> MenuDestination
     hasRoute<GamesDestination>() -> GamesDestination
     hasRoute<PlayDestination>() -> null
+    hasRoute<ChatDestination>() -> null
     hasRoute<NotificationsDestination>() -> MenuDestination
     hasRoute<CommunityDestination>() -> MenuDestination
     hasRoute<EmojisDestination>() -> MenuDestination

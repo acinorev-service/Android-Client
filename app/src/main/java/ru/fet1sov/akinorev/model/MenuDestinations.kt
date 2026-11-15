@@ -34,3 +34,11 @@ data class ProfileDestination(
     val path: String
         get() = "/profile/$username"
 }
+
+@Serializable
+data class ChatDestination(
+    val conversationId: String,
+) {
+    val path: String
+        get() = "/messages/$conversationId"
+}

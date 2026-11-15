@@ -23,10 +23,12 @@ import ru.fet1sov.akinorev.feature.games.play.PlayScreen
 import ru.fet1sov.akinorev.feature.home.HomeScreen
 import ru.fet1sov.akinorev.feature.menu.MenuScreen
 import ru.fet1sov.akinorev.feature.messages.MessagesScreen
+import ru.fet1sov.akinorev.feature.messages.chat.ChatScreen
 import ru.fet1sov.akinorev.feature.notifications.NotificationsScreen
 import ru.fet1sov.akinorev.feature.profile.ProfileScreen
 import ru.fet1sov.akinorev.feature.settings.SettingsScreen
 import ru.fet1sov.akinorev.model.CommunityDestination
+import ru.fet1sov.akinorev.model.ChatDestination
 import ru.fet1sov.akinorev.model.CreateDestination
 import ru.fet1sov.akinorev.model.EmojiCreateDestination
 import ru.fet1sov.akinorev.model.EmojisDestination
@@ -84,7 +86,19 @@ fun AcinorevNavHost(
             )
         }
         composable<MessagesDestination> {
-            MessagesScreen(onOpenProfile = menuActions::openProfile)
+            MessagesScreen(
+                onOpenConversation = { conversationId ->
+                    navController.navigate(ChatDestination(conversationId = conversationId))
+                },
+            )
+        }
+        composable<ChatDestination> { entry ->
+            val destination = entry.toRoute<ChatDestination>()
+            ChatScreen(
+                conversationId = destination.conversationId,
+                onBack = { navController.popBackStack() },
+                onOpenProfile = menuActions::openProfile,
+            )
         }
         composable<CreateDestination> {
             CreateScreen()

@@ -84,7 +84,7 @@ fun AcinorevNavHost(
             )
         }
         composable<MessagesDestination> {
-            MessagesScreen()
+            MessagesScreen(onOpenProfile = menuActions::openProfile)
         }
         composable<CreateDestination> {
             CreateScreen()

@@ -109,6 +109,7 @@ class ProfileViewModel(
                     mutableUiState.update {
                         it.copy(
                             posts = it.posts + fresh,
+                            scheduledPosts = sortScheduledPosts(result.value.scheduledPosts),
                             isLoadingMore = false,
                             hasMorePosts = result.value.hasMore,
                         )
@@ -197,6 +198,7 @@ class ProfileViewModel(
                             profile = current.profile?.copy(isBlocked = isBlocked),
                             isActionPending = false,
                             posts = if (isBlocked) emptyList() else current.posts,
+                            scheduledPosts = if (isBlocked) emptyList() else current.scheduledPosts,
                             hasMorePosts = if (isBlocked) false else current.hasMorePosts,
                             isOnline = if (isBlocked) false else current.isOnline,
                             presenceDevice = if (isBlocked) "" else current.presenceDevice,
@@ -688,7 +690,9 @@ class ProfileViewModel(
     fun openPostEditor(postId: String) {
         val state = mutableUiState.value
         if (!state.canManagePosts) return
-        val post = state.posts.firstOrNull { it.id == postId } ?: return
+        val post = state.posts.firstOrNull { it.id == postId }
+            ?: state.scheduledPosts.firstOrNull { it.id == postId }
+            ?: return
         if (post.isRepost) return
 
         val activeLocale = postLocaleTag(languageTagProvider())
@@ -802,6 +806,11 @@ class ProfileViewModel(
                         mutableUiState.update { current ->
                             current.copy(
                                 posts = sortPosts(current.posts.map { if (it.id == updated.id) updated else it }),
+                                scheduledPosts = if (updated.scheduledAtMillis != null) {
+                                    sortScheduledPosts(current.scheduledPosts.map { if (it.id == updated.id) updated else it })
+                                } else {
+                                    current.scheduledPosts.filterNot { it.id == updated.id }
+                                },
                                 postEditor = PostEditorUiState(),
                             )
                         }
@@ -842,6 +851,7 @@ class ProfileViewModel(
                 is AuthResult.Success -> mutableUiState.update {
                     it.copy(
                         posts = it.posts.filterNot { post -> post.id == postId },
+                        scheduledPosts = it.scheduledPosts.filterNot { post -> post.id == postId },
                         pendingDeletePostId = null,
                         isDeletingPost = false,
                     )
@@ -863,7 +873,9 @@ class ProfileViewModel(
             mutableUiState.update { it.copy(actionError = ProfileActionError.Unauthorized) }
             return
         }
-        val post = state.posts.firstOrNull { it.id == postId } ?: return
+        val post = state.posts.firstOrNull { it.id == postId }
+            ?: state.scheduledPosts.firstOrNull { it.id == postId }
+            ?: return
         mutableUiState.update {
             it.copy(report = ReportDialogUiState(post = post))
         }
@@ -957,6 +969,7 @@ class ProfileViewModel(
                     postsLoadError = null,
                     loadMoreError = null,
                     posts = emptyList(),
+                    scheduledPosts = emptyList(),
                     isPostsLoading = true,
                     hasMorePosts = false,
                 )
@@ -1015,6 +1028,7 @@ class ProfileViewModel(
                 lastSeenMillis = if (state.isOnline) state.lastSeenMillis else profile.lastSeenMillis,
                 lastSeenDevice = profile.lastSeenDevice.ifBlank { state.lastSeenDevice },
                 posts = if (keepContent) state.posts else emptyList(),
+                scheduledPosts = if (keepContent) state.scheduledPosts else emptyList(),
                 hasMorePosts = if (keepContent) state.hasMorePosts else false,
             )
         }
@@ -1025,6 +1039,7 @@ class ProfileViewModel(
                     isPostsLoading = false,
                     isRefreshing = false,
                     posts = emptyList(),
+                    scheduledPosts = emptyList(),
                     hasMorePosts = false,
                     isOnline = false,
                     presenceDevice = "",
@@ -1063,6 +1078,7 @@ class ProfileViewModel(
                     isRefreshing = false,
                     isPostsLoading = false,
                     posts = emptyList(),
+                    scheduledPosts = emptyList(),
                     hasMorePosts = false,
                     isOnline = false,
                     presenceDevice = "",
@@ -1079,6 +1095,7 @@ class ProfileViewModel(
                     it.copy(
                         relation = relationValue,
                         posts = posts,
+                        scheduledPosts = sortScheduledPosts(postsResult.value.scheduledPosts),
                         hasMorePosts = postsResult.value.hasMore,
                         isPostsLoading = false,
                         isRefreshing = false,
@@ -1098,6 +1115,7 @@ class ProfileViewModel(
                         isRefreshing = false,
                         postsLoadError = postsResult.error.toProfileLoadError(),
                         posts = if (keepContent) it.posts else emptyList(),
+                        scheduledPosts = if (keepContent) it.scheduledPosts else emptyList(),
                         hasMorePosts = if (keepContent) it.hasMorePosts else false,
                     )
                 }
@@ -1181,6 +1199,7 @@ class ProfileViewModel(
                             relation = relation,
                             isSelf = relation.isSelf || it.isSelf,
                             posts = if (blocked) emptyList() else it.posts,
+                            scheduledPosts = if (blocked) emptyList() else it.scheduledPosts,
                             hasMorePosts = if (blocked) false else it.hasMorePosts,
                             isOnline = if (blocked) false else it.isOnline,
                             presenceDevice = if (blocked) "" else it.presenceDevice,
@@ -1213,7 +1232,7 @@ class ProfileViewModel(
         val state = mutableUiState.value
         val names = buildList {
             addAll(collectEmojiNames(state.profile?.bio.orEmpty()))
-            state.posts.forEach { post ->
+            (state.posts + state.scheduledPosts).forEach { post ->
                 post.content.values.forEach { addAll(collectEmojiNames(it)) }
                 post.repostContent.values.forEach { addAll(collectEmojiNames(it)) }
                 post.commentsPreview.forEach { addAll(collectEmojiNames(it.content)) }
@@ -1344,6 +1363,10 @@ private fun sortPosts(posts: List<CommunityPost>): List<CommunityPost> = posts.s
     compareByDescending<CommunityPost> { it.isPinned }
         .thenByDescending { it.createdAtMillis ?: 0L },
 )
+
+private fun sortScheduledPosts(posts: List<CommunityPost>): List<CommunityPost> = posts.sortedBy {
+    it.scheduledAtMillis ?: Long.MAX_VALUE
+}
 
 private sealed interface ImageUpload
 

@@ -39,6 +39,12 @@ fun rememberPostTimestamp(millis: Long?): String {
 }
 
 @Composable
+fun rememberScheduledAtLabel(millis: Long?): String {
+    val locale = Locale.getDefault()
+    return remember(millis, locale) { formatScheduledAt(millis, locale) }
+}
+
+@Composable
 fun rememberLastSeenLabel(millis: Long?): String {
     val locale = Locale.getDefault()
     return when (val status = lastSeenStatus(millis, locale)) {

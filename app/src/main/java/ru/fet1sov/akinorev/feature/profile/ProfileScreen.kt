@@ -63,6 +63,7 @@ import ru.fet1sov.akinorev.feature.profile.components.BioEmojiPickerDialog
 import ru.fet1sov.akinorev.feature.profile.components.PostCard
 import ru.fet1sov.akinorev.feature.profile.components.PostCardSkeleton
 import ru.fet1sov.akinorev.feature.profile.components.ProfileDialogs
+import ru.fet1sov.akinorev.feature.profile.components.ScheduledPostCard
 import ru.fet1sov.akinorev.feature.profile.components.PostComposer
 import ru.fet1sov.akinorev.feature.profile.components.ProfileFollowers
 import ru.fet1sov.akinorev.feature.profile.components.ProfileHeaderSection
@@ -398,6 +399,24 @@ private fun ProfileContent(
                             onRemoveImage = onRemoveComposerImage,
                             onPublish = onPublish,
                             onRetry = onRetryAction,
+                        )
+                    }
+                }
+
+                if (uiState.isSelf && uiState.scheduledPosts.isNotEmpty()) {
+                    items(
+                        items = uiState.scheduledPosts,
+                        key = { post -> "scheduled-${post.id}" },
+                        contentType = { "scheduled-post" },
+                    ) { post ->
+                        ScheduledPostCard(
+                            post = post,
+                            emojiUrls = uiState.emojiUrls,
+                            isPending = post.id in uiState.pendingPostIds,
+                            onOpenProfile = onOpenProfile,
+                            onEdit = { onEdit(post.id) },
+                            onDelete = { onDelete(post.id) },
+                            modifier = Modifier.padding(horizontal = 15.dp, vertical = 6.dp),
                         )
                     }
                 }

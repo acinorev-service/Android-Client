@@ -136,6 +136,7 @@ data class ProfileUiState(
     val lastSeenMillis: Long? = null,
     val lastSeenDevice: String = "",
     val posts: List<CommunityPost> = emptyList(),
+    val scheduledPosts: List<CommunityPost> = emptyList(),
     val isPostsLoading: Boolean = false,
     val isLoadingMore: Boolean = false,
     val hasMorePosts: Boolean = false,

@@ -224,6 +224,7 @@ fun fakeCommunityPost(
     repostedByMe: Boolean = false,
     isPinned: Boolean = false,
     createdAtMillis: Long = 1_760_000_000_000,
+    scheduledAtMillis: Long? = null,
 ): CommunityPost = CommunityPost(
     id = id,
     author = author,
@@ -243,4 +244,5 @@ fun fakeCommunityPost(
     isPinned = isPinned,
     createdAtMillis = createdAtMillis,
     updatedAtMillis = null,
+    scheduledAtMillis = scheduledAtMillis,
 )

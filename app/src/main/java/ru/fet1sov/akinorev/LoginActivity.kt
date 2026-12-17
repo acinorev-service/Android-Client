@@ -5,12 +5,19 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ru.fet1sov.akinorev.feature.auth.login.LoginScreen
 import ru.fet1sov.akinorev.feature.auth.login.LoginViewModel
+import ru.fet1sov.akinorev.ui.splash.SplashScreen
 import ru.fet1sov.akinorev.ui.system.AppLocale
 import ru.fet1sov.akinorev.ui.system.applyAcinorevEdgeToEdge
 import ru.fet1sov.akinorev.ui.theme.AcinorevAppTheme
@@ -31,19 +38,40 @@ class LoginActivity : ComponentActivity() {
             AcinorevAppTheme(settingsRepository = container.appSettingsRepository) {
                 val viewModel: LoginViewModel = viewModel(factory = LoginViewModel.Factory)
                 val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+                var splashDone by rememberSaveable { mutableStateOf(false) }
 
-                LaunchedEffect(uiState.isAuthenticated) {
-                    if (uiState.isAuthenticated) openNavigation()
+                LaunchedEffect(uiState.isAuthenticated, splashDone, uiState.isRestoring, uiState.isServerUnavailable) {
+                    if (uiState.isAuthenticated && splashDone && !uiState.isRestoring && !uiState.isServerUnavailable) {
+                        openNavigation()
+                    }
                 }
 
-                LoginScreen(
-                    uiState = uiState,
-                    onUsernameChange = viewModel::onUsernameChange,
-                    onPasswordChange = viewModel::onPasswordChange,
-                    onTogglePasswordVisibility = viewModel::onTogglePasswordVisibility,
-                    onSubmit = viewModel::onSubmit,
-                    onNavigateToRegister = ::openRegister,
-                )
+                Crossfade(
+                    targetState = splashDone,
+                    animationSpec = tween(durationMillis = SplashFadeMillis),
+                    label = "splash",
+                ) { done ->
+                    if (done) {
+                        LoginScreen(
+                            uiState = uiState,
+                            onUsernameChange = viewModel::onUsernameChange,
+                            onPasswordChange = viewModel::onPasswordChange,
+                            onTogglePasswordVisibility = viewModel::onTogglePasswordVisibility,
+                            onSubmit = viewModel::onSubmit,
+                            onNavigateToRegister = ::openRegister,
+                        )
+                    } else {
+                        SplashScreen(
+                            onFinished = { splashDone = true },
+                            isWaiting = uiState.isInitializing || uiState.isRestoring || uiState.isServerUnavailable,
+                            errorText = if (uiState.isServerUnavailable) {
+                                stringResource(R.string.splash_server_unavailable)
+                            } else {
+                                null
+                            },
+                        )
+                    }
+                }
             }
         }
     }
@@ -61,3 +89,5 @@ class LoginActivity : ComponentActivity() {
         finish()
     }
 }
+
+private const val SplashFadeMillis = 320

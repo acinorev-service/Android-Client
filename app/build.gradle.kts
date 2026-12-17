@@ -6,8 +6,7 @@ plugins {
 
 val apiBaseUrl = (project.findProperty("apiBaseUrl") as String?) ?: "http://10.0.2.2:8080/api/"
 
-val cdnBaseUrl = (project.findProperty("cdnBaseUrl") as String?)
-    ?: apiBaseUrl.substringBefore("/api").substringBeforeLast(":") + ":8090/"
+val cdnBaseUrl = (project.findProperty("cdnBaseUrl") as String?) ?: "http://10.0.2.2:8090/"
 
 val siteUrl = ((project.findProperty("siteUrl") as String?) ?: "https://akinorev.su").trimEnd('/')
 

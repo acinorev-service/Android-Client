@@ -1,8 +1,11 @@
 ﻿package ru.fet1sov.akinorev.feature.games.play
 
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -48,7 +51,7 @@ class PlayViewModelTest {
     @Test
     fun load_exposesGameAndPlayers() = runTest(mainDispatcher) {
         api.onGetGame = { ApiFixtures.success(CatalogGamePayloadDto(game = ApiFixtures.catalogGame())) }
-        api.onGetGamePlayers = { ApiFixtures.success(ApiFixtures.gamePlayers("game-1", 4)) }
+        playSessionRepository.playersCount = 4
 
         val viewModel = viewModel()
         advanceUntilIdle()
@@ -68,16 +71,17 @@ class PlayViewModelTest {
         api.onGetGamePlayers = { ApiFixtures.success(ApiFixtures.gamePlayers("game-1", 0)) }
 
         val viewModel = viewModel()
-        advanceUntilIdle()
+        runCurrent()
 
         assertTrue(playSessionRepository.started.contains("game-1"))
         assertTrue(viewModel.uiState.value.isSessionActive)
+        viewModel.viewModelScope.cancel()
     }
 
     @Test
     fun guestSession_doesNotStartPlaySession() = runTest(mainDispatcher) {
         api.onGetGame = { ApiFixtures.success(CatalogGamePayloadDto(game = ApiFixtures.catalogGame())) }
-        api.onGetGamePlayers = { ApiFixtures.success(ApiFixtures.gamePlayers("game-1", 2)) }
+        playSessionRepository.playersCount = 2
 
         val viewModel = viewModel()
         advanceUntilIdle()
@@ -108,6 +112,7 @@ class PlayViewModelTest {
         advanceUntilIdle()
 
         val room = viewModel.ensureRoom()
+        advanceUntilIdle()
 
         assertEquals(6, room.length)
         assertEquals(room, viewModel.uiState.value.roomCode)

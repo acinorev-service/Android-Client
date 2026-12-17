@@ -83,6 +83,7 @@ class DefaultPlaySessionRepositoryTest {
 
         socket.sent.clear()
         socket.connected.value = false
+        advanceUntilIdle()
         socket.connected.value = true
         advanceUntilIdle()
 

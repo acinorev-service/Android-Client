@@ -1,249 +1,494 @@
 package ru.fet1sov.akinorev.feature.messages
 
-import android.content.Intent
-import androidx.compose.animation.AnimatedContent
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import ru.fet1sov.akinorev.LoginActivity
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import ru.fet1sov.akinorev.R
-import ru.fet1sov.akinorev.feature.messages.chat.ChatScreen
-import ru.fet1sov.akinorev.feature.messages.chat.ChatViewModel
+import ru.fet1sov.akinorev.model.ConversationBlockState
+import ru.fet1sov.akinorev.ui.components.EmojiRichText
+import ru.fet1sov.akinorev.ui.components.LocalImage
+import ru.fet1sov.akinorev.ui.components.PresenceDot
 import ru.fet1sov.akinorev.ui.components.ProfileName
 import ru.fet1sov.akinorev.ui.components.SkeletonBlock
-import ru.fet1sov.akinorev.ui.components.UnauthorizedAccess
 import ru.fet1sov.akinorev.ui.components.UserAvatar
+import ru.fet1sov.akinorev.ui.format.chatDateLabel
 import ru.fet1sov.akinorev.ui.format.conversationTimeLabel
+import ru.fet1sov.akinorev.ui.format.formatClock
 import ru.fet1sov.akinorev.ui.format.lastSeenText
 import ru.fet1sov.akinorev.ui.icons.AppIcon
 import ru.fet1sov.akinorev.ui.icons.AppIconKind
+import ru.fet1sov.akinorev.ui.icons.PhoneIconAspectRatio
 import ru.fet1sov.akinorev.ui.navigation.NavigationPalette
 import ru.fet1sov.akinorev.ui.navigation.navigationPalette
 import java.time.LocalDate
-import java.time.ZoneId
+import kotlin.math.roundToInt
 
 @Composable
 fun MessagesScreen(
     onOpenConversation: (String) -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: MessagesViewModel = viewModel(factory = MessagesViewModel.Factory),
+    messagesViewModel: MessagesViewModel = viewModel(factory = MessagesViewModel.Factory),
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val uiState by messagesViewModel.uiState.collectAsStateWithLifecycle()
     val palette = navigationPalette()
     val context = LocalContext.current
-    val openLogin = {
-        context.startActivity(Intent(context, LoginActivity::class.java))
-    }
+    val scope = rememberCoroutineScope()
 
-    when {
-        uiState.isAuthPending -> MessagesSkeleton(modifier = modifier)
-
-        !uiState.isAuthenticated -> UnauthorizedAccess(
-            title = stringResource(R.string.messages_unauthorized_title),
-            description = stringResource(R.string.messages_unauthorized_description),
-            buttonLabel = stringResource(R.string.messages_unauthorized_login),
-            onAction = openLogin,
-            modifier = modifier,
-        )
-
-        else -> MessagesList(
-            uiState = uiState,
-            palette = palette,
-            onOpenConversation = onOpenConversation,
-            onSelectPanel = viewModel::selectPanel,
-            onOpenRequestDialog = viewModel::openRequestDialog,
-            onAcceptRequest = viewModel::acceptRequest,
-            onRejectRequest = viewModel::rejectRequest,
-            modifier = modifier,
-        )
-    }
-
-    if (uiState.isRequestDialogOpen) {
-        NewRequestDialog(
-            username = uiState.requestUsername,
-            isSending = uiState.isRequestSending,
-            error = uiState.requestError,
-            palette = palette,
-            onUsernameChange = viewModel::updateRequestUsername,
-            onSubmit = viewModel::submitRequest,
-            onDismiss = viewModel::closeRequestDialog,
-        )
-    }
-
-    if (uiState.isDeleteDialogOpen) {
-        DeleteConversationDialog(
-            palette = palette,
-            onConfirm = viewModel::confirmDeleteConversation,
-            onDismiss = viewModel::dismissDeleteConversation,
-        )
-    }
-}
-
-@Composable
-private fun MessagesList(
-    uiState: MessagesUiState,
-    palette: NavigationPalette,
-    onOpenConversation: (String) -> Unit,
-    onSelectPanel: (MessagesPanel) -> Unit,
-    onOpenRequestDialog: () -> Unit,
-    onAcceptRequest: (String) -> Unit,
-    onRejectRequest: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier = modifier.fillMaxSize()) {
-        MessagesHeader(palette = palette, onNewRequest = onOpenRequestDialog)
-        MessagesTabs(
-            panel = uiState.panel,
-            requestsBadge = uiState.incomingRequests,
-            palette = palette,
-            onSelect = onSelectPanel,
-        )
-
-        val pagerState = rememberPagerState(initialPage = uiState.panel.ordinal) { PanelPages }
-
-        LaunchedEffect(pagerState.currentPage) {
-            val panel = if (pagerState.currentPage == 0) MessagesPanel.Chats else MessagesPanel.Requests
-            if (panel != uiState.panel) onSelectPanel(panel)
-        }
-        LaunchedEffect(uiState.panel) {
-            if (pagerState.currentPage != uiState.panel.ordinal) {
-                pagerState.animateScrollToPage(uiState.panel.ordinal)
+    LaunchedEffect(Unit) {
+        messagesViewModel.effects.collect { effect ->
+            when (effect) {
+                is MessagesEffect.OpenConversation -> onOpenConversation(effect.conversationId)
+                is MessagesEffect.Toast -> {
+                    val message = when (effect.kind) {
+                        MessagesToastKind.GroupCreated -> context.getString(R.string.messages_group_created_toast)
+                        MessagesToastKind.GroupCreateFailed ->
+                            context.getString(R.string.messages_group_create_failed)
+                        MessagesToastKind.GroupKeyMissing ->
+                            context.getString(R.string.messages_group_member_key_missing)
+                        MessagesToastKind.NotesFailed -> context.getString(R.string.messages_error_generic)
+                        MessagesToastKind.RequestFailed -> context.getString(R.string.messages_error_user_not_found)
+                    }
+                    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                }
             }
+        }
+    }
+
+    val pagerState = rememberPagerState(initialPage = uiState.panel.ordinal, pageCount = { 2 })
+    val selectionMode = uiState.selectedConversationIds.isNotEmpty()
+    LaunchedEffect(uiState.panel) {
+        val target = uiState.panel.ordinal
+        if (pagerState.currentPage != target) pagerState.animateScrollToPage(target)
+    }
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }.collect { page ->
+            val panel = if (page == 0) MessagesPanel.Chats else MessagesPanel.Requests
+            if (messagesViewModel.uiState.value.panel != panel) {
+                messagesViewModel.selectPanel(panel)
+            }
+        }
+    }
+
+    val today = remember { LocalDate.now() }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(palette.screen),
+    ) {
+        AnimatedContentHeader(
+            selectionMode = selectionMode,
+            selectedCount = uiState.selectedConversationIds.size,
+            allSelectedPinned = uiState.chats
+                .filter { it.id in uiState.selectedConversationIds }
+                .let { list -> list.isNotEmpty() && list.all { it.isPinned } },
+            isSearchOpen = uiState.isSearchOpen,
+            palette = palette,
+            onCancelSelection = messagesViewModel::clearConversationSelection,
+            onTogglePinSelected = messagesViewModel::togglePinSelected,
+            onDeleteSelected = messagesViewModel::requestDeleteSelected,
+            onToggleSearch = messagesViewModel::toggleSearch,
+            onOpenNotes = messagesViewModel::openNotes,
+            onOpenGroupCreate = messagesViewModel::openGroupCreate,
+            onOpenRequest = messagesViewModel::openRequestDialog,
+        )
+
+        AnimatedVisibility(
+            visible = uiState.isSearchOpen && !selectionMode,
+            enter = fadeIn(tween(180)) + slideInVertically(tween(200)) { -it / 4 },
+            exit = fadeOut(tween(140)) + slideOutVertically(tween(160)) { -it / 4 },
+        ) {
+            SearchField(
+                value = uiState.searchQuery,
+                palette = palette,
+                onValueChange = messagesViewModel::updateSearchQuery,
+                onClear = messagesViewModel::clearSearch,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+        }
+
+        if (uiState.panel == MessagesPanel.Chats) {
+            TabSwitcher(
+                selected = MessagesPanel.Chats,
+                incomingRequests = uiState.incomingRequests,
+                palette = palette,
+                onSelect = messagesViewModel::selectPanel,
+            )
+        } else {
+            TabSwitcher(
+                selected = MessagesPanel.Requests,
+                incomingRequests = uiState.incomingRequests,
+                palette = palette,
+                onSelect = messagesViewModel::selectPanel,
+            )
         }
 
         HorizontalPager(
             state = pagerState,
-            modifier = Modifier.fillMaxSize(),
-            key = { it },
+            userScrollEnabled = !selectionMode,
+            modifier = Modifier.weight(1f),
         ) { page ->
             if (page == 0) {
                 ChatsPage(
                     uiState = uiState,
                     palette = palette,
+                    today = today,
+                    selectionMode = selectionMode,
                     onOpenConversation = onOpenConversation,
+                    onLongPress = { id ->
+                        messagesViewModel.toggleConversationSelection(id)
+                    },
+                    onClickChat = { id ->
+                        if (selectionMode) messagesViewModel.toggleConversationSelection(id)
+                        else onOpenConversation(id)
+                    },
+                    onOpenUser = messagesViewModel::openUserFromSearch,
+                    onShowMoreUsers = messagesViewModel::showMoreUsers,
+                    onTogglePin = messagesViewModel::togglePin,
+                    onMovePinned = messagesViewModel::setPinnedOrder,
                 )
             } else {
                 RequestsPage(
                     requests = uiState.requests,
+                    query = uiState.searchQuery,
                     palette = palette,
-                    onOpenConversation = onOpenConversation,
-                    onAccept = onAcceptRequest,
-                    onReject = onRejectRequest,
+                    onOpen = onOpenConversation,
+                    onAccept = messagesViewModel::acceptRequest,
+                    onReject = messagesViewModel::rejectRequest,
                 )
             }
         }
     }
+
+    if (uiState.isRequestDialogOpen) {
+        ChatRequestDialog(
+            uiState = uiState,
+            palette = palette,
+            onUsernameChange = messagesViewModel::updateRequestUsername,
+            onGreetingChange = messagesViewModel::updateRequestGreeting,
+            onPickSuggestion = messagesViewModel::pickRequestSuggestion,
+            onSubmit = messagesViewModel::submitRequest,
+            onDismiss = messagesViewModel::closeRequestDialog,
+        )
+    }
+
+    if (uiState.isDeleteDialogOpen) {
+        val isNotes = uiState.deleteTargetIds.singleOrNull()
+            ?.let { id -> uiState.chats.firstOrNull { it.id == id }?.isNotes == true } == true
+        val multiple = uiState.deleteTargetIds.size > 1
+        ConfirmDialog(
+            title = when {
+                multiple -> stringResource(R.string.messages_delete_selected_title)
+                isNotes -> stringResource(R.string.messages_notes_clear_title)
+                else -> stringResource(R.string.messages_delete_conversation_title)
+            },
+            text = when {
+                multiple -> stringResource(R.string.messages_delete_selected_hint, uiState.deleteTargetIds.size)
+                isNotes -> stringResource(R.string.messages_notes_clear_hint)
+                else -> stringResource(R.string.messages_delete_conversation_hint)
+            },
+            confirmLabel = when {
+                multiple -> stringResource(R.string.messages_delete)
+                isNotes -> stringResource(R.string.messages_notes_clear_confirm)
+                else -> stringResource(R.string.messages_delete)
+            },
+            palette = palette,
+            onConfirm = messagesViewModel::confirmDeleteConversation,
+            onDismiss = messagesViewModel::dismissDeleteConversation,
+        )
+    }
+
+    if (uiState.isGroupCreateOpen) {
+        GroupCreateDialog(
+            state = uiState.groupCreate,
+            palette = palette,
+            onTitleChange = messagesViewModel::updateGroupTitle,
+            onDescriptionChange = messagesViewModel::updateGroupDescription,
+            onAvatarPicked = messagesViewModel::setGroupAvatarUri,
+            onNext = messagesViewModel::groupNextStep,
+            onBack = messagesViewModel::groupPrevStep,
+            onSearchChange = messagesViewModel::updateGroupSearch,
+            onToggleCandidate = messagesViewModel::toggleGroupCandidate,
+            onLoadMore = messagesViewModel::loadMoreGroupCandidates,
+            onCreate = messagesViewModel::createGroup,
+            onDismiss = messagesViewModel::closeGroupCreate,
+        )
+    }
 }
 
 @Composable
-private fun MessagesHeader(
+private fun AnimatedContentHeader(
+    selectionMode: Boolean,
+    selectedCount: Int,
+    allSelectedPinned: Boolean,
+    isSearchOpen: Boolean,
     palette: NavigationPalette,
-    onNewRequest: () -> Unit,
+    onCancelSelection: () -> Unit,
+    onTogglePinSelected: () -> Unit,
+    onDeleteSelected: () -> Unit,
+    onToggleSearch: () -> Unit,
+    onOpenNotes: () -> Unit,
+    onOpenGroupCreate: () -> Unit,
+    onOpenRequest: () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
+            .height(58.dp)
+            .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = stringResource(R.string.messages_title).uppercase(),
-            color = palette.textPrimary,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Black,
-            modifier = Modifier.weight(1f),
-        )
-        Surface(
-            onClick = onNewRequest,
-            shape = CircleShape,
-            color = palette.bar,
-        ) {
+        if (selectionMode) {
             Box(
-                modifier = Modifier.size(38.dp),
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onCancelSelection),
                 contentAlignment = Alignment.Center,
             ) {
-                AppIcon(
-                    kind = AppIconKind.Plus,
-                    tint = palette.textPrimary,
-                    size = 20.dp,
-                )
+                AppIcon(kind = AppIconKind.Cross, tint = palette.textPrimary, size = 18.dp)
             }
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "${stringResource(R.string.messages_selected)}: $selectedCount",
+                color = palette.textPrimary,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Black,
+                modifier = Modifier.weight(1f),
+            )
+            HeaderAction(
+                kind = AppIconKind.Pin,
+                palette = palette,
+                onClick = onTogglePinSelected,
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            HeaderAction(
+                kind = AppIconKind.Trashbin,
+                palette = palette,
+                tint = DeleteColor,
+                onClick = onDeleteSelected,
+            )
+        } else {
+            Text(
+                text = stringResource(R.string.messages_title),
+                color = palette.textPrimary,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Black,
+                modifier = Modifier.weight(1f),
+            )
+            HeaderAction(
+                kind = AppIconKind.Search,
+                palette = palette,
+                active = isSearchOpen,
+                onClick = onToggleSearch,
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            HeaderAction(
+                kind = AppIconKind.Notes,
+                palette = palette,
+                onClick = onOpenNotes,
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            HeaderAction(
+                kind = AppIconKind.GroupAdd,
+                palette = palette,
+                onClick = onOpenGroupCreate,
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            HeaderAction(
+                kind = AppIconKind.Plus,
+                palette = palette,
+                onClick = onOpenRequest,
+            )
         }
     }
 }
 
 @Composable
-private fun MessagesTabs(
-    panel: MessagesPanel,
-    requestsBadge: Int,
+private fun HeaderAction(
+    kind: AppIconKind,
+    palette: NavigationPalette,
+    active: Boolean = false,
+    tint: Color? = null,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(if (active) palette.textPrimary else palette.activePill)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        AppIcon(
+            kind = kind,
+            tint = when {
+                active -> palette.bar
+                else -> tint ?: palette.textPrimary
+            },
+            size = 18.dp,
+        )
+    }
+}
+
+@Composable
+private fun SearchField(
+    value: String,
+    palette: NavigationPalette,
+    onValueChange: (String) -> Unit,
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) {
+        delay(80)
+        runCatching { focusRequester.requestFocus() }
+        keyboard?.show()
+    }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(palette.activePill)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        AppIcon(kind = AppIconKind.Search, tint = palette.textMuted, size = 16.dp)
+        Box(modifier = Modifier.weight(1f)) {
+            if (value.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.messages_search_placeholder),
+                    color = palette.textMuted,
+                    fontSize = 14.sp,
+                )
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = TextStyle(color = palette.textPrimary, fontSize = 14.sp),
+                cursorBrush = SolidColor(palette.textPrimary),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focusRequester),
+            )
+        }
+        if (value.isNotEmpty()) {
+            AppIcon(
+                kind = AppIconKind.Cross,
+                tint = palette.textMuted,
+                size = 14.dp,
+                modifier = Modifier.clickable(onClick = onClear),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TabSwitcher(
+    selected: MessagesPanel,
+    incomingRequests: Int,
     palette: NavigationPalette,
     onSelect: (MessagesPanel) -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(palette.bar)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        TabPill(
+        TabButton(
             label = stringResource(R.string.messages_chats),
+            selected = selected == MessagesPanel.Chats,
             badge = 0,
-            selected = panel == MessagesPanel.Chats,
             palette = palette,
             modifier = Modifier.weight(1f),
             onClick = { onSelect(MessagesPanel.Chats) },
         )
-        TabPill(
+        TabButton(
             label = stringResource(R.string.messages_requests),
-            badge = requestsBadge,
-            selected = panel == MessagesPanel.Requests,
+            selected = selected == MessagesPanel.Requests,
+            badge = incomingRequests,
             palette = palette,
             modifier = Modifier.weight(1f),
             onClick = { onSelect(MessagesPanel.Requests) },
@@ -252,28 +497,26 @@ private fun MessagesTabs(
 }
 
 @Composable
-private fun TabPill(
+private fun TabButton(
     label: String,
-    badge: Int,
     selected: Boolean,
+    badge: Int,
     palette: NavigationPalette,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val background = if (selected) palette.textPrimary else Color.Transparent
-    val content = if (selected) palette.bar else palette.textMuted
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(background)
+            .clip(CircleShape)
+            .background(if (selected) palette.textPrimary else palette.activePill)
             .clickable(onClick = onClick)
-            .padding(vertical = 8.dp),
+            .padding(vertical = 9.dp, horizontal = 14.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = label.uppercase(),
-            color = content,
+            text = label,
+            color = if (selected) palette.bar else palette.textMuted,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
         )
@@ -282,12 +525,12 @@ private fun TabPill(
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(if (selected) palette.bar else palette.textPrimary)
-                    .padding(horizontal = 6.dp, vertical = 1.dp),
+                    .background(if (selected) palette.bar else ChatBadgeColor)
+                    .padding(horizontal = 5.dp, vertical = 1.dp),
             ) {
                 Text(
                     text = badge.toString(),
-                    color = if (selected) palette.textPrimary else palette.bar,
+                    color = if (selected) palette.textPrimary else Color.White,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                 )
@@ -300,25 +543,234 @@ private fun TabPill(
 private fun ChatsPage(
     uiState: MessagesUiState,
     palette: NavigationPalette,
+    today: LocalDate,
+    selectionMode: Boolean,
     onOpenConversation: (String) -> Unit,
+    onLongPress: (String) -> Unit,
+    onClickChat: (String) -> Unit,
+    onOpenUser: (UserSearchResultUi) -> Unit,
+    onShowMoreUsers: () -> Unit,
+    onTogglePin: (String) -> Unit,
+    onMovePinned: (List<String>) -> Unit,
 ) {
-    val today = remember { LocalDate.now() }
+    val query = uiState.searchQuery.trim().lowercase()
+    val filteredChats = remember(uiState.chats, query) {
+        if (query.isEmpty()) uiState.chats
+        else uiState.chats.filter { chat ->
+            chat.peerUsername.lowercase().contains(query) ||
+                chat.title.lowercase().contains(query) ||
+                (chat.isNotes && "notes".contains(query)) ||
+                (chat.isNotes && "заметки".contains(query))
+        }
+    }
+    val globalUsers = uiState.userSearchResults
+    val showSearchSection = query.isNotEmpty() && uiState.panel == MessagesPanel.Chats
 
-    when {
-        uiState.isLoading && uiState.chats.isEmpty() -> ChatListSkeleton()
-        uiState.chats.isEmpty() -> EmptyState(
+    if (uiState.isLoading && uiState.chats.isEmpty()) {
+        ChatListSkeleton(palette)
+        return
+    }
+
+    if (uiState.chats.isEmpty() && !showSearchSection) {
+        EmptyState(
             title = stringResource(R.string.messages_empty),
             hint = stringResource(R.string.messages_empty_hint),
             palette = palette,
         )
+        return
+    }
 
-        else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
-            items(uiState.chats, key = { it.id }) { chat ->
-                ChatRow(
-                    chat = chat,
-                    today = today,
-                    palette = palette,
-                    onClick = { onOpenConversation(chat.id) },
+    val listState = rememberLazyListState()
+    val ps = rememberLazyListState()
+    val density = LocalDensity.current
+    val rowHeightPx = with(density) { ChatRowHeight.toPx() }
+    var draggingId by remember { mutableStateOf<String?>(null) }
+    var dragOffset by remember { mutableFloatStateOf(0f) }
+    val pinnedIds = remember(uiState.chats) { uiState.chats.filter { it.isPinned }.map { it.id } }
+
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 16.dp),
+    ) {
+        if (showSearchSection) {
+            item(key = "search-header") {
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.messages_search_people),
+                        color = palette.textMuted,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(bottom = 4.dp),
+                    )
+                }
+            }
+            if (uiState.usersSearchLoading && globalUsers.isEmpty()) {
+                item(key = "search-loading") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(14.dp),
+                            strokeWidth = 2.dp,
+                            color = palette.textMuted,
+                        )
+                        Text(
+                            text = stringResource(R.string.messages_search_loading),
+                            color = palette.textMuted,
+                            fontSize = 13.sp,
+                        )
+                    }
+                }
+            } else {
+                val visibleUsers = if (uiState.usersSearchExpanded) globalUsers else globalUsers.take(3)
+                items(visibleUsers, key = { "user-${it.id}-${it.username}" }) { user ->
+                    CustomerResultRow(
+                        user = user,
+                        palette = palette,
+                        onClick = { onOpenUser(user) },
+                    )
+                }
+                if (!uiState.usersSearchExpanded && globalUsers.size > 3) {
+                    item(key = "search-more") {
+                        Text(
+                            text = stringResource(R.string.messages_search_show_more),
+                            color = palette.textPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(onClick = onShowMoreUsers)
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                        )
+                    }
+                }
+                if (globalUsers.isEmpty() && !uiState.usersSearchLoading && filteredChats.isEmpty()) {
+                    item(key = "search-empty") {
+                        Text(
+                            text = stringResource(R.string.messages_search_nothing_found),
+                            color = palette.textMuted,
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        )
+                    }
+                }
+            }
+        }
+
+        items(
+            items = filteredChats,
+            key = { it.id },
+            contentType = { "chat-row" },
+        ) { chat ->
+            val isDragging = draggingId == chat.id
+            ChatRow(
+                chat = chat,
+                palette = palette,
+                today = today,
+                selectionMode = selectionMode,
+                selected = chat.id in uiState.selectedConversationIds,
+                isDragging = isDragging,
+                dragOffset = if (isDragging) dragOffset else 0f,
+                onLongPress = { onLongPress(chat.id) },
+                onClick = { onClickChat(chat.id) },
+                onGripDragStart = {
+                    draggingId = chat.id
+                    dragOffset = 0f
+                },
+                onGripDrag = { delta ->
+                    dragOffset += delta
+                },
+                onGripDragEnd = {
+                    val id = draggingId
+                    val offset = dragOffset
+                    draggingId = null
+                    dragOffset = 0f
+                    if (id != null && pinnedIds.size > 1) {
+                        val index = pinnedIds.indexOf(id)
+                        if (index >= 0) {
+                            val steps = (offset / rowHeightPx).roundToInt()
+                            val target = (index + steps).coerceIn(0, pinnedIds.lastIndex)
+                            if (target != index) {
+                                val next = pinnedIds.toMutableList()
+                                next.removeAt(index)
+                                next.add(target, id)
+                                onMovePinned(next)
+                            }
+                        }
+                    }
+                },
+                onGripDragCancel = {
+                    draggingId = null
+                    dragOffset = 0f
+                },
+                modifier = Modifier.animateItem(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun CustomerResultRow(
+    user: UserSearchResultUi,
+    palette: NavigationPalette,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        UserAvatar(
+            avatar = user.avatar,
+            userId = user.id,
+            username = user.username,
+            size = 42.dp,
+            shape = CircleShape,
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (user.isSubscribed) {
+                    ProfileName(
+                        username = user.username,
+                        nameColor = user.nameColor,
+                        nameAnimation = user.nameAnimation,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                } else {
+                    Text(
+                        text = user.username,
+                        color = palette.textPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (user.isService) {
+                    AppIcon(kind = AppIconKind.Wrench, tint = palette.textPrimary, size = 12.dp)
+                }
+            }
+            if (user.bio.isNotBlank()) {
+                Text(
+                    text = user.bio,
+                    color = palette.textMuted,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -328,263 +780,596 @@ private fun ChatsPage(
 @Composable
 private fun ChatRow(
     chat: ChatListUi,
-    today: LocalDate,
     palette: NavigationPalette,
+    today: LocalDate,
+    selectionMode: Boolean,
+    selected: Boolean,
+    isDragging: Boolean,
+    dragOffset: Float,
+    onLongPress: () -> Unit,
     onClick: () -> Unit,
+    onGripDragStart: () -> Unit,
+    onGripDrag: (Float) -> Unit,
+    onGripDragEnd: () -> Unit,
+    onGripDragCancel: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val haptic = LocalHapticFeedback.current
+    val displayTitle = when {
+        chat.isNotes -> stringResource(R.string.messages_notes_title)
+        chat.isGroup -> chat.title.ifBlank { stringResource(R.string.messages_group_no_title) }
+        else -> chat.peerUsername
+    }
+    val preview = previewText(chat)
+    val status = statusText(chat, palette)
+    val shape = RoundedCornerShape(14.dp)
+
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .height(ChatRowHeight)
+            .padding(horizontal = 8.dp)
+            .graphicsLayer {
+                translationY = dragOffset
+                scaleX = if (isDragging) 1.02f else 1f
+                scaleY = if (isDragging) 1.02f else 1f
+                alpha = if (isDragging) 0.92f else 1f
+            }
+            .clip(shape)
+            .background(
+                when {
+                    isDragging -> palette.activePill
+                    selected -> palette.activePill
+                    else -> Color.Transparent
+                },
+            )
+            .combinedClickable(
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongPress()
+                },
+                onClick = onClick,
+            )
+            .padding(horizontal = 8.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box {
-            UserAvatar(
-                avatar = chat.peerAvatar,
-                userId = chat.peerUserId,
-                username = chat.peerUsername,
-                size = 52.dp,
-                shape = CircleShape,
-            )
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .size(13.dp)
-                    .clip(CircleShape)
-                    .background(palette.bar)
-                    .padding(2.dp)
-                    .clip(CircleShape)
-                    .background(
-                        when {
-                            chat.isBlocked -> BlockedColor
-                            chat.online -> OnlineColor
-                            else -> OfflineColor
-                        },
-                    ),
-            )
-        }
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (chat.isSubscribed) {
-                    ProfileName(
-                        username = chat.peerUsername,
-                        nameColor = chat.nameColor,
-                        nameAnimation = chat.nameAnimation,
-                        fontSize = 16.sp,
-                    )
-                } else {
-                    Text(
-                        text = chat.peerUsername,
-                        color = palette.textPrimary,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Black,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
+        Box(
+            modifier = Modifier.size(48.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            when {
+                chat.isNotes -> Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(ChatAccentColor.copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AppIcon(kind = AppIconKind.Notes, tint = ChatAccentColor, size = 24.dp)
                 }
-                Spacer(modifier = Modifier.weight(1f))
-                if (chat.lastAtMillis != null) {
-                    Text(
-                        text = conversationTimeLabel(chat.lastAtMillis, today),
-                        color = palette.textMuted,
-                        fontSize = 11.sp,
+
+                chat.isGroup && chat.groupAvatar.isBlank() -> Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(palette.activePill),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AppIcon(kind = AppIconKind.Community, tint = palette.textMuted, size = 22.dp)
+                }
+
+                else -> UserAvatar(
+                    avatar = if (chat.isGroup) chat.groupAvatar else chat.peerAvatar,
+                    userId = if (chat.isGroup) chat.id else chat.peerUserId,
+                    username = displayTitle,
+                    size = 48.dp,
+                    isSubscribed = chat.isSubscribed,
+                    showSubscriptionBadge = false,
+                    shape = CircleShape,
+                )
+            }
+            if (!chat.isNotes && !chat.isGroup && chat.online) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(13.dp)
+                        .clip(CircleShape)
+                        .background(palette.screen),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    PresenceDot(
+                        color = if (chat.away) AwayColor else OnlineColor,
+                        pulsing = !chat.away,
+                        size = 8.dp,
                     )
                 }
             }
+        }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(top = 2.dp),
-            ) {
-                val previewColor = when {
-                    chat.typing -> OnlineColor
-                    chat.draft.isNotBlank() -> DraftColor
-                    else -> palette.textPrimary
-                }
-                val preview = when {
-                    chat.typing -> stringResource(R.string.messages_typing)
-                    chat.draft.isNotBlank() -> stringResource(R.string.messages_draft) + ": " + chat.draft
-                    chat.hasImagePreview -> stringResource(R.string.messages_image_placeholder)
-                    chat.preview.isBlank() -> ""
-                    else -> chat.preview
-                }
-                Text(
-                    text = preview,
-                    color = previewColor,
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                if (chat.unread > 0) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(palette.textPrimary)
-                            .padding(horizontal = 6.dp, vertical = 1.dp),
+        Spacer(modifier = Modifier.width(10.dp))
+
+        CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = TextUnit.Unspecified)) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        when {
+                            chat.isNotes -> Text(
+                                text = displayTitle,
+                                color = ChatAccentColor,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Black,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+
+                            chat.isGroup || !chat.isSubscribed -> Text(
+                                text = displayTitle,
+                                color = palette.textPrimary,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Black,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+
+                            else -> ProfileName(
+                                username = displayTitle,
+                                nameColor = chat.nameColor,
+                                nameAnimation = chat.nameAnimation,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Black,
+                            )
+                        }
+                        if (chat.isGroup) {
+                            Spacer(modifier = Modifier.width(5.dp))
+                            AppIcon(kind = AppIconKind.Community, tint = palette.textMuted, size = 12.dp)
+                        }
+                        if (!chat.isGroup && !chat.isNotes && chat.isService) {
+                            Spacer(modifier = Modifier.width(5.dp))
+                            AppIcon(kind = AppIconKind.Wrench, tint = palette.textPrimary, size = 12.dp)
+                        }
+                        if (chat.isPinned) {
+                            Spacer(modifier = Modifier.width(5.dp))
+                            AppIcon(kind = AppIconKind.Pin, tint = palette.textMuted, size = 12.dp)
+                        }
+                    }
+                    val timeLabel = if (chat.lastAtMillis != null) {
+                        conversationTimeLabel(chat.lastAtMillis, today)
+                    } else {
+                        ""
+                    }
+                    if (timeLabel.isNotBlank()) {
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = chat.unread.toString(),
-                            color = palette.bar,
+                            text = timeLabel,
+                            color = if (chat.unread > 0) palette.textPrimary else palette.textMuted,
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = if (chat.unread > 0) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1,
                         )
                     }
                 }
+    
+                Spacer(modifier = Modifier.height(2.dp))
+    
+                if (status != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        if (status.showIcon) {
+                            if (status.deviceMobile) {
+                                AppIcon(
+                                    kind = AppIconKind.Phone,
+                                    tint = status.color,
+                                    size = 11.dp,
+                                    aspectRatio = PhoneIconAspectRatio,
+                                )
+                            } else {
+                                PresenceDot(color = status.color, pulsing = status.online, size = 6.dp)
+                            }
+                        }
+                        Text(
+                            text = status.text,
+                            color = status.color,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(1.dp))
+                }
+    
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        when {
+                            chat.recording || chat.groupRecording -> Text(
+                                text = stringResource(
+                                    if (chat.isGroup) R.string.messages_recording_many else R.string.messages_recording_status,
+                                ),
+                                color = ChatAccentColor,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+    
+                            chat.typing || chat.groupTyping -> Text(
+                                text = stringResource(
+                                    if (chat.isGroup) R.string.messages_typing_many else R.string.messages_typing,
+                                ),
+                                color = ChatAccentColor,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+    
+                            chat.draft.isNotBlank() -> Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "${stringResource(R.string.messages_draft)}: ",
+                                    color = DraftColor,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                EmojiRichText(
+                                    text = chat.draft,
+                                    emojiUrls = chat.emojiUrls,
+                                    style = TextStyle(color = DraftColor, fontSize = 13.sp),
+                                    maxLines = 1,
+                                    emojiSize = 15.sp,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                            }
+    
+                            preview.isNotBlank() -> Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (chat.previewFromMe) {
+                                    Text(
+                                        text = "${stringResource(R.string.messages_you)}: ",
+                                        color = if (chat.unread > 0) palette.textPrimary else palette.textMuted,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (chat.unread > 0) FontWeight.SemiBold else FontWeight.Normal,
+                                    )
+                                }
+                                EmojiRichText(
+                                    text = preview,
+                                    emojiUrls = chat.emojiUrls,
+                                    style = TextStyle(
+                                        color = if (chat.unread > 0) palette.textPrimary else palette.textMuted,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (chat.unread > 0) FontWeight.SemiBold else FontWeight.Normal,
+                                    ),
+                                    maxLines = 1,
+                                    emojiSize = 15.sp,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                            }
+    
+                            chat.isNotes -> Text(
+                                text = stringResource(R.string.messages_notes_hint),
+                                color = palette.textMuted,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+    
+                            else -> Text(
+                                text = stringResource(R.string.messages_no_messages),
+                                color = palette.textMuted,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+    
+                    if (chat.isPinned && !selectionMode && !chat.isNotes) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(width = 22.dp, height = 34.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .pointerInput(chat.id, chat.isPinned) {
+                                    detectDragGestures(
+                                        onDragStart = { onGripDragStart() },
+                                        onDragEnd = { onGripDragEnd() },
+                                        onDragCancel = { onGripDragCancel() },
+                                        onDrag = { change, dragAmount ->
+                                            change.consume()
+                                            onGripDrag(dragAmount.y)
+                                        },
+                                    )
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            GripDots(color = palette.textMuted)
+                        }
+                    }
+    
+                    if (selectionMode) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(if (selected) ChatAccentColor else Color.Transparent)
+                                .border(2.dp, if (selected) ChatAccentColor else palette.textMuted, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (selected) {
+                                AppIcon(kind = AppIconKind.Check, tint = Color.White, size = 12.dp)
+                            }
+                        }
+                    } else if (chat.unread > 0) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .defaultMinSizeBadge()
+                                .clip(CircleShape)
+                                .background(ChatAccentColor)
+                                .padding(horizontal = 7.dp, vertical = 2.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = if (chat.unread > 99) "99+" else chat.unread.toString(),
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                }
             }
+        }
+    }
+}
 
-            ChatStatusRow(chat = chat, palette = palette)
+private fun Modifier.defaultMinSizeBadge(): Modifier = this
+
+private data class StatusText(
+    val text: String,
+    val color: Color,
+    val showIcon: Boolean,
+    val deviceMobile: Boolean,
+    val online: Boolean,
+)
+
+@Composable
+private fun statusText(chat: ChatListUi, palette: NavigationPalette): StatusText? {
+    if (chat.isNotes) return null
+    if (chat.isGroup) {
+        return if (chat.onlineCount > 0) {
+            StatusText(
+                text = stringResource(R.string.messages_group_online_count, chat.onlineCount),
+                color = ChatAccentColor,
+                showIcon = true,
+                deviceMobile = false,
+                online = true,
+            )
+        } else {
+            StatusText(
+                text = stringResource(R.string.messages_group_inactive),
+                color = palette.textMuted,
+                showIcon = true,
+                deviceMobile = false,
+                online = false,
+            )
+        }
+    }
+    val device = if (chat.online) chat.device else chat.lastSeenDevice
+    val mobile = device.trim().equals("mobile", ignoreCase = true)
+    return when {
+        chat.blockedByPeer -> StatusText(
+            text = stringResource(R.string.messages_blocked),
+            color = DeleteColor,
+            showIcon = false,
+            deviceMobile = false,
+            online = false,
+        )
+
+        chat.isBlocked -> StatusText(
+            text = stringResource(R.string.messages_blocked),
+            color = DeleteColor,
+            showIcon = false,
+            deviceMobile = false,
+            online = false,
+        )
+
+        chat.online && chat.away -> StatusText(
+            text = stringResource(R.string.messages_away),
+            color = AwayColor,
+            showIcon = true,
+            deviceMobile = mobile,
+            online = false,
+        )
+
+        chat.online -> StatusText(
+            text = stringResource(R.string.messages_online),
+            color = ChatAccentColor,
+            showIcon = true,
+            deviceMobile = mobile,
+            online = true,
+        )
+
+        else -> {
+            val label = lastSeenText(chat.lastSeenMillis)
+            StatusText(
+                text = label,
+                color = palette.textMuted,
+                showIcon = true,
+                deviceMobile = false,
+                online = false,
+            )
         }
     }
 }
 
 @Composable
-private fun ChatStatusRow(
-    chat: ChatListUi,
-    palette: NavigationPalette,
-) {
-    val statusColor = when {
-        chat.isBlocked -> BlockedColor
-        chat.online -> OnlineColor
-        else -> OfflineColor
+private fun previewText(chat: ChatListUi): String {
+    val raw = chat.preview
+    return when (raw) {
+        "image" -> stringResource(R.string.messages_image_placeholder)
+        "voice" -> stringResource(R.string.messages_voice_file_name)
+        "video" -> stringResource(R.string.messages_video_attachment)
+        "file" -> stringResource(R.string.messages_file_fallback)
+        else -> raw
     }
-    val statusText = when {
-        chat.isBlocked -> stringResource(R.string.messages_blocked)
-        chat.online -> stringResource(R.string.messages_online)
-        else -> lastSeenText(chat.lastSeenMillis)
-    }
-    val device = if (chat.online) chat.device else chat.lastSeenDevice
-    val isMobile = device.equals("mobile", ignoreCase = true)
+}
 
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-        modifier = Modifier.padding(top = 3.dp),
-    ) {
-        if (isMobile) {
-            AppIcon(
-                kind = AppIconKind.Phone,
-                tint = statusColor,
-                size = 12.dp,
-            )
-        } else {
-            Box(
-                modifier = Modifier
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(statusColor),
-            )
+@Composable
+private fun GripDots(color: Color) {
+    Canvas(modifier = Modifier.size(width = 10.dp, height = 16.dp)) {
+        val radius = 1.5.dp.toPx()
+        val xs = listOf(2.5f, 7.5f).map { it * size.width / 10f }
+        val ys = listOf(2.5f, 8f, 13.5f).map { it * size.height / 16f }
+        ys.forEach { y ->
+            xs.forEach { x ->
+                drawCircle(color = color, radius = radius, center = Offset(x, y))
+            }
         }
-        Text(
-            text = statusText,
-            color = statusColor,
-            fontSize = 11.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 
 @Composable
 private fun RequestsPage(
     requests: List<RequestListUi>,
+    query: String,
     palette: NavigationPalette,
-    onOpenConversation: (String) -> Unit,
+    onOpen: (String) -> Unit,
     onAccept: (String) -> Unit,
     onReject: (String) -> Unit,
 ) {
-    if (requests.isEmpty()) {
+    val q = query.trim().lowercase()
+    val filtered = if (q.isEmpty()) requests else requests.filter { it.peerUsername.lowercase().contains(q) }
+    if (filtered.isEmpty()) {
         EmptyState(
-            title = stringResource(R.string.messages_no_requests),
+            title = stringResource(
+                if (query.isNotBlank()) R.string.messages_search_nothing_found else R.string.messages_no_requests,
+            ),
             hint = "",
             palette = palette,
         )
         return
     }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 16.dp),
+    ) {
+        items(filtered, key = { it.id }) { request ->
+            RequestRow(
+                request = request,
+                palette = palette,
+                onOpen = { onOpen(request.id) },
+                onAccept = { onAccept(request.id) },
+                onReject = { onReject(request.id) },
+            )
+        }
+    }
+}
 
-    LazyColumn(modifier = Modifier.fillMaxSize()) {
-        items(requests, key = { it.id }) { request ->
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp)
-                    .border(1.dp, palette.barBorder, RoundedCornerShape(16.dp))
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    UserAvatar(
-                        avatar = request.peerAvatar,
-                        userId = request.peerUserId,
+@Composable
+private fun RequestRow(
+    request: RequestListUi,
+    palette: NavigationPalette,
+    onOpen: () -> Unit,
+    onAccept: () -> Unit,
+    onReject: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(palette.bar)
+            .clickable(onClick = onOpen)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            UserAvatar(
+                avatar = request.peerAvatar,
+                userId = request.peerUserId,
+                username = request.peerUsername,
+                size = 48.dp,
+                shape = CircleShape,
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                if (request.isSubscribed) {
+                    ProfileName(
                         username = request.peerUsername,
-                        size = 44.dp,
-                        shape = CircleShape,
+                        nameColor = request.nameColor,
+                        nameAnimation = request.nameAnimation,
+                        fontSize = 15.sp,
                     )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        if (request.isSubscribed) {
-                            ProfileName(
-                                username = request.peerUsername,
-                                nameColor = request.nameColor,
-                                nameAnimation = request.nameAnimation,
-                                fontSize = 16.sp,
-                            )
-                        } else {
-                            Text(
-                                text = request.peerUsername,
-                                color = palette.textPrimary,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Black,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Text(
-                            text = stringResource(R.string.messages_pending_request),
-                            color = PendingColor,
-                            fontSize = 12.sp,
-                        )
-                    }
-                }
-
-                if (request.isIncoming) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ActionButton(
-                            label = stringResource(R.string.messages_accept),
-                            color = AcceptColor,
-                            textColor = Color.White,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onAccept(request.id) },
-                        )
-                        ActionButton(
-                            label = stringResource(R.string.messages_reject),
-                            color = RejectColor,
-                            textColor = Color.White,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onReject(request.id) },
-                        )
-                    }
                 } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = stringResource(R.string.messages_sent_waiting),
-                            color = palette.textMuted,
-                            fontSize = 12.sp,
-                            modifier = Modifier.weight(1f),
-                        )
-                        ActionButton(
-                            label = stringResource(R.string.messages_open),
-                            color = palette.bar,
-                            textColor = palette.textPrimary,
-                            onClick = { onOpenConversation(request.id) },
-                        )
-                    }
+                    Text(
+                        text = request.peerUsername,
+                        color = palette.textPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Black,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.messages_pending_request),
+                    color = PendingColor,
+                    fontSize = 12.sp,
+                )
+            }
+        }
+        if (request.isIncoming) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RequestButton(
+                    label = stringResource(R.string.messages_accept),
+                    color = AcceptColor,
+                    palette = palette,
+                    modifier = Modifier.weight(1f),
+                    onClick = onAccept,
+                )
+                RequestButton(
+                    label = stringResource(R.string.messages_reject),
+                    color = RejectColor,
+                    palette = palette,
+                    modifier = Modifier.weight(1f),
+                    onClick = onReject,
+                )
+            }
+        } else {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = stringResource(R.string.messages_sent_waiting),
+                    color = palette.textMuted,
+                    fontSize = 12.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                Surface(
+                    onClick = onOpen,
+                    shape = RoundedCornerShape(10.dp),
+                    color = palette.activePill,
+                ) {
+                    Text(
+                        text = stringResource(R.string.messages_open).uppercase(),
+                        color = palette.textPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
                 }
             }
         }
@@ -592,10 +1377,10 @@ private fun RequestsPage(
 }
 
 @Composable
-private fun ActionButton(
+private fun RequestButton(
     label: String,
     color: Color,
-    textColor: Color,
+    palette: NavigationPalette,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
@@ -606,12 +1391,12 @@ private fun ActionButton(
         modifier = modifier,
     ) {
         Box(
-            modifier = Modifier.padding(vertical = 10.dp, horizontal = 14.dp),
+            modifier = Modifier.padding(vertical = 10.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = label.uppercase(),
-                color = textColor,
+                color = Color.White,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
             )
@@ -628,21 +1413,25 @@ private fun EmptyState(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .padding(32.dp),
         verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        AppIcon(
-            kind = AppIconKind.Messages,
-            tint = palette.textPrimary,
-            modifier = Modifier.size(56.dp),
-        )
-        Spacer(modifier = Modifier.height(12.dp))
+        Box(
+            modifier = Modifier
+                .size(72.dp)
+                .clip(CircleShape)
+                .background(palette.activePill),
+            contentAlignment = Alignment.Center,
+        ) {
+            AppIcon(kind = AppIconKind.Messages, tint = palette.textMuted, size = 32.dp)
+        }
+        Spacer(modifier = Modifier.height(14.dp))
         Text(
-            text = title.uppercase(),
+            text = title,
             color = palette.textPrimary,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Black,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
         )
         if (hint.isNotBlank()) {
             Spacer(modifier = Modifier.height(6.dp))
@@ -656,40 +1445,21 @@ private fun EmptyState(
 }
 
 @Composable
-private fun MessagesSkeleton(
-    modifier: Modifier = Modifier,
-) {
+private fun ChatListSkeleton(palette: NavigationPalette) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        SkeletonBlock(height = 26.dp, width = 170.dp)
-        SkeletonBlock(height = 42.dp)
-        ChatListSkeleton()
-    }
-}
-
-@Composable
-private fun ChatListSkeleton() {
-    Column(modifier = Modifier.fillMaxSize()) {
-        repeat(SkeletonRows) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SkeletonBlock(height = 52.dp, width = 52.dp, shape = CircleShape)
+        repeat(7) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SkeletonBlock(height = 48.dp, width = 48.dp, shape = CircleShape)
                 Spacer(modifier = Modifier.width(12.dp))
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    SkeletonBlock(height = 14.dp, width = 150.dp)
-                    SkeletonBlock(height = 12.dp, width = 230.dp)
-                    SkeletonBlock(height = 10.dp, width = 110.dp)
+                Column(modifier = Modifier.weight(1f)) {
+                    SkeletonBlock(height = 14.dp, width = 130.dp)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SkeletonBlock(height = 11.dp, width = 210.dp)
                 }
             }
         }
@@ -697,23 +1467,24 @@ private fun ChatListSkeleton() {
 }
 
 @Composable
-private fun NewRequestDialog(
-    username: String,
-    isSending: Boolean,
-    error: String?,
+private fun ChatRequestDialog(
+    uiState: MessagesUiState,
     palette: NavigationPalette,
     onUsernameChange: (String) -> Unit,
+    onGreetingChange: (String) -> Unit,
+    onPickSuggestion: (UserSearchResultUi) -> Unit,
     onSubmit: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val profile = uiState.requestProfile
     Dialog(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(20.dp))
                 .background(palette.screen)
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
                 text = stringResource(R.string.messages_new_request_title),
@@ -721,47 +1492,154 @@ private fun NewRequestDialog(
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Black,
             )
-            Text(
-                text = stringResource(R.string.messages_new_request_hint),
-                color = palette.textMuted,
-                fontSize = 14.sp,
-            )
-            OutlinedTextField(
-                value = username,
-                onValueChange = onUsernameChange,
-                singleLine = true,
-                label = { Text(stringResource(R.string.messages_username_placeholder)) },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (error != null) {
+            if (profile != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    UserAvatar(
+                        avatar = profile.avatar,
+                        userId = profile.id,
+                        username = profile.username,
+                        size = 52.dp,
+                        isSubscribed = profile.isSubscribed,
+                        showSubscriptionBadge = false,
+                        shape = CircleShape,
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        if (profile.isSubscribed) {
+                            ProfileName(
+                                username = profile.username,
+                                nameColor = profile.nameColor,
+                                nameAnimation = profile.nameAnimation,
+                                fontSize = 16.sp,
+                            )
+                        } else {
+                            Text(
+                                text = profile.username,
+                                color = palette.textPrimary,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        if (profile.bio.isNotBlank()) {
+                            Text(
+                                text = profile.bio,
+                                color = palette.textMuted,
+                                fontSize = 12.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+                SimpleInputField(
+                    value = uiState.requestGreeting,
+                    onValueChange = onGreetingChange,
+                    placeholder = stringResource(R.string.messages_placeholder),
+                    palette = palette,
+                    singleLine = false,
+                )
+            } else {
                 Text(
-                    text = if (error == "user_not_found") {
-                        stringResource(R.string.messages_error_user_not_found)
-                    } else {
-                        stringResource(R.string.messages_error_generic)
-                    },
+                    text = stringResource(R.string.messages_new_request_hint),
+                    color = palette.textMuted,
+                    fontSize = 14.sp,
+                )
+                SimpleInputField(
+                    value = uiState.requestUsername,
+                    onValueChange = onUsernameChange,
+                    placeholder = stringResource(R.string.messages_username_placeholder),
+                    palette = palette,
+                )
+                if (uiState.requestUsername.trim().isNotEmpty() &&
+                    (uiState.requestSuggestionsLoading || uiState.requestSuggestions.isNotEmpty())
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(palette.bar)
+                            .border(1.dp, palette.barBorder, RoundedCornerShape(14.dp)),
+                    ) {
+                        if (uiState.requestSuggestionsLoading && uiState.requestSuggestions.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.messages_search_loading),
+                                color = palette.textMuted,
+                                fontSize = 13.sp,
+                                modifier = Modifier.padding(14.dp),
+                            )
+                        } else {
+                            uiState.requestSuggestions.forEach { user ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onPickSuggestion(user) }
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    UserAvatar(
+                                        avatar = user.avatar,
+                                        userId = user.id,
+                                        username = user.username,
+                                        size = 34.dp,
+                                        shape = RoundedCornerShape(10.dp),
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = user.username,
+                                            color = palette.textPrimary,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                        )
+                                        if (user.bio.isNotBlank()) {
+                                            Text(
+                                                text = user.bio,
+                                                color = palette.textMuted,
+                                                fontSize = 11.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (uiState.requestError != null) {
+                Text(
+                    text = stringResource(R.string.messages_error_user_not_found),
                     color = RejectColor,
                     fontSize = 12.sp,
                 )
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(onClick = onDismiss) {
+                TextButton(onClick = onDismiss, enabled = !uiState.isRequestSending) {
                     Text(text = stringResource(R.string.messages_cancel), color = palette.textPrimary)
                 }
                 TextButton(
                     onClick = onSubmit,
-                    enabled = username.isNotBlank() && !isSending,
+                    enabled = uiState.requestUsername.trim().isNotEmpty() && !uiState.isRequestSending,
                 ) {
                     Text(
-                        text = if (isSending) {
+                        text = if (uiState.isRequestSending) {
                             stringResource(R.string.messages_request_sending)
                         } else {
                             stringResource(R.string.messages_send_request)
                         },
-                        color = palette.textPrimary,
+                        color = if (uiState.requestUsername.trim().isNotEmpty()) {
+                            ChatAccentColor
+                        } else {
+                            palette.textMuted
+                        },
                         fontWeight = FontWeight.Bold,
                     )
                 }
@@ -771,7 +1649,10 @@ private fun NewRequestDialog(
 }
 
 @Composable
-private fun DeleteConversationDialog(
+private fun ConfirmDialog(
+    title: String,
+    text: String,
+    confirmLabel: String,
     palette: NavigationPalette,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
@@ -786,16 +1667,12 @@ private fun DeleteConversationDialog(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                text = stringResource(R.string.messages_delete_conversation_title),
+                text = title,
                 color = palette.textPrimary,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Black,
             )
-            Text(
-                text = stringResource(R.string.messages_delete_conversation_hint),
-                color = palette.textMuted,
-                fontSize = 14.sp,
-            )
+            Text(text = text, color = palette.textMuted, fontSize = 14.sp)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
@@ -804,24 +1681,372 @@ private fun DeleteConversationDialog(
                     Text(text = stringResource(R.string.messages_cancel), color = palette.textPrimary)
                 }
                 TextButton(onClick = onConfirm) {
-                    Text(
-                        text = stringResource(R.string.messages_delete),
-                        color = RejectColor,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    Text(text = confirmLabel, color = DeleteColor, fontWeight = FontWeight.Bold)
                 }
             }
         }
     }
 }
 
-internal val OnlineColor = Color(0xFF0EA800)
-internal val OfflineColor = Color(0xFF9CA3AF)
-internal val BlockedColor = Color(0xFFEF4444)
-internal val PendingColor = Color(0xFFF59E0B)
-internal val DraftColor = Color(0xFFD97706)
-internal val AcceptColor = Color(0xFF0EA800)
-internal val RejectColor = Color(0xFFEF4444)
+@Composable
+private fun GroupCreateDialog(
+    state: GroupCreateUi,
+    palette: NavigationPalette,
+    onTitleChange: (String) -> Unit,
+    onDescriptionChange: (String) -> Unit,
+    onAvatarPicked: (String?) -> Unit,
+    onNext: () -> Unit,
+    onBack: () -> Unit,
+    onSearchChange: (String) -> Unit,
+    onToggleCandidate: (String) -> Unit,
+    onLoadMore: () -> Unit,
+    onCreate: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val avatarPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri -> onAvatarPicked(uri?.toString()) }
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(palette.screen)
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = if (state.step == 1) {
+                    stringResource(R.string.messages_group_create_title)
+                } else {
+                    stringResource(R.string.messages_group_step_members)
+                },
+                color = palette.textPrimary,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Black,
+            )
+            if (state.step == 1) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(74.dp)
+                            .clip(CircleShape)
+                            .background(palette.activePill)
+                            .clickable(enabled = !state.avatarUploading) {
+                                avatarPicker.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                )
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        when {
+                            state.avatarUri != null -> LocalImage(
+                                uri = state.avatarUri,
+                                contentDescription = null,
+                                modifier = Modifier.fillMaxSize(),
+                                shape = CircleShape,
+                                contentScale = ContentScale.Crop,
+                            )
 
-private const val PanelPages = 2
-private const val SkeletonRows = 6
+                            state.avatarUrl.isNotBlank() -> UserAvatar(
+                                avatar = state.avatarUrl,
+                                userId = state.avatarUrl,
+                                username = state.title,
+                                size = 74.dp,
+                                shape = CircleShape,
+                            )
+
+                            else -> AppIcon(
+                                kind = AppIconKind.GroupAdd,
+                                tint = palette.textPrimary,
+                                size = 28.dp,
+                            )
+                        }
+                        if (state.avatarUploading) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Color.Black.copy(alpha = 0.4f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.messages_group_avatar_uploading),
+                                    color = Color.White,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.messages_group_avatar_label),
+                            color = palette.textPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = stringResource(R.string.messages_group_avatar_pick),
+                            color = ChatAccentColor,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .padding(top = 4.dp)
+                                .clickable(enabled = !state.avatarUploading) {
+                                    avatarPicker.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                    )
+                                },
+                        )
+                    }
+                }
+                Text(
+                    text = stringResource(R.string.messages_group_title_label),
+                    color = palette.textPrimary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                SimpleInputField(
+                    value = state.title,
+                    onValueChange = onTitleChange,
+                    placeholder = stringResource(R.string.messages_group_title_placeholder),
+                    palette = palette,
+                )
+                Text(
+                    text = stringResource(R.string.messages_group_description_label),
+                    color = palette.textPrimary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                SimpleInputField(
+                    value = state.description,
+                    onValueChange = onDescriptionChange,
+                    placeholder = stringResource(R.string.messages_group_description_placeholder),
+                    palette = palette,
+                    singleLine = false,
+                )
+                if (state.error == "avatar") {
+                    Text(
+                        text = stringResource(R.string.messages_group_avatar_failed),
+                        color = RejectColor,
+                        fontSize = 12.sp,
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text(text = stringResource(R.string.messages_group_cancel), color = palette.textMuted)
+                    }
+                    TextButton(
+                        onClick = onNext,
+                        enabled = state.title.trim().isNotEmpty() && !state.avatarUploading,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.messages_group_next),
+                            color = ChatAccentColor,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            } else {
+                SimpleInputField(
+                    value = state.search,
+                    onValueChange = onSearchChange,
+                    placeholder = stringResource(R.string.messages_group_search_placeholder),
+                    palette = palette,
+                )
+                Text(
+                    text = stringResource(R.string.messages_group_selected_count, state.selectedIds.size),
+                    color = palette.textPrimary,
+                    fontSize = 12.sp,
+                )
+                val listState = rememberLazyListState()
+                LaunchedEffect(listState, state.candidates.size, state.hasMore) {
+                    snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
+                        .collect { last ->
+                            if (last >= state.candidates.lastIndex - 2 && state.hasMore && !state.loading) {
+                                onLoadMore()
+                            }
+                        }
+                }
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 260.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(palette.activePill),
+                ) {
+                    if (state.candidates.isEmpty() && state.loading) {
+                        item {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(14.dp),
+                                    strokeWidth = 2.dp,
+                                    color = palette.textMuted,
+                                )
+                                Text(
+                                    text = stringResource(R.string.messages_group_loading),
+                                    color = palette.textMuted,
+                                    fontSize = 13.sp,
+                                )
+                            }
+                        }
+                    } else if (state.candidates.isEmpty() && !state.loading) {
+                        item {
+                            Text(
+                                text = stringResource(R.string.messages_group_empty),
+                                color = palette.textMuted,
+                                fontSize = 13.sp,
+                                modifier = Modifier.padding(16.dp),
+                            )
+                        }
+                    }
+                    items(state.candidates, key = { it.id }) { candidate ->
+                        val selected = candidate.id in state.selectedIds
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(if (selected) palette.bar.copy(alpha = 0.15f) else Color.Transparent)
+                                .clickable(enabled = candidate.canAdd) { onToggleCandidate(candidate.id) }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                                .graphicsLayer { alpha = if (candidate.canAdd) 1f else 0.5f },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            UserAvatar(
+                                avatar = candidate.avatar,
+                                userId = candidate.id,
+                                username = candidate.username,
+                                size = 38.dp,
+                                shape = CircleShape,
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = candidate.username,
+                                    color = palette.textPrimary,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = if (!candidate.canAdd) {
+                                        stringResource(R.string.messages_group_no_key)
+                                    } else {
+                                        candidate.bio
+                                    },
+                                    color = palette.textMuted,
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            if (selected) {
+                                AppIcon(kind = AppIconKind.Check, tint = ChatAccentColor, size = 16.dp)
+                            }
+                        }
+                    }
+                    if (state.loading && state.candidates.isNotEmpty()) {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(8.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = palette.textMuted,
+                                )
+                            }
+                        }
+                    }
+                }
+                if (state.error != null) {
+                    Text(
+                        text = when (state.error) {
+                            "key" -> stringResource(R.string.messages_group_member_key_missing)
+                            "avatar" -> stringResource(R.string.messages_group_avatar_failed)
+                            else -> stringResource(R.string.messages_group_create_failed)
+                        },
+                        color = RejectColor,
+                        fontSize = 12.sp,
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    TextButton(onClick = onBack, enabled = !state.busy) {
+                        Text(text = stringResource(R.string.messages_group_back), color = palette.textPrimary)
+                    }
+                    Spacer(modifier = Modifier.weight(1f))
+                    TextButton(
+                        onClick = onCreate,
+                        enabled = state.title.trim().isNotEmpty() && !state.busy,
+                    ) {
+                        Text(
+                            text = if (state.busy) "…" else stringResource(R.string.messages_group_create),
+                            color = ChatAccentColor,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SimpleInputField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    palette: NavigationPalette,
+    modifier: Modifier = Modifier,
+    singleLine: Boolean = true,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(palette.activePill)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        if (value.isEmpty()) {
+            Text(text = placeholder, color = palette.textMuted, fontSize = 14.sp)
+        }
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = singleLine,
+            textStyle = TextStyle(color = palette.textPrimary, fontSize = 14.sp),
+            cursorBrush = SolidColor(palette.textPrimary),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+private val OnlineColor = Color(0xFF0EA800)
+private val AwayColor = Color(0xFFEAB308)
+private val PendingColor = Color(0xFFF59E0B)
+private val DraftColor = Color(0xFFD97706)
+private val AcceptColor = Color(0xFF0EA800)
+private val RejectColor = Color(0xFFEF4444)
+private val DeleteColor = Color(0xFFEF4444)
+private val ChatAccentColor = Color(0xFF0EA800)
+private val ChatBadgeColor = Color(0xFFEF4444)
+private val ChatRowHeight = 78.dp

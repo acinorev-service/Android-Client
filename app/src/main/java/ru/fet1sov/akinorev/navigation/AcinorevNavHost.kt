@@ -5,7 +5,9 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,6 +43,10 @@ import ru.fet1sov.akinorev.model.PlayDestination
 import ru.fet1sov.akinorev.model.ProfileDestination
 import ru.fet1sov.akinorev.model.SettingsDestination
 import ru.fet1sov.akinorev.ui.system.LocalUiAnimationsEnabled
+
+private const val ChatEnterMillis = 280
+private const val ChatExitMillis = 260
+private const val ChatFadeMillis = 200
 
 @Composable
 fun AcinorevNavHost(
@@ -92,12 +98,36 @@ fun AcinorevNavHost(
                 },
             )
         }
-        composable<ChatDestination> { entry ->
+        composable<ChatDestination>(
+            enterTransition = {
+                if (animationsEnabled) {
+                    slideInHorizontally(tween(ChatEnterMillis)) { it / 4 } + fadeIn(tween(ChatFadeMillis))
+                } else {
+                    EnterTransition.None
+                }
+            },
+            exitTransition = {
+                if (animationsEnabled) fadeOut(tween(ChatFadeMillis)) else ExitTransition.None
+            },
+            popEnterTransition = {
+                if (animationsEnabled) fadeIn(tween(ChatFadeMillis)) else EnterTransition.None
+            },
+            popExitTransition = {
+                if (animationsEnabled) {
+                    slideOutHorizontally(tween(ChatExitMillis)) { it / 4 } + fadeOut(tween(ChatFadeMillis))
+                } else {
+                    ExitTransition.None
+                }
+            },
+        ) { entry ->
             val destination = entry.toRoute<ChatDestination>()
             ChatScreen(
                 conversationId = destination.conversationId,
                 onBack = { navController.popBackStack() },
                 onOpenProfile = menuActions::openProfile,
+                onOpenGame = { gameId, title ->
+                    navController.navigate(PlayDestination(gameId = gameId, title = title))
+                },
             )
         }
         composable<CreateDestination> {

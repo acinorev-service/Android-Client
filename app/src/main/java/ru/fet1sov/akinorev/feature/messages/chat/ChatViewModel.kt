@@ -1,4 +1,4 @@
-package ru.fet1sov.akinorev.feature.messages.chat
+﻿package ru.fet1sov.akinorev.feature.messages.chat
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -26,19 +26,38 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import ru.fet1sov.akinorev.AcinorevApplication
+import ru.fet1sov.akinorev.data.auth.AuthRepository
+import ru.fet1sov.akinorev.data.auth.SessionState
+import ru.fet1sov.akinorev.data.catalog.CatalogRepository
+import ru.fet1sov.akinorev.data.community.CommunityRepository
+import ru.fet1sov.akinorev.data.community.ImageUploadResult
 import ru.fet1sov.akinorev.data.emojis.EmojisRepository
-import ru.fet1sov.akinorev.data.files.ImageFileResult
-import ru.fet1sov.akinorev.data.files.ImageFileSource
+import ru.fet1sov.akinorev.data.files.ChatFileResult
+import ru.fet1sov.akinorev.data.files.ChatFileSource
+import ru.fet1sov.akinorev.data.files.ChatMaxAttachments
+import ru.fet1sov.akinorev.data.links.LinkPreviewRepository
+import ru.fet1sov.akinorev.data.messages.MessagesRepository
 import ru.fet1sov.akinorev.data.messages.MessengerSession
 import ru.fet1sov.akinorev.data.realtime.RealtimeSocket
 import ru.fet1sov.akinorev.data.remote.AuthResult
+import ru.fet1sov.akinorev.model.AttachmentKind
+import ru.fet1sov.akinorev.model.CatalogGame
 import ru.fet1sov.akinorev.model.Conversation
 import ru.fet1sov.akinorev.model.ConversationBlockState
 import ru.fet1sov.akinorev.model.DmMessage
 import ru.fet1sov.akinorev.model.Emoji
+import ru.fet1sov.akinorev.model.ForwardedSnapshot
+import ru.fet1sov.akinorev.model.LinkPreview
 import ru.fet1sov.akinorev.model.MessageDelivery
 import ru.fet1sov.akinorev.model.MessageQuoteDraft
 import ru.fet1sov.akinorev.model.OutgoingImage
+import ru.fet1sov.akinorev.model.UploadingBatch
+import ru.fet1sov.akinorev.model.attachmentKind
+import ru.fet1sov.akinorev.ui.format.extractMentionNames
+import ru.fet1sov.akinorev.ui.format.extractMentionedUsernames
+import ru.fet1sov.akinorev.ui.format.findEmojiNames
+import ru.fet1sov.akinorev.ui.format.stripGameInviteMarkers
+import ru.fet1sov.akinorev.ui.format.stripImageMarkers
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -48,41 +67,81 @@ class ChatViewModel(
     private val conversationId: String,
     private val session: MessengerSession,
     private val realtimeSocket: RealtimeSocket,
-    private val imageFileSource: ImageFileSource,
+    private val chatFileSource: ChatFileSource,
     private val emojisRepository: EmojisRepository,
+    private val linkPreviewRepository: LinkPreviewRepository,
+    private val catalogRepository: CatalogRepository,
+    private val authRepository: AuthRepository,
+    private val messagesRepository: MessagesRepository,
+    private val communityRepository: CommunityRepository,
 ) : ViewModel() {
     private val mutableUiState = MutableStateFlow(ChatUiState())
     val uiState: StateFlow<ChatUiState> = mutableUiState.asStateFlow()
 
     private val mutableEffects = MutableSharedFlow<ChatEffect>(
         replay = 0,
-        extraBufferCapacity = 8,
+        extraBufferCapacity = 12,
         onBufferOverflow = BufferOverflow.DROP_OLDEST,
     )
     val effects: SharedFlow<ChatEffect> = mutableEffects.asSharedFlow()
 
     private val peerPresence = MutableStateFlow<PeerPresence?>(null)
-    private val pendingImages = MutableStateFlow<List<PendingImage>>(emptyList())
+    private val pendingAttachments = MutableStateFlow<List<PendingAttachmentUi>>(emptyList())
+    private val pendingAttachmentData = mutableMapOf<String, OutgoingImage>()
     private val selectedIds = MutableStateFlow<Set<String>>(emptySet())
     private val emojisState = MutableStateFlow<List<Emoji>>(emptyList())
     private val emojiUrlsState = MutableStateFlow<Map<String, String>>(emptyMap())
+    private val linkPreviewsState = MutableStateFlow<Map<String, LinkPreview?>>(emptyMap())
+    private val gameInfoState = MutableStateFlow<Map<String, CatalogGame>>(emptyMap())
+    private val mentionProfilesState = MutableStateFlow<Map<String, MentionProfileUi>>(emptyMap())
+    private val transcribingState = MutableStateFlow<Set<String>>(emptySet())
+    private val poofingIds = MutableStateFlow<Set<String>>(emptySet())
+    private val selectedMemberIds = MutableStateFlow<Set<String>>(emptySet())
+    private val memberCandidates = MutableStateFlow<List<MemberCandidateUi>>(emptyList())
+    private val memberCandidatesLoading = MutableStateFlow(false)
+    private val memberCandidatesHasMore = MutableStateFlow(false)
+    private val groupBusy = MutableStateFlow(false)
+    private val groupError = MutableStateFlow<String?>(null)
+    private val dialogState = MutableStateFlow(GroupDialogs())
+    private val requestedGameIds = mutableSetOf<String>()
+    private val requestedMentionNames = mutableSetOf<String>()
     private val forwardingMessages = mutableListOf<String>()
     private var emojisLoading = false
+    private var emojiCatalogLoading = false
+    private var memberCandidatesOffset = 0
+    private var memberCandidatesQuery = ""
+    private var memberCandidatesRequest = 0
 
     val emojis: StateFlow<List<Emoji>> = emojisState.asStateFlow()
     val emojiUrls: StateFlow<Map<String, String>> = emojiUrlsState.asStateFlow()
 
     private var draftJob: Job? = null
+    private var linkPreviewJob: Job? = null
     private var draftOwnerText: String = ""
     private var draftRestored = false
     private var watchingUsername: String = ""
     private var renderedWindow = RenderChunk
+    private var ownUsername: String = ""
+    private var isSubscribed: Boolean = false
 
     init {
+        viewModelScope.launch { authRepository.session.collect { state ->
+            val user = (state as? SessionState.Authorized)?.user
+            ownUsername = user?.username.orEmpty()
+            isSubscribed = user?.isSubscribed == true
+            rebuild()
+        } }
         viewModelScope.launch { session.conversations.collect { rebuild() } }
         viewModelScope.launch { session.messages.collect { rebuild() } }
         viewModelScope.launch { session.pinned.collect { rebuild() } }
+        viewModelScope.launch { session.scheduled.collect { rebuild() } }
         viewModelScope.launch { session.typing.collect { rebuild() } }
+        viewModelScope.launch { session.recording.collect { rebuild() } }
+        viewModelScope.launch { session.aiThinking.collect { rebuild() } }
+        viewModelScope.launch { session.groupTypingUsers.collect { rebuild() } }
+        viewModelScope.launch { session.groupRecordingUsers.collect { rebuild() } }
+        viewModelScope.launch { session.groupMembers.collect { rebuild() } }
+        viewModelScope.launch { session.uploadingBatches.collect { rebuild() } }
         viewModelScope.launch {
             session.drafts.collect { drafts ->
                 val saved = drafts[conversationId].orEmpty()
@@ -93,30 +152,52 @@ class ChatViewModel(
                     draftRestored = true
                     draftOwnerText = saved
                     mutableUiState.update { state ->
-                        state.copy(composer = state.composer.copy(text = saved, canSend = true))
+                        state.copy(
+                            composer = state.composer.copy(
+                                text = saved,
+                                canSend = computeCanSend(state.composer.copy(text = saved)),
+                            ),
+                        )
                     }
                 }
             }
         }
         viewModelScope.launch { session.hasOlder.collect { rebuild() } }
-        viewModelScope.launch { session.isLoadingHistory.collect { loading ->
-            if (loading) {
-                renderedWindow = RenderChunk
-            } else {
-                renderedWindow = maxOf(renderedWindow, currentMessages().size)
+        viewModelScope.launch {
+            session.isLoadingHistory.collect { loading ->
+                if (loading) {
+                    renderedWindow = RenderChunk
+                } else {
+                    renderedWindow = maxOf(renderedWindow, currentMessages().size)
+                }
+                mutableUiState.update { it.copy(isLoadingHistory = loading) }
+                rebuild()
             }
-            mutableUiState.update { it.copy(isLoadingHistory = loading) }
-            rebuild()
-        } }
-        viewModelScope.launch { session.isLoadingOlder.collect { loading ->
-            mutableUiState.update { it.copy(isLoadingOlder = loading) }
-        } }
-        viewModelScope.launch { session.uploadingImages.collect { uploads ->
-            mutableUiState.update { it.copy(uploadingImages = (uploads[conversationId] ?: 0) > 0) }
-        } }
+        }
+        viewModelScope.launch {
+            session.isLoadingOlder.collect { loading ->
+                mutableUiState.update { it.copy(isLoadingOlder = loading) }
+            }
+        }
+        viewModelScope.launch {
+            session.uploadingImages.collect { uploads ->
+                mutableUiState.update { it.copy(uploadingImages = (uploads[conversationId] ?: 0) > 0) }
+            }
+        }
         viewModelScope.launch { peerPresence.collect { rebuild() } }
-        viewModelScope.launch { pendingImages.collect { rebuild() } }
+        viewModelScope.launch { pendingAttachments.collect { rebuild() } }
+        viewModelScope.launch { gameInfoState.collect { rebuild() } }
         viewModelScope.launch { selectedIds.collect { rebuild() } }
+        viewModelScope.launch { mentionProfilesState.collect { rebuild() } }
+        viewModelScope.launch { transcribingState.collect { rebuild() } }
+        viewModelScope.launch { poofingIds.collect { rebuild() } }
+        viewModelScope.launch { selectedMemberIds.collect { rebuild() } }
+        viewModelScope.launch { memberCandidates.collect { rebuild() } }
+        viewModelScope.launch { memberCandidatesLoading.collect { rebuild() } }
+        viewModelScope.launch { memberCandidatesHasMore.collect { rebuild() } }
+        viewModelScope.launch { groupBusy.collect { rebuild() } }
+        viewModelScope.launch { groupError.collect { rebuild() } }
+        viewModelScope.launch { dialogState.collect { rebuild() } }
         viewModelScope.launch {
             realtimeSocket.events.collect { event ->
                 if (event.type == PresenceEventType) {
@@ -126,9 +207,11 @@ class ChatViewModel(
         }
         viewModelScope.launch {
             session.messages.collect { state ->
-                resolveEmojiUrls(state[conversationId].orEmpty())
+                resolveMessageEmojiUrls(state[conversationId].orEmpty())
             }
         }
+        viewModelScope.launch { linkPreviewsState.collect { rebuild() } }
+        loadEmojiCatalog()
         viewModelScope.launch {
             session.setActiveConversation(conversationId)
             session.openConversation(conversationId)
@@ -139,6 +222,7 @@ class ChatViewModel(
     override fun onCleared() {
         flushDraft()
         session.stopTyping(conversationId)
+        session.stopRecording(conversationId)
         super.onCleared()
     }
 
@@ -177,16 +261,68 @@ class ChatViewModel(
     }
 
     fun onDraftChange(value: String) {
+        val composer = mutableUiState.value.composer
+        val next = composer.copy(text = value)
+        mutableUiState.update { state ->
+            state.copy(composer = next.copy(canSend = computeCanSend(next)))
+        }
+        resolveEmojiUrls(listOf(value))
+        session.notifyTyping(conversationId)
+        scheduleDraftSave()
+        updateLinkPreview(value)
+    }
+
+    fun disableLinkPreview() {
+        linkPreviewJob?.cancel()
         mutableUiState.update { state ->
             state.copy(
                 composer = state.composer.copy(
-                    text = value,
-                    canSend = computeCanSend(state.composer.copy(text = value)),
+                    linkPreview = null,
+                    linkPreviewOff = true,
+                    linkPreviewUrl = "",
                 ),
             )
         }
-        session.notifyTyping(conversationId)
-        scheduleDraftSave()
+    }
+
+    fun enableLinkPreview() {
+        mutableUiState.update { state ->
+            state.copy(composer = state.composer.copy(linkPreviewOff = false, linkPreviewUrl = ""))
+        }
+        updateLinkPreview(mutableUiState.value.composer.text)
+    }
+
+    private fun updateLinkPreview(text: String) {
+        linkPreviewJob?.cancel()
+        val composer = mutableUiState.value.composer
+        if (composer.editingMessageId != null || composer.linkPreviewOff) {
+            if (composer.linkPreview != null || composer.linkPreviewUrl.isNotEmpty()) {
+                mutableUiState.update { state ->
+                    state.copy(composer = state.composer.copy(linkPreview = null, linkPreviewUrl = ""))
+                }
+            }
+            return
+        }
+        val url = extractFirstLink(text)
+        if (url.isBlank()) {
+            if (composer.linkPreview != null || composer.linkPreviewUrl.isNotEmpty()) {
+                mutableUiState.update { state ->
+                    state.copy(composer = state.composer.copy(linkPreview = null, linkPreviewUrl = ""))
+                }
+            }
+            return
+        }
+        if (composer.linkPreviewUrl == url && composer.linkPreview != null) return
+        linkPreviewJob = viewModelScope.launch {
+            delay(LinkPreviewDebounceMillis)
+            val loaded = linkPreviewRepository.load(url)
+            val current = mutableUiState.value.composer
+            if (current.editingMessageId != null || current.linkPreviewOff) return@launch
+            if (extractFirstLink(current.text) != url) return@launch
+            mutableUiState.update { state ->
+                state.copy(composer = state.composer.copy(linkPreview = loaded, linkPreviewUrl = url))
+            }
+        }
     }
 
     fun send() {
@@ -198,9 +334,10 @@ class ChatViewModel(
             return
         }
         val text = composer.text
-        if (text.isBlank() && pendingImages.value.isEmpty() && composer.quote == null) return
+        val files = pendingAttachments.value
+        if (text.isBlank() && files.isEmpty() && composer.quote == null) return
 
-        val images = pendingImages.value.map { OutgoingImage(bytes = it.bytes, mime = it.mime) }
+        val images = files.mapNotNull { pendingAttachmentData[it.id] }
         mutableUiState.update { it.copy(composer = it.composer.copy(isSending = true)) }
         viewModelScope.launch {
             val sent = session.sendMessage(
@@ -208,19 +345,12 @@ class ChatViewModel(
                 text = text,
                 images = images,
                 quote = composer.quote,
+                noPreview = composer.linkPreviewOff && composer.linkPreviewUrl.isNotBlank(),
             )
             if (sent) {
                 cancelDraftSave()
                 session.saveDraft(conversationId, "")
-                mutableUiState.update { state ->
-                    state.copy(
-                        composer = ComposerUiState(
-                            isBlocked = state.composer.isBlocked,
-                        ),
-                        isEmojiPickerOpen = false,
-                    )
-                }
-                pendingImages.value = emptyList()
+                clearComposerAfterSend()
                 session.stopTyping(conversationId)
                 mutableEffects.tryEmit(ChatEffect.ScrollToBottom(animate = true))
             } else {
@@ -230,8 +360,52 @@ class ChatViewModel(
                         error = "send_failed",
                     )
                 }
+                mutableEffects.tryEmit(ChatEffect.Toast(ChatToastKind.SendFailed))
             }
         }
+    }
+
+    fun schedule(scheduledAtMillis: Long) {
+        val composer = mutableUiState.value.composer
+        if (composer.isSending || composer.editingMessageId != null) return
+        val text = composer.text
+        val files = pendingAttachments.value
+        if (text.isBlank() && files.isEmpty() && composer.quote == null) return
+        val images = files.mapNotNull { pendingAttachmentData[it.id] }
+        mutableUiState.update { it.copy(composer = it.composer.copy(isSending = true)) }
+        viewModelScope.launch {
+            val ok = session.scheduleMessage(
+                conversationId = conversationId,
+                text = text,
+                scheduledAtMillis = scheduledAtMillis,
+                images = images,
+                quote = composer.quote,
+                noPreview = composer.linkPreviewOff && composer.linkPreviewUrl.isNotBlank(),
+            )
+            if (ok) {
+                cancelDraftSave()
+                session.saveDraft(conversationId, "")
+                clearComposerAfterSend()
+                session.stopTyping(conversationId)
+                mutableEffects.tryEmit(ChatEffect.Toast(ChatToastKind.Scheduled))
+                session.loadScheduledMessages(conversationId)
+            } else {
+                mutableUiState.update { it.copy(composer = it.composer.copy(isSending = false)) }
+                mutableEffects.tryEmit(ChatEffect.Toast(ChatToastKind.ScheduleFailed))
+            }
+        }
+    }
+
+    private fun clearComposerAfterSend() {
+        mutableUiState.update { state ->
+            state.copy(
+                composer = ComposerUiState(isBlocked = state.composer.isBlocked),
+                isEmojiPickerOpen = false,
+            )
+        }
+        pendingAttachments.value = emptyList()
+        pendingAttachmentData.clear()
+        linkPreviewJob?.cancel()
     }
 
     private fun submitEdit(messageId: String, text: String) {
@@ -241,60 +415,96 @@ class ChatViewModel(
             val updated = session.editMessage(conversationId, messageId, text)
             mutableUiState.update { state ->
                 if (updated) {
-                    state.copy(
-                        composer = ComposerUiState(isBlocked = state.composer.isBlocked),
-                    )
+                    state.copy(composer = ComposerUiState(isBlocked = state.composer.isBlocked))
                 } else {
                     state.copy(composer = state.composer.copy(isSending = false))
                 }
             }
-            if (updated) restoreDraft()
+            if (updated) {
+                draftRestored = true
+                restoreDraft()
+            }
         }
     }
 
-    fun attachImages(uris: List<String>) {
+    fun attachFiles(uris: List<String>) {
         if (uris.isEmpty()) return
         viewModelScope.launch {
-            val added = mutableListOf<PendingImage>()
-            var tooLarge = false
+            var room = ChatMaxAttachments - pendingAttachments.value.size
+            if (room <= 0) {
+                mutableEffects.tryEmit(ChatEffect.Toast(ChatToastKind.FileLimitReached))
+                return@launch
+            }
+            val added = mutableListOf<PendingAttachmentUi>()
+            var error: ChatToastKind? = null
             for (uri in uris) {
-                when (val result = imageFileSource.read(uri)) {
-                    is ImageFileResult.Ready -> added += PendingImage(
-                        id = "img-${UUID.randomUUID()}",
-                        uri = uri,
-                        bytes = result.file.bytes,
-                        mime = result.file.mimeType,
-                    )
+                if (room <= 0) {
+                    error = error ?: ChatToastKind.FileLimitReached
+                    break
+                }
+                when (val result = chatFileSource.read(uri)) {
+                    is ChatFileResult.Ready -> {
+                        val file = result.file
+                        val id = "att-${UUID.randomUUID()}"
+                        pendingAttachmentData[id] = OutgoingImage(
+                            bytes = file.bytes,
+                            mime = file.mime,
+                            name = file.name,
+                            originalSize = file.bytes.size.toLong(),
+                            durationMs = file.durationMs,
+                            skipCompress = true,
+                        )
+                        added += PendingAttachmentUi(
+                            id = id,
+                            uri = uri,
+                            kind = attachmentKind(file.mime),
+                            name = file.name,
+                            mime = file.mime,
+                            size = file.bytes.size.toLong(),
+                            durationMs = file.durationMs,
+                        )
+                        room--
+                    }
 
-                    ImageFileResult.TooLarge -> tooLarge = true
-                    ImageFileResult.Unsupported, ImageFileResult.Unreadable -> Unit
+                    is ChatFileResult.TooLarge -> error = error ?: ChatToastKind.FileTooLarge
+                    ChatFileResult.Unsupported, ChatFileResult.Unreadable ->
+                        error = error ?: ChatToastKind.FileUnsupported
                 }
             }
             if (added.isNotEmpty()) {
-                pendingImages.update { it + added }
+                pendingAttachments.update { it + added }
             }
-            if (tooLarge) mutableEffects.tryEmit(ChatEffect.Toast(ChatToastKind.FileTooLarge))
+            error?.let { mutableEffects.tryEmit(ChatEffect.Toast(it)) }
         }
     }
 
-    fun removePendingImage(id: String) {
-        pendingImages.update { current -> current.filterNot { it.id == id } }
+    fun removePendingAttachment(id: String) {
+        pendingAttachments.update { current -> current.filterNot { it.id == id } }
+        pendingAttachmentData.remove(id)
     }
 
     fun startEdit(messageId: String) {
         val message = currentMessages().firstOrNull { it.id == messageId } ?: return
         if (message.senderId != session.currentUserId) return
         flushDraft()
+        updateLinkPreview("")
         mutableUiState.update { state ->
             state.copy(
                 composer = state.composer.copy(
                     text = message.text,
                     editingMessageId = messageId,
                     quote = null,
+                    quoteAuthor = "",
+                    quotePreview = "",
+                    attachments = emptyList(),
                     canSend = message.text.isNotBlank(),
+                    linkPreview = null,
+                    linkPreviewUrl = "",
                 ),
             )
         }
+        pendingAttachments.value = emptyList()
+        pendingAttachmentData.clear()
     }
 
     fun cancelEdit() {
@@ -313,24 +523,42 @@ class ChatViewModel(
     fun startQuote(messageId: String, selection: String) {
         val message = currentMessages().firstOrNull { it.id == messageId } ?: return
         val conversation = currentConversation()
-        val isOwn = message.senderId == session.currentUserId
-        val text = selection.trim().ifBlank { stripMarkers(message.text) }
-        if (text.isBlank() && message.images.isEmpty()) return
-        val author = if (isOwn) "" else (conversation?.peerUsername ?: "").takeIf { it.isNotBlank() }
+        val myId = session.currentUserId
+        val isOwn = message.senderId == myId
+        val attachmentName = message.allAttachments
+            .firstOrNull { attachmentKind(it.mime) != AttachmentKind.Image }
+            ?.name
+            .orEmpty()
+        val text = selection.trim()
+            .ifBlank { stripGameInviteMarkers(stripImageMarkers(message.text)) }
+            .ifBlank { attachmentName }
+        val hasImage = message.images.isNotEmpty()
+        if (text.isBlank() && !hasImage) return
+        val author = when {
+            isOwn -> ""
+            conversation?.isGroup == true -> groupMemberName(message.senderId)
+            else -> conversation?.peerUsername.orEmpty()
+        }
+        val payloadUsername = when {
+            isOwn -> ownUsername
+            else -> author
+        }
+        val draft = MessageQuoteDraft(
+            messageId = message.id,
+            senderId = message.senderId,
+            username = payloadUsername,
+            text = text,
+            hasImage = hasImage,
+        )
         mutableUiState.update { state ->
+            val updated = state.composer.copy(
+                editingMessageId = null,
+                quote = draft,
+                quoteAuthor = author,
+                quotePreview = text,
+            )
             state.copy(
-                composer = state.composer.copy(
-                    editingMessageId = null,
-                    quote = MessageQuoteDraft(
-                        messageId = message.id,
-                        senderId = message.senderId,
-                        username = author.orEmpty(),
-                        text = text,
-                        hasImage = message.images.isNotEmpty(),
-                    ),
-                    quotePreview = if (text.isBlank()) "" else text,
-                    canSend = true,
-                ),
+                composer = updated.copy(canSend = computeCanSend(updated)),
             )
         }
     }
@@ -340,6 +568,7 @@ class ChatViewModel(
             state.copy(
                 composer = state.composer.copy(
                     quote = null,
+                    quoteAuthor = "",
                     quotePreview = "",
                     canSend = computeCanSend(state.composer.copy(quote = null)),
                 ),
@@ -367,6 +596,51 @@ class ChatViewModel(
         }
     }
 
+    private fun loadEmojiCatalog() {
+        if (emojiCatalogLoading) return
+        emojiCatalogLoading = true
+        viewModelScope.launch {
+            val collected = mutableMapOf<String, String>()
+            var page = 1
+            while (page <= MaxEmojiCatalogPages) {
+                val payload = when (val result = emojisRepository.fetchPage(page = page, limit = EmojiPageSize)) {
+                    is AuthResult.Success -> result.value
+                    is AuthResult.Failure -> break
+                }
+                if (page == 1 && emojisState.value.isEmpty()) {
+                    emojisState.value = payload.items
+                }
+                payload.items.forEach { emoji ->
+                    val name = emoji.name.trim().lowercase()
+                    if (name.isNotEmpty() && emoji.url.isNotBlank()) {
+                        collected[name] = emoji.url
+                    }
+                }
+                if (page >= payload.totalPages) break
+                page += 1
+            }
+            if (collected.isNotEmpty()) {
+                emojiUrlsState.value = emojiUrlsState.value + collected
+            }
+            emojiCatalogLoading = false
+        }
+    }
+
+    fun loadMoreEmojis() {
+        if (emojisLoading) return
+        viewModelScope.launch {
+            val nextPage = emojisState.value.size / EmojiPageSize + 1
+            val result = emojisRepository.fetchPage(page = nextPage, limit = EmojiPageSize)
+            if (result is AuthResult.Success) {
+                val existing = emojisState.value.map { it.id }.toSet()
+                val fresh = result.value.items.filter { it.id !in existing }
+                if (fresh.isNotEmpty()) emojisState.value = emojisState.value + fresh
+                val urls = result.value.items.associate { it.name.lowercase() to it.url }
+                emojiUrlsState.value = emojiUrlsState.value + urls
+            }
+        }
+    }
+
     fun closeEmojiPicker() {
         mutableUiState.update { it.copy(isEmojiPickerOpen = false) }
     }
@@ -378,16 +652,23 @@ class ChatViewModel(
             val separator = if (text.isEmpty() || text.last().isWhitespace()) "" else " "
             val next = text + separator + marker + " "
             state.copy(
-                composer = state.composer.copy(text = next, canSend = next.isNotBlank()),
-                isEmojiPickerOpen = false,
+                composer = state.composer.copy(text = next, canSend = computeCanSend(state.composer.copy(text = next))),
             )
         }
         session.notifyTyping(conversationId)
         scheduleDraftSave()
+        updateLinkPreview(mutableUiState.value.composer.text)
     }
 
     fun deleteMessage(messageId: String) {
-        viewModelScope.launch { session.deleteMessage(conversationId, messageId) }
+        if (messageId in poofingIds.value) return
+        if (mutableUiState.value.composer.editingMessageId == messageId) cancelEdit()
+        poofingIds.update { it + messageId }
+        viewModelScope.launch {
+            delay(PoofDeleteMillis)
+            session.deleteMessage(conversationId, messageId)
+            poofingIds.update { it - messageId }
+        }
     }
 
     fun retryMessage(messageId: String) {
@@ -403,6 +684,7 @@ class ChatViewModel(
     }
 
     fun react(messageId: String, name: String) {
+        clearSelection()
         viewModelScope.launch { session.toggleReaction(conversationId, messageId, name) }
     }
 
@@ -432,7 +714,13 @@ class ChatViewModel(
             .map { it.id }
         selectedIds.value = emptySet()
         mutableUiState.update { it.copy(isDeleteSelectedOpen = false) }
-        viewModelScope.launch { targets.forEach { session.deleteMessage(conversationId, it) } }
+        if (targets.isEmpty()) return
+        poofingIds.update { it + targets }
+        viewModelScope.launch {
+            delay(PoofDeleteMillis)
+            targets.forEach { session.deleteMessage(conversationId, it) }
+            poofingIds.update { it - targets.toSet() }
+        }
     }
 
     fun editSelected() {
@@ -460,18 +748,23 @@ class ChatViewModel(
 
     private fun openForward(ids: List<String>) {
         val messages = currentMessages().filter { it.id in ids }.filter { it.delivery == MessageDelivery.Sent }
-        val textable = messages.filter { it.text.isNotBlank() || it.images.isNotEmpty() }
+        val textable = messages.filter {
+            it.text.isNotBlank() || it.allAttachments.isNotEmpty()
+        }
         if (textable.isEmpty()) return
         forwardingMessages.clear()
         forwardingMessages += textable.map { it.id }
         val targets = session.conversations.value
             .filterNot { it.id == conversationId }
+            .filterNot { it.isBlocked }
             .map {
                 ForwardTargetUi(
                     id = it.id,
                     peerUsername = it.peerUsername,
-                    peerAvatar = it.peerAvatar,
+                    peerAvatar = if (it.isGroup) it.avatar else it.peerAvatar,
                     peerUserId = it.peerUserId,
+                    isGroup = it.isGroup,
+                    isNotes = it.isNotes,
                 )
             }
         mutableUiState.update {
@@ -496,16 +789,26 @@ class ChatViewModel(
         viewModelScope.launch {
             var allSent = true
             for (message in messages) {
-                val images = message.images.mapNotNull { attachment ->
+                val files = message.allAttachments.mapNotNull { attachment ->
                     session.decryptAttachment(conversationId, message, attachment)?.let { bytes ->
-                        OutgoingImage(bytes = bytes, mime = attachment.mime)
+                        OutgoingImage(
+                            bytes = bytes,
+                            mime = attachment.mime,
+                            name = attachment.name,
+                            originalSize = if (attachment.originalSize > 0) attachment.originalSize else bytes.size.toLong(),
+                            durationMs = attachment.durationMs,
+                            skipCompress = true,
+                        )
                     }
                 }
+                val text = stripGameInviteMarkers(stripImageMarkers(message.text))
+                if (text.isBlank() && files.isEmpty()) continue
                 val sent = session.sendMessage(
                     conversationId = targetId,
-                    text = stripImageMarkers(message.text),
-                    images = images,
+                    text = text,
+                    images = files,
                     quote = null,
+                    forwarded = forwardedSnapshot(message),
                 )
                 if (!sent) allSent = false
             }
@@ -551,10 +854,272 @@ class ChatViewModel(
         mutableEffects.tryEmit(ChatEffect.ScrollToMessage(messageId))
     }
 
-    suspend fun loadImage(messageId: String, attachmentIndex: Int): ByteArray? {
+    fun openScheduledView() {
+        dialogState.update { it.copy(isScheduledViewOpen = true) }
+        viewModelScope.launch { session.loadScheduledMessages(conversationId) }
+    }
+
+    fun closeScheduledView() {
+        dialogState.update { it.copy(isScheduledViewOpen = false) }
+    }
+
+    fun cancelScheduled(messageId: String) {
+        viewModelScope.launch {
+            val ok = session.cancelScheduledMessage(conversationId, messageId)
+            mutableEffects.tryEmit(
+                ChatEffect.Toast(
+                    if (ok) ChatToastKind.ScheduledCancelled else ChatToastKind.CancelScheduledFailed,
+                ),
+            )
+        }
+    }
+
+    fun transcribeVoice(messageId: String, attachmentIndex: Int) {
+        val key = "$messageId:$attachmentIndex"
+        if (key in transcribingState.value) return
+        transcribingState.update { it + key }
+        viewModelScope.launch {
+            val ok = session.transcribeVoice(conversationId, messageId, attachmentIndex)
+            transcribingState.update { it - key }
+            if (!ok) mutableEffects.tryEmit(ChatEffect.Toast(ChatToastKind.TranscribeFailed))
+        }
+    }
+
+    fun notifyRecordingStarted() {
+        session.notifyRecording(conversationId)
+    }
+
+    fun notifyRecordingStopped() {
+        session.stopRecording(conversationId)
+    }
+
+    fun sendVoice(bytes: ByteArray, mime: String, durationMs: Long) {
+        if (bytes.isEmpty()) return
+        session.stopRecording(conversationId)
+        viewModelScope.launch {
+            val ok = session.sendMessage(
+                conversationId = conversationId,
+                text = "",
+                images = listOf(
+                    OutgoingImage(
+                        bytes = bytes,
+                        mime = mime.ifBlank { VoiceMime },
+                        name = "",
+                        originalSize = bytes.size.toLong(),
+                        durationMs = durationMs,
+                        skipCompress = true,
+                    ),
+                ),
+            )
+            if (ok) {
+                session.stopTyping(conversationId)
+                mutableEffects.tryEmit(ChatEffect.ScrollToBottom(animate = true))
+            } else {
+                mutableEffects.tryEmit(ChatEffect.Toast(ChatToastKind.SendFailed))
+            }
+        }
+    }
+
+    suspend fun loadAttachment(messageId: String, attachmentIndex: Int): ByteArray? {
         val message = currentMessages().firstOrNull { it.id == messageId } ?: return null
-        val attachment = message.images.getOrNull(attachmentIndex) ?: return null
+        val attachment = message.allAttachments.getOrNull(attachmentIndex) ?: return null
         return session.decryptAttachment(conversationId, message, attachment)
+    }
+
+    suspend fun loadFile(messageId: String, attachmentIndex: Int): LoadedFile? {
+        val message = currentMessages().firstOrNull { it.id == messageId } ?: return null
+        val attachment = message.allAttachments.getOrNull(attachmentIndex) ?: return null
+        val bytes = session.decryptAttachment(conversationId, message, attachment) ?: return null
+        return LoadedFile(
+            bytes = bytes,
+            mime = attachment.mime,
+            name = attachment.name.ifBlank {
+                attachment.mime.substringAfterLast('/').ifBlank { "file" }
+            },
+        )
+    }
+
+    suspend fun loadImage(messageId: String, attachmentIndex: Int): ByteArray? =
+        loadAttachment(messageId, attachmentIndex)
+
+    fun openGroupInfo() {
+        dialogState.update { it.copy(isGroupInfoOpen = true) }
+        viewModelScope.launch { session.fetchGroup(conversationId) }
+    }
+
+    fun closeGroupInfo() {
+        dialogState.update { it.copy(isGroupInfoOpen = false) }
+    }
+
+    fun openGroupEdit() {
+        groupError.value = null
+        dialogState.update { it.copy(isGroupInfoOpen = false, isGroupEditOpen = true) }
+    }
+
+    fun closeGroupEdit() {
+        dialogState.update { it.copy(isGroupEditOpen = false) }
+    }
+
+    fun openGroupInvite() {
+        groupError.value = null
+        selectedMemberIds.value = emptySet()
+        memberCandidates.value = emptyList()
+        memberCandidatesOffset = 0
+        memberCandidatesQuery = ""
+        dialogState.update { it.copy(isGroupInfoOpen = false, isGroupInviteOpen = true) }
+        loadMemberCandidates("", reset = true)
+    }
+
+    fun closeGroupInvite() {
+        dialogState.update { it.copy(isGroupInviteOpen = false) }
+        selectedMemberIds.value = emptySet()
+    }
+
+    fun requestLeaveGroup() {
+        groupError.value = null
+        dialogState.update { it.copy(isGroupInfoOpen = false, isLeaveGroupOpen = true) }
+    }
+
+    fun dismissLeaveGroup() {
+        dialogState.update { it.copy(isLeaveGroupOpen = false) }
+    }
+
+    fun toggleMemberCandidate(userId: String) {
+        selectedMemberIds.update { current ->
+            if (userId in current) current - userId else current + userId
+        }
+    }
+
+    fun clearGroupError() {
+        groupError.value = null
+    }
+
+    fun loadMemberCandidates(query: String, reset: Boolean) {
+        if (memberCandidatesLoading.value && !reset) return
+        if (reset) {
+            memberCandidatesOffset = 0
+            memberCandidates.value = emptyList()
+            memberCandidatesHasMore.value = true
+            memberCandidatesLoading.value = false
+        }
+        if (!memberCandidatesHasMore.value) return
+        memberCandidatesQuery = query
+        val token = ++memberCandidatesRequest
+        memberCandidatesLoading.value = true
+        viewModelScope.launch {
+            when (
+                val result = messagesRepository.fetchMemberCandidates(
+                    query = query.trim(),
+                    limit = MemberCandidatesPageSize,
+                    offset = memberCandidatesOffset,
+                    conversationId = conversationId,
+                )
+            ) {
+                is AuthResult.Success -> {
+                    if (token != memberCandidatesRequest) return@launch
+                    val existing = memberCandidates.value.map { it.id }.toSet()
+                    val fresh = result.value.users.filter { it.id !in existing }.map { it.toUi() }
+                    memberCandidates.value = memberCandidates.value + fresh
+                    memberCandidatesOffset += MemberCandidatesPageSize
+                    memberCandidatesHasMore.value = result.value.hasMore
+                }
+
+                is AuthResult.Failure -> {
+                    if (token == memberCandidatesRequest) memberCandidatesHasMore.value = false
+                }
+            }
+            if (token == memberCandidatesRequest) memberCandidatesLoading.value = false
+        }
+    }
+
+    fun updateGroup(title: String, description: String, avatarUri: String?) {
+        if (groupBusy.value) return
+        groupBusy.value = true
+        groupError.value = null
+        viewModelScope.launch {
+            var avatar: String? = null
+            if (!avatarUri.isNullOrBlank()) {
+                avatar = when (val upload = communityRepository.uploadImage(avatarUri)) {
+                    is ImageUploadResult.Success -> upload.image.url
+                    else -> {
+                        groupBusy.value = false
+                        groupError.value = "avatar"
+                        return@launch
+                    }
+                }
+            }
+            val ok = session.updateGroup(
+                conversationId = conversationId,
+                title = title,
+                description = description,
+                avatar = avatar ?: currentConversation()?.avatar.orEmpty(),
+            )
+            groupBusy.value = false
+            if (ok) {
+                dialogState.update { it.copy(isGroupEditOpen = false) }
+                mutableEffects.tryEmit(ChatEffect.Toast(ChatToastKind.GroupUpdated))
+            } else {
+                groupError.value = "update"
+                mutableEffects.tryEmit(ChatEffect.Toast(ChatToastKind.GroupFailed))
+            }
+        }
+    }
+
+    fun inviteSelectedMembers() {
+        val ids = selectedMemberIds.value.toList()
+        if (ids.isEmpty() || groupBusy.value) return
+        groupBusy.value = true
+        groupError.value = null
+        viewModelScope.launch {
+            val ok = session.inviteGroupMembers(conversationId, ids)
+            groupBusy.value = false
+            if (ok) {
+                selectedMemberIds.value = emptySet()
+                dialogState.update { it.copy(isGroupInviteOpen = false) }
+                mutableEffects.tryEmit(ChatEffect.Toast(ChatToastKind.MembersInvited))
+            } else {
+                groupError.value = "invite"
+                mutableEffects.tryEmit(ChatEffect.Toast(ChatToastKind.GroupFailed))
+            }
+        }
+    }
+
+    fun removeGroupMember(userId: String) {
+        if (groupBusy.value) return
+        groupBusy.value = true
+        groupError.value = null
+        viewModelScope.launch {
+            val ok = session.removeGroupMember(conversationId, userId)
+            groupBusy.value = false
+            if (ok) {
+                if (userId == session.currentUserId) {
+                    dialogState.update { it.copy(isGroupInfoOpen = false) }
+                    mutableEffects.tryEmit(ChatEffect.Close)
+                } else {
+                    mutableEffects.tryEmit(ChatEffect.Toast(ChatToastKind.MemberRemoved))
+                }
+            } else {
+                groupError.value = "remove"
+                mutableEffects.tryEmit(ChatEffect.Toast(ChatToastKind.GroupFailed))
+            }
+        }
+    }
+
+    fun leaveGroup() {
+        if (groupBusy.value) return
+        groupBusy.value = true
+        groupError.value = null
+        viewModelScope.launch {
+            val ok = session.leaveGroup(conversationId)
+            groupBusy.value = false
+            if (ok) {
+                dialogState.update { it.copy(isLeaveGroupOpen = false, isGroupInfoOpen = false) }
+                mutableEffects.tryEmit(ChatEffect.Close)
+            } else {
+                groupError.value = "leave"
+                mutableEffects.tryEmit(ChatEffect.Toast(ChatToastKind.GroupFailed))
+            }
+        }
     }
 
     fun retryLoad() {
@@ -564,6 +1129,8 @@ class ChatViewModel(
     fun consumeError() {
         mutableUiState.update { it.copy(error = null) }
     }
+
+    internal fun extractLink(text: String): String = extractFirstLink(text)
 
     private fun deletableSelectedCount(): Int {
         val myId = session.currentUserId
@@ -579,7 +1146,7 @@ class ChatViewModel(
     private fun computeCanSend(composer: ComposerUiState): Boolean {
         if (composer.isBlocked) return false
         val hasContent = composer.text.isNotBlank() ||
-            pendingImages.value.isNotEmpty() ||
+            pendingAttachments.value.isNotEmpty() ||
             composer.quote != null
         if (!hasContent) return false
         return session.canSendMessage(conversationId) || composer.editingMessageId != null
@@ -589,27 +1156,36 @@ class ChatViewModel(
         val conversation = currentConversation()
         val messages = currentMessages()
         val pinnedMessages = session.pinned.value[conversationId].orEmpty()
+        val scheduledMessages = session.scheduled.value[conversationId].orEmpty()
         val typing = session.typing.value[conversationId] == true
         val presence = peerPresence.value
         val myId = session.currentUserId
         val selected = selectedIds.value
         val composer = mutableUiState.value.composer
+        val dialogs = dialogState.value
 
         if (conversation != null && conversation.peerUsername != watchingUsername) {
             watchingUsername = conversation.peerUsername
-            watchPresence(conversation.peerUsername)
+            if (conversation.peerUsername.isNotBlank() && !conversation.isGroup && !conversation.isNotes) {
+                watchPresence(conversation.peerUsername)
+            }
         }
 
-        val header = conversation?.let {
-            toHeader(it, presence, typing)
-        }
+        val header = conversation?.let { toHeader(it, presence, typing) }
+        val window = messages.takeLast(renderedWindow.coerceAtLeast(1))
+        resolveLinkPreviews(window)
+        resolveGameInfos(window)
+        resolveMentionProfiles(window, conversation)
         val feed = buildFeed(
-            messages = messages.takeLast(renderedWindow.coerceAtLeast(1)),
+            messages = window,
             conversation = conversation,
             myId = myId,
             selected = selected,
         )
-        val pinnedUi = pinnedMessages.map { toMessageUi(it, conversation, myId, selected) }
+        val pinnedUi = pinnedMessages.map { toMessageUi(it, conversation, myId, selected, forcedOwn = false) }
+        val scheduledUi = scheduledMessages.map {
+            toMessageUi(it, conversation, myId, emptySet(), forcedOwn = true, scheduled = true)
+        }
 
         val selectedMessages = messages.filter { it.id in selected }
         val canEdit = selectedMessages.size == 1 && selectedMessages.first().senderId == myId
@@ -619,9 +1195,13 @@ class ChatViewModel(
 
         val updatedComposer = composer.copy(
             isBlocked = conversation?.isBlocked == true,
+            isBlockedByMe = conversation?.blockState == ConversationBlockState.BlockedMe,
             canSend = computeCanSend(composer),
-            quote = composer.quote,
+            attachments = pendingAttachments.value,
         )
+
+        val membersUi = session.groupMembers.value[conversationId]?.map { it.toUi(myId) }
+            ?: conversation?.members?.map { it.toUi(myId) }.orEmpty()
 
         mutableUiState.update { state ->
             state.copy(
@@ -637,6 +1217,23 @@ class ChatViewModel(
                 selectedPinned = selectedPinned,
                 selectedDeletableCount = selectedMessages.count { it.senderId == myId },
                 composer = updatedComposer,
+                isSubscribed = isSubscribed,
+                mentionProfiles = mentionProfilesState.value,
+                transcribing = transcribingState.value,
+                scheduled = scheduledUi,
+                isScheduledViewOpen = dialogs.isScheduledViewOpen,
+                uploadingBatches = session.uploadingBatches.value[conversationId].orEmpty(),
+                groupMembers = membersUi,
+                isGroupInfoOpen = dialogs.isGroupInfoOpen,
+                isGroupEditOpen = dialogs.isGroupEditOpen,
+                isGroupInviteOpen = dialogs.isGroupInviteOpen,
+                isLeaveGroupOpen = dialogs.isLeaveGroupOpen,
+                memberCandidates = memberCandidates.value,
+                memberCandidatesLoading = memberCandidatesLoading.value,
+                memberCandidatesHasMore = memberCandidatesHasMore.value,
+                selectedMemberIds = selectedMemberIds.value,
+                groupBusy = groupBusy.value,
+                groupError = groupError.value,
             )
         }
     }
@@ -648,17 +1245,28 @@ class ChatViewModel(
     ): ChatHeaderUi {
         val online = presence?.online ?: false
         val battery = presence?.battery?.takeIf { online }
+        val recording = if (conversation.isGroup) {
+            session.groupRecordingUsers.value[conversation.id].orEmpty().isNotEmpty()
+        } else {
+            session.recording.value[conversation.id] == true
+        }
+        val effectiveTyping = if (conversation.isGroup) {
+            session.groupTypingUsers.value[conversation.id].orEmpty().isNotEmpty()
+        } else {
+            typing
+        }
         return ChatHeaderUi(
             conversationId = conversation.id,
             peerUsername = conversation.peerUsername,
             peerAvatar = conversation.peerAvatar,
             peerUserId = conversation.peerUserId,
             online = online,
+            away = online && presence?.away == true,
             device = presence?.device.orEmpty(),
             lastSeenMillis = presence?.lastSeenMillis ?: conversation.peerLastSeenMillis,
             lastSeenDevice = presence?.lastSeenDevice?.ifBlank { conversation.peerLastSeenDevice }
                 ?: conversation.peerLastSeenDevice,
-            typing = typing,
+            typing = effectiveTyping,
             isPending = conversation.isPending,
             isIncomingRequest = conversation.isPending && conversation.isIncoming,
             isBlocked = conversation.isBlocked,
@@ -669,8 +1277,19 @@ class ChatViewModel(
             nameColor = conversation.peerNameColor,
             nameAnimation = conversation.peerNameAnimation,
             peerBatteryLevel = battery,
-            peerLowBattery = battery != null && battery < LowBatteryThreshold,
+            peerLowBattery = battery != null && battery < LowBatteryThreshold && !(presence?.batteryCharging ?: false),
             canWrite = session.canSendMessage(conversation.id),
+            isGroup = conversation.isGroup,
+            title = conversation.title,
+            groupAvatar = conversation.avatar,
+            onlineCount = conversation.onlineCount,
+            isNotes = conversation.isNotes,
+            isService = conversation.peerIsService,
+            recording = recording,
+            aiThinking = session.aiThinking.value[conversation.id] == true,
+            isGroupOwner = conversation.isOwner || conversation.ownerId == session.currentUserId,
+            groupDescription = conversation.description,
+            memberCount = conversation.memberCount,
         )
     }
 
@@ -690,7 +1309,7 @@ class ChatViewModel(
                 currentDate = date
                 items += ChatFeedItem.DateHeader(date = date, key = "date-$date")
             }
-            items += ChatFeedItem.Bubble(toMessageUi(message, conversation, myId, selected))
+            items += ChatFeedItem.Bubble(toMessageUi(message, conversation, myId, selected, forcedOwn = false))
         }
         return items
     }
@@ -700,17 +1319,44 @@ class ChatViewModel(
         conversation: Conversation?,
         myId: String?,
         selected: Set<String>,
+        forcedOwn: Boolean,
+        scheduled: Boolean = false,
     ): ChatMessageUi {
-        val isOwn = message.senderId == myId
+        val isOwn = forcedOwn || message.senderId == myId
         val quote = message.quote
+        val quoteIsOwn = quote != null && quote.senderId == myId
         val quoteAuthor = when {
             quote == null -> ""
-            quote.username.isNotBlank() -> quote.username
             quote.senderId == myId -> ""
+            quote.username.isNotBlank() -> quote.username
+            conversation?.isGroup == true -> groupMemberName(quote.senderId)
             else -> conversation?.peerUsername.orEmpty()
         }
-        val text = stripImageMarkers(message.text)
+        val text = stripGameInviteMarkers(stripImageMarkers(message.text))
         val myReaction = message.reactions.firstOrNull { myId != null && myId in it.userIds }?.name.orEmpty()
+        val attachments = message.allAttachments.mapIndexed { index, attachment ->
+            val kind = attachmentKind(attachment.mime)
+            ChatAttachmentUi(
+                index = index,
+                kind = kind,
+                url = attachment.url,
+                mime = attachment.mime,
+                name = attachment.name,
+                size = if (attachment.originalSize > 0) attachment.originalSize else attachment.size,
+                durationMs = attachment.durationMs,
+                isVoice = kind == AttachmentKind.Audio && attachment.name.isBlank(),
+                transcript = message.transcriptFor(index),
+            )
+        }
+        val mentionsEnabled = conversation != null && !conversation.isNotes
+        val mentionCardsEnabled = mentionsEnabled && !conversation.isGroup
+        val senderName = if (message.senderId == myId) {
+            ""
+        } else if (conversation?.isGroup == true) {
+            groupMemberNameFor(message.senderId, conversation)
+        } else {
+            conversation?.peerUsername.orEmpty()
+        }
         return ChatMessageUi(
             id = message.id,
             isOwn = isOwn,
@@ -727,17 +1373,44 @@ class ChatViewModel(
             forwardedFromId = message.forwardedFromId,
             forwardedNameColor = message.forwardedNameColor,
             forwardedNameAnimation = message.forwardedNameAnimation,
+            senderUsername = senderName,
             quoteAuthor = quoteAuthor,
-            quoteText = stripImageMarkers(quote?.text.orEmpty()),
+            quoteIsOwn = quoteIsOwn,
+            quoteText = stripGameInviteMarkers(stripImageMarkers(quote?.text.orEmpty())),
             quoteMessageId = quote?.messageId.orEmpty(),
             quoteHasImage = quote?.hasImage == true,
-            imageUrls = message.images.map { it.url },
-            imageCount = message.images.size,
+            attachments = attachments,
             reactions = message.reactions,
             myReactionName = myReaction,
             isSelected = message.id in selected,
-            undecryptable = text.isBlank() && message.images.isEmpty() && !message.forwarded,
+            undecryptable = text.isBlank() && attachments.isEmpty() && !message.forwarded &&
+                parseGameInvite(message.text) == null,
+            linkPreview = if (message.noPreview) null else linkPreviewsState.value[extractFirstLink(text)],
+            gameInvite = parseGameInvite(message.text)?.let { invite ->
+                val game = gameInfoState.value[invite.gameId]
+                GameInviteUi(
+                    gameId = invite.gameId,
+                    room = invite.room,
+                    createdAtMillis = invite.createdAtMillis,
+                    gameTitle = game?.title.orEmpty(),
+                    iconUrl = game?.iconPath.orEmpty(),
+                )
+            },
+            mentionLinks = mentionsEnabled,
+            mentionCards = mentionCardsEnabled,
+            scheduled = scheduled || message.scheduledAtMillis != null,
+            poofing = message.id in poofingIds.value,
         )
+    }
+
+    private fun groupMemberName(userId: String): String =
+        groupMemberNameFor(userId, currentConversation())
+
+    private fun groupMemberNameFor(userId: String, conversation: Conversation?): String {
+        val members = session.groupMembers.value[conversationId]
+            ?: conversation?.members
+            ?: return ""
+        return members.firstOrNull { it.userId == userId }?.username.orEmpty()
     }
 
     private fun scheduleDraftSave() {
@@ -776,22 +1449,129 @@ class ChatViewModel(
         }
     }
 
-    private fun resolveEmojiUrls(messages: List<DmMessage>) {
-        if (messages.isEmpty()) return
-        val names = buildSet {
+    private fun resolveMessageEmojiUrls(messages: List<DmMessage>) {
+        val texts = buildList {
             messages.forEach { message ->
-                EmojiNameMarker.findAll(message.text).forEach { match -> add(match.groupValues[1]) }
-                message.quote?.text?.let { quote ->
-                    EmojiNameMarker.findAll(quote).forEach { match -> add(match.groupValues[1]) }
-                }
+                add(message.text)
+                message.quote?.text?.let(::add)
             }
+            add(mutableUiState.value.composer.text)
+        }
+        resolveEmojiUrls(texts)
+    }
+
+    private fun resolveEmojiUrls(texts: List<String>) {
+        val names = buildSet {
+            texts.forEach { text -> addAll(findEmojiNames(text)) }
         }
         val missing = names - emojiUrlsState.value.keys
         if (missing.isEmpty()) return
         viewModelScope.launch {
-            val resolved = emojisRepository.resolveUrls(missing)
+            val resolved = emojisRepository.resolveUrls(missing.take(EmojiLookupLimit))
             if (resolved.isNotEmpty()) {
                 emojiUrlsState.value = emojiUrlsState.value + resolved
+            }
+        }
+    }
+
+    private fun resolveMentionProfiles(messages: List<DmMessage>, conversation: Conversation?) {
+        if (conversation == null || conversation.isGroup || conversation.isNotes) return
+        val names = messages.takeLast(MentionScanMessages).flatMap { message ->
+            extractMentionedUsernames(stripImageMarkers(message.text), 3) +
+                extractMentionedUsernames(message.quote?.text.orEmpty(), 3)
+        }.filter { it !in mentionProfilesState.value.keys && requestedMentionNames.add(it) }
+            .distinct()
+            .take(MaxMentionProfiles)
+        if (names.isEmpty()) return
+        viewModelScope.launch {
+            names.forEach { name ->
+                when (val result = communityRepository.fetchProfile(name)) {
+                    is AuthResult.Success -> {
+                        val profile = result.value
+                        mentionProfilesState.update { current ->
+                            current + (
+                                name.lowercase() to MentionProfileUi(
+                                    id = profile.id,
+                                    username = profile.username.ifBlank { name },
+                                    avatar = profile.avatarPath,
+                                    bio = profile.bio,
+                                    isService = false,
+                                    isSubscribed = profile.isSubscribed,
+                                    nameColor = profile.nameColor,
+                                    nameAnimation = profile.nameAnimation,
+                                )
+                                )
+                        }
+                    }
+
+                    is AuthResult.Failure -> Unit
+                }
+            }
+        }
+    }
+
+    private fun forwardedSnapshot(message: DmMessage): ForwardedSnapshot {
+        if (message.forwarded && message.forwardedFrom.isNotBlank()) {
+            return ForwardedSnapshot(
+                username = message.forwardedFrom,
+                avatar = message.forwardedAvatar,
+                fromId = message.forwardedFromId,
+                nameColor = message.forwardedNameColor,
+                nameAnimation = message.forwardedNameAnimation,
+            )
+        }
+        val me = (authRepository.session.value as? SessionState.Authorized)?.user
+        if (me != null && message.senderId == me.id) {
+            return ForwardedSnapshot(
+                username = me.username,
+                avatar = me.avatar,
+                fromId = me.id,
+                nameColor = if (me.isSubscribed) me.nameColor else "",
+                nameAnimation = if (me.isSubscribed) me.nameAnimation else "",
+            )
+        }
+        val conversation = session.conversations.value.firstOrNull { it.id == message.conversationId }
+        val subscribed = conversation?.peerIsSubscribed == true
+        return ForwardedSnapshot(
+            username = conversation?.peerUsername.orEmpty(),
+            avatar = conversation?.peerAvatar.orEmpty(),
+            fromId = conversation?.peerUserId.orEmpty(),
+            nameColor = if (subscribed) conversation?.peerNameColor.orEmpty() else "",
+            nameAnimation = if (subscribed) conversation?.peerNameAnimation.orEmpty() else "",
+        )
+    }
+
+    private fun resolveGameInfos(messages: List<DmMessage>) {
+        if (messages.isEmpty()) return
+        val ids = messages.mapNotNull { parseGameInvite(stripImageMarkers(it.text))?.gameId }
+            .filter { it !in gameInfoState.value.keys && requestedGameIds.add(it) }
+            .take(MaxGameInfos)
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            ids.forEach { id ->
+                when (val result = catalogRepository.fetchGame(id)) {
+                    is AuthResult.Success -> gameInfoState.update { it + (id to result.value) }
+                    is AuthResult.Failure -> Unit
+                }
+            }
+        }
+    }
+
+    private fun resolveLinkPreviews(messages: List<DmMessage>) {
+        if (messages.isEmpty()) return
+        val urls = buildSet {
+            messages.forEach { message ->
+                if (message.noPreview) return@forEach
+                val url = extractFirstLink(stripGameInviteMarkers(stripImageMarkers(message.text)))
+                if (url.isNotBlank()) add(url)
+            }
+        }
+        val pending = (urls - linkPreviewsState.value.keys).take(MaxLinkPreviews)
+        if (pending.isEmpty()) return
+        viewModelScope.launch {
+            pending.forEach { url ->
+                val preview = linkPreviewRepository.load(url)
+                linkPreviewsState.update { current -> current + (url to preview) }
             }
         }
     }
@@ -812,11 +1592,13 @@ class ChatViewModel(
         val battery = payload["battery_level"]?.jsonPrimitive?.intOrNull
         val presence = PeerPresence(
             online = payload["online"]?.jsonPrimitive?.booleanOrNull ?: false,
+            away = payload["away"]?.jsonPrimitive?.booleanOrNull ?: false,
             device = payload["device"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             lastSeenMillis = payload["last_seen"]?.jsonPrimitive?.contentOrNull
                 ?.let { parseIsoMillis(it) },
             lastSeenDevice = payload["last_seen_device"]?.jsonPrimitive?.contentOrNull.orEmpty(),
             battery = battery,
+            batteryCharging = payload["battery_charging"]?.jsonPrimitive?.booleanOrNull ?: false,
             playingGame = payload["playing_game"]?.jsonPrimitive?.contentOrNull.orEmpty(),
         )
         peerPresence.value = presence
@@ -824,26 +1606,39 @@ class ChatViewModel(
 
     private data class PeerPresence(
         val online: Boolean,
+        val away: Boolean,
         val device: String,
         val lastSeenMillis: Long?,
         val lastSeenDevice: String,
         val battery: Int?,
+        val batteryCharging: Boolean,
         val playingGame: String,
     )
 
-    private data class PendingImage(
-        val id: String,
-        val uri: String,
-        val bytes: ByteArray,
-        val mime: String,
+    private data class GroupDialogs(
+        val isScheduledViewOpen: Boolean = false,
+        val isGroupInfoOpen: Boolean = false,
+        val isGroupEditOpen: Boolean = false,
+        val isGroupInviteOpen: Boolean = false,
+        val isLeaveGroupOpen: Boolean = false,
     )
 
     companion object {
         private const val PresenceEventType = "presence"
         private const val DraftSaveDelayMillis = 700L
+        private const val LinkPreviewDebounceMillis = 500L
+        private const val PoofDeleteMillis = 400L
         private const val LowBatteryThreshold = 25
         private const val EmojiPageSize = 48
         private const val RenderChunk = 40
+        private const val MaxLinkPreviews = 6
+        private const val MaxGameInfos = 6
+        private const val MaxEmojiCatalogPages = 10
+        private const val EmojiLookupLimit = 24
+        private const val MaxMentionProfiles = 6
+        private const val MentionScanMessages = 30
+        private const val MemberCandidatesPageSize = 20
+        private const val VoiceMime = "audio/mp4"
 
         fun factory(conversationId: String): ViewModelProvider.Factory = viewModelFactory {
             initializer {
@@ -853,8 +1648,13 @@ class ChatViewModel(
                     conversationId = conversationId,
                     session = application.container.messengerSession,
                     realtimeSocket = application.container.realtimeSocket,
-                    imageFileSource = application.container.imageFileSource,
+                    chatFileSource = application.container.chatFileSource,
                     emojisRepository = application.container.emojisRepository,
+                    linkPreviewRepository = application.container.linkPreviewRepository,
+                    catalogRepository = application.container.catalogRepository,
+                    authRepository = application.container.authRepository,
+                    messagesRepository = application.container.messagesRepository,
+                    communityRepository = application.container.communityRepository,
                 )
             }
         }
@@ -865,10 +1665,4 @@ private fun parseIsoMillis(value: String): Long? =
     runCatching { java.time.OffsetDateTime.parse(value).toInstant().toEpochMilli() }.getOrNull()
         ?: runCatching { Instant.parse(value).toEpochMilli() }.getOrNull()
 
-private val ImageMarkerPattern = Regex("\\[\\[img:\\d+]]")
-private val EmojiNameMarker = Regex(":([a-zA-Z0-9_]{1,32}):")
-
-private fun stripImageMarkers(text: String): String =
-    text.replace(ImageMarkerPattern, "").trim()
-
-private fun stripMarkers(text: String): String = stripImageMarkers(text)
+private fun stripMarkers(text: String): String = stripGameInviteMarkers(stripImageMarkers(text))

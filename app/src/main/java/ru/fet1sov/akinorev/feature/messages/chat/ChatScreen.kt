@@ -1,8 +1,31 @@
 package ru.fet1sov.akinorev.feature.messages.chat
 
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.MediaStore
+import android.content.ContentValues
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,7 +36,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,17 +45,25 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -41,9 +71,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -52,24 +84,38 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import ru.fet1sov.akinorev.R
+import ru.fet1sov.akinorev.model.AttachmentKind
+import ru.fet1sov.akinorev.model.UploadingBatch
+import ru.fet1sov.akinorev.ui.components.EmojiRichText
+import ru.fet1sov.akinorev.ui.components.ExternalLinkDialog
+import ru.fet1sov.akinorev.ui.components.LocalImage
+import ru.fet1sov.akinorev.ui.components.LocalNameAnimationsEnabled
+import ru.fet1sov.akinorev.ui.components.PresenceDot
 import ru.fet1sov.akinorev.ui.components.ProfileName
 import ru.fet1sov.akinorev.ui.components.SkeletonBlock
 import ru.fet1sov.akinorev.ui.components.UserAvatar
 import ru.fet1sov.akinorev.ui.format.chatDateLabel
-import ru.fet1sov.akinorev.ui.format.deviceLabel
 import ru.fet1sov.akinorev.ui.format.lastSeenText
 import ru.fet1sov.akinorev.ui.icons.AppIcon
 import ru.fet1sov.akinorev.ui.icons.AppIconKind
+import ru.fet1sov.akinorev.ui.icons.PhoneIconAspectRatio
 import ru.fet1sov.akinorev.ui.navigation.NavigationPalette
 import ru.fet1sov.akinorev.ui.navigation.navigationPalette
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Calendar
 
 @Composable
 fun ChatScreen(
     conversationId: String,
     onBack: () -> Unit,
     onOpenProfile: (String) -> Unit,
+    onOpenGame: (String, String) -> Unit,
     modifier: Modifier = Modifier,
     chatViewModel: ChatViewModel = viewModel(
         key = "chat-$conversationId",
@@ -81,46 +127,80 @@ fun ChatScreen(
     val emojiUrls by chatViewModel.emojiUrls.collectAsStateWithLifecycle()
     val palette = navigationPalette()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
-
-    var atBottom by remember { mutableStateOf(true) }
+    val audioPlayer = rememberChatAudioPlayer()
+    val audioState = audioPlayer.state
+    val listAlpha by animateFloatAsState(
+        targetValue = if (uiState.isLoadingHistory) 0f else 1f,
+        animationSpec = tween(durationMillis = HistoryFadeMillis),
+        label = "history-alpha",
+    )
+    val layoutInfo by remember { derivedStateOf { listState.layoutInfo } }
+    val atBottom by remember {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            if (info.totalItemsCount == 0) return@derivedStateOf true
+            val first = info.visibleItemsInfo.firstOrNull { it.index == 0 }
+            val viewport = (info.viewportEndOffset - info.viewportStartOffset).coerceAtLeast(1)
+            first != null && first.offset <= viewport * ScrollBottomRatio
+        }
+    }
     var unreadWhileScrolled by remember { mutableIntStateOf(0) }
     var openedImage by remember { mutableStateOf<OpenedImage?>(null) }
+    var pendingExternalLink by remember { mutableStateOf<String?>(null) }
+    var openedVideo by remember { mutableStateOf<OpenedVideo?>(null) }
     var pinnedIndex by remember { mutableIntStateOf(0) }
+    var scheduleDialogOpen by remember { mutableStateOf(false) }
     val maxFileLabel = stringResource(R.string.messages_max_file_size)
-    val toastForwarded = stringResource(R.string.messages_forwarded_toast)
-    val toastForwardFailed = stringResource(R.string.messages_forward_failed)
-    val toastSendFailed = stringResource(R.string.messages_error_send_failed)
-    val toastGeneric = stringResource(R.string.messages_error_generic)
-    val toastFileTooLarge = stringResource(R.string.messages_file_too_large, maxFileLabel)
+    val reversedFeed = remember(uiState.feed) { uiState.feed.asReversed() }
+    val feedByKey = remember(uiState.feed) { uiState.feed.associateBy { it.key } }
+    val extraItems = uiState.uploadingBatches.size + if (uiState.header?.typing == true) 1 else 0
 
     LaunchedEffect(Unit) {
         chatViewModel.effects.collect { effect ->
             when (effect) {
                 is ChatEffect.Toast -> {
                     val text = when (effect.kind) {
-                        ChatToastKind.Forwarded -> toastForwarded
-                        ChatToastKind.ForwardFailed -> toastForwardFailed
-                        ChatToastKind.FileTooLarge -> toastFileTooLarge
-                        ChatToastKind.SendFailed -> toastSendFailed
-                        ChatToastKind.EmojiNotFound -> toastGeneric
+                        ChatToastKind.Forwarded -> context.getString(R.string.messages_forwarded_toast)
+                        ChatToastKind.ForwardFailed -> context.getString(R.string.messages_forward_failed)
+                        ChatToastKind.FileTooLarge ->
+                            context.getString(R.string.messages_file_too_large, maxFileLabel)
+                        ChatToastKind.FileUnsupported -> context.getString(R.string.messages_file_unsupported)
+                        ChatToastKind.FileLimitReached ->
+                            context.getString(R.string.messages_file_limit_reached, 8)
+                        ChatToastKind.SendFailed -> context.getString(R.string.messages_error_send_failed)
+                        ChatToastKind.EmojiNotFound -> context.getString(R.string.messages_error_generic)
+                        ChatToastKind.Scheduled -> context.getString(R.string.messages_scheduled_scheduled_toast)
+                        ChatToastKind.ScheduleFailed -> context.getString(R.string.messages_scheduled_failed)
+                        ChatToastKind.ScheduledCancelled ->
+                            context.getString(R.string.messages_scheduled_cancelled_toast)
+                        ChatToastKind.CancelScheduledFailed ->
+                            context.getString(R.string.messages_scheduled_cancel_failed)
+                        ChatToastKind.TranscribeFailed -> context.getString(R.string.messages_transcribe_failed)
+                        ChatToastKind.GroupFailed -> context.getString(R.string.messages_group_update_failed)
+                        ChatToastKind.GroupUpdated -> context.getString(R.string.messages_group_updated_toast)
+                        ChatToastKind.MembersInvited -> context.getString(R.string.messages_group_invited_toast)
+                        ChatToastKind.MemberRemoved -> context.getString(R.string.messages_group_removed)
+                        ChatToastKind.GroupLeft -> context.getString(R.string.messages_group_leave)
                     }
                     Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
                 }
 
                 is ChatEffect.ScrollToBottom -> {
-                    if (uiState.feed.isNotEmpty()) {
-                        listState.animateScrollToItem(uiState.feed.lastIndex)
-                    }
+                    if (uiState.feed.isNotEmpty()) listState.animateScrollToItem(0)
                     unreadWhileScrolled = 0
                 }
 
                 is ChatEffect.ScrollToMessage -> {
-                    val index = uiState.feed.indexOfFirst { it.key == effect.messageId }
+                    val target = effect.messageId
+                    val index = reversedFeed.indexOfFirst {
+                        it.key == target || (it is ChatFeedItem.Bubble && it.message.id == target)
+                    }
                     if (index >= 0) {
-                        listState.animateScrollToItem(index)
-                    } else if (uiState.feed.isNotEmpty()) {
-                        listState.animateScrollToItem(uiState.feed.lastIndex)
+                        listState.animateScrollToItem(
+                            (index + extraItems).coerceAtMost(listState.layoutInfo.totalItemsCount.coerceAtLeast(0)),
+                        )
                     }
                     unreadWhileScrolled = 0
                 }
@@ -130,19 +210,11 @@ fun ChatScreen(
         }
     }
 
-    LaunchedEffect(listState) {
-        snapshotFlow {
-            val info = listState.layoutInfo
-            val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
-            lastVisible >= info.totalItemsCount - 1
-        }.collect { atBottom = it }
-    }
-
     val feedSize = uiState.feed.size
     LaunchedEffect(feedSize) {
         if (feedSize == 0) return@LaunchedEffect
         if (atBottom) {
-            listState.animateScrollToItem(feedSize - 1)
+            listState.animateScrollToItem(0)
             unreadWhileScrolled = 0
         }
     }
@@ -153,29 +225,62 @@ fun ChatScreen(
         val tail = tailMessage ?: return@LaunchedEffect
         val changed = previousTailId != null && previousTailId != tail.id
         previousTailId = tail.id
-        if (changed && !atBottom && !tail.isOwn) {
-            unreadWhileScrolled += 1
-        }
+        if (changed && !atBottom && !tail.isOwn) unreadWhileScrolled += 1
     }
 
-    LaunchedEffect(listState) {
+    LaunchedEffect(listState, feedSize, extraItems) {
         snapshotFlow { listState.firstVisibleItemIndex }
-            .collect { index -> if (index <= 1) chatViewModel.expandRenderWindow() }
+            .collect { index ->
+                if (reversedFeed.isNotEmpty() && index >= extraItems + reversedFeed.size - 3) {
+                    chatViewModel.expandRenderWindow()
+                }
+            }
     }
 
-    LaunchedEffect(listState, feedSize) {
+    LaunchedEffect(listState, feedSize, uiState.isLoadingHistory) {
         snapshotFlow {
             listState.layoutInfo.visibleItemsInfo.mapNotNull { info ->
-                (uiState.feed.getOrNull(info.index) as? ChatFeedItem.Bubble)?.message
+                (feedByKey[info.key] as? ChatFeedItem.Bubble)?.message
             }
-        }.collect { visible ->
-            val deepestPeer = visible.lastOrNull { !it.isOwn } ?: return@collect
-            delay(ReadDwellMillis)
-            chatViewModel.onVisibleMessage(deepestPeer.id)
+        }
+            .distinctUntilChanged()
+            .collect { visible ->
+                val deepestPeer = visible.filterNot { it.isOwn }.maxByOrNull { it.createdAtMillis }
+                    ?: return@collect
+                delay(ReadDwellMillis)
+                chatViewModel.onVisibleMessage(deepestPeer.id)
+            }
+    }
+
+    val visiblePinIdsFlow = snapshotFlow {
+        layoutInfo.visibleItemsInfo.mapNotNull { info ->
+            (feedByKey[info.key] as? ChatFeedItem.Bubble)?.message?.id
+        }.toSet()
+    }
+    LaunchedEffect(uiState.pinned.map { it.id }) {
+        if (uiState.pinned.isEmpty()) {
+            pinnedIndex = 0
+        } else if (pinnedIndex > uiState.pinned.lastIndex) {
+            pinnedIndex = uiState.pinned.lastIndex
+        }
+    }
+    LaunchedEffect(uiState.pinned.size) {
+        if (uiState.pinned.size < 2) return@LaunchedEffect
+        visiblePinIdsFlow.collect { visibleIds ->
+            val current = uiState.pinned.getOrNull(pinnedIndex) ?: return@collect
+            if (current.id !in visibleIds) return@collect
+            for (step in 1..uiState.pinned.size) {
+                val next = (pinnedIndex + step) % uiState.pinned.size
+                if (uiState.pinned[next].id !in visibleIds) {
+                    pinnedIndex = next
+                    return@collect
+                }
+            }
         }
     }
 
     val today = remember { LocalDate.now() }
+    val header = uiState.header
 
     Column(
         modifier = modifier
@@ -183,42 +288,173 @@ fun ChatScreen(
             .background(palette.screen)
             .imePadding(),
     ) {
-        val header = uiState.header
         if (header != null && header.peerLowBattery) {
             LowBatteryBanner(level = header.peerBatteryLevel ?: 0)
         }
 
-        if (uiState.selectionMode) {
-            ChatSelectionBar(
-                uiState = uiState,
-                palette = palette,
-                onCancel = chatViewModel::clearSelection,
-                onPin = chatViewModel::togglePinSelected,
-                onForward = chatViewModel::forwardSelected,
-                onEdit = chatViewModel::editSelected,
-                onDelete = chatViewModel::requestDeleteSelected,
-            )
-        } else {
-            ChatHeaderBar(
+        if (uiState.isScheduledViewOpen) {
+            ScheduledViewHeader(
                 header = header,
+                count = uiState.scheduled.size,
                 palette = palette,
-                onBack = onBack,
-                onOpenProfile = onOpenProfile,
-                onDelete = chatViewModel::requestDeleteConversation,
+                onBack = chatViewModel::closeScheduledView,
             )
+            Text(
+                text = stringResource(R.string.messages_scheduled_cancel_hint),
+                color = palette.textMuted,
+                fontSize = 11.sp,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+            )
+            Box(modifier = Modifier.weight(1f)) {
+                if (uiState.scheduled.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = stringResource(R.string.messages_scheduled_empty),
+                            color = palette.textMuted,
+                            fontSize = 14.sp,
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        state = rememberLazyListState(),
+                        reverseLayout = true,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(uiState.scheduled.asReversed(), key = { it.id }) { message ->
+                            ChatBubble(
+                                ui = message,
+                                palette = palette,
+                                selectionMode = false,
+                                pickerEmojis = emojis,
+                                emojiUrls = emojiUrls,
+                                mentionProfiles = uiState.mentionProfiles,
+                                imageLoader = { index -> chatViewModel.loadAttachment(message.id, index) },
+                                audioState = audioState,
+                                onPlayAudio = { attachment ->
+                                    audioPlayer.toggle(message.id, attachment) {
+                                        chatViewModel.loadAttachment(message.id, attachment.index)
+                                    }
+                                },
+                                onSeekAudio = { attachment, fraction ->
+                                    audioPlayer.seek(message.id, attachment, fraction)
+                                },
+                                onOpenVideo = { attachment ->
+                                    openedVideo = OpenedVideo(message.id, attachment)
+                                },
+                                onOpenFile = { attachment ->
+                                    scope.launch {
+                                        val file = chatViewModel.loadFile(message.id, attachment.index)
+                                        if (file != null) openFileAttachment(context, file)
+                                    }
+                                },
+                                onTranscribe = { },
+                                isSubscribed = false,
+                                transcribing = false,
+                                onLongPress = { chatViewModel.cancelScheduled(message.id) },
+                                onTap = { },
+                                onClickImage = { index -> openedImage = OpenedImage(message.id, index) },
+                                onQuoteJump = { },
+                                onRetry = { },
+                                onQuote = { },
+                                onReact = { },
+                                onOpenForwardedProfile = { },
+                                onOpenLink = { url -> pendingExternalLink = url },
+                                onOpenProfile = { },
+                                onJoinGame = onOpenGame,
+                            )
+                        }
+                    }
+                }
+            }
+            ChatComposer(
+                state = ComposerUiState(
+                    text = uiState.composer.text,
+                    isBlocked = uiState.composer.isBlocked,
+                    isBlockedByMe = uiState.composer.isBlockedByMe,
+                    attachments = uiState.composer.attachments,
+                    quote = uiState.composer.quote,
+                    quoteAuthor = uiState.composer.quoteAuthor,
+                    quotePreview = uiState.composer.quotePreview,
+                    canSend = uiState.composer.canSend,
+                    isSending = uiState.composer.isSending,
+                ),
+                palette = palette,
+                emojis = emojis,
+                emojiUrls = emojiUrls,
+                isEmojiPickerOpen = uiState.isEmojiPickerOpen,
+                isWaitingAccept = false,
+                scheduleMode = true,
+                scheduledCount = uiState.scheduled.size,
+                onTextChange = chatViewModel::onDraftChange,
+                onSend = { scheduleDialogOpen = true },
+                onRequestSchedule = { scheduleDialogOpen = true },
+                onViewScheduled = { },
+                onCancelEdit = chatViewModel::cancelEdit,
+                onCancelQuote = chatViewModel::cancelQuote,
+                onToggleEmojiPicker = chatViewModel::toggleEmojiPicker,
+                onInsertEmoji = chatViewModel::insertEmoji,
+                onLoadMoreEmojis = chatViewModel::loadMoreEmojis,
+                onAttachFiles = chatViewModel::attachFiles,
+                onRemoveAttachment = chatViewModel::removePendingAttachment,
+                onDisableLinkPreview = chatViewModel::disableLinkPreview,
+                onEnableLinkPreview = chatViewModel::enableLinkPreview,
+                onRecordingStarted = chatViewModel::notifyRecordingStarted,
+                onRecordingStopped = chatViewModel::notifyRecordingStopped,
+                onVoiceRecorded = chatViewModel::sendVoice,
+            )
+            return@Column
         }
 
-        val pinnedMessage = uiState.pinned.getOrNull(pinnedIndex.coerceIn(0, (uiState.pinned.size - 1).coerceAtLeast(0)))
+        AnimatedContent(
+            targetState = uiState.selectionMode,
+            transitionSpec = {
+                (fadeIn(tween(HeaderAnimationMillis)) + slideInVertically(tween(HeaderAnimationMillis)) { -it / 4 })
+                    .togetherWith(
+                        fadeOut(tween(HeaderExitMillis)) + slideOutVertically(tween(HeaderExitMillis)) { -it / 4 },
+                    )
+            },
+            label = "chat-header",
+        ) { selectionMode ->
+            if (selectionMode) {
+                ChatSelectionBar(
+                    uiState = uiState,
+                    palette = palette,
+                    onCancel = chatViewModel::clearSelection,
+                    onPin = chatViewModel::togglePinSelected,
+                    onForward = chatViewModel::forwardSelected,
+                    onEdit = chatViewModel::editSelected,
+                    onDelete = chatViewModel::requestDeleteSelected,
+                )
+            } else {
+                ChatHeaderBar(
+                    header = header,
+                    palette = palette,
+                    onBack = onBack,
+                    onOpenProfile = onOpenProfile,
+                    onOpenGroup = chatViewModel::openGroupInfo,
+                    onEditGroup = chatViewModel::openGroupEdit,
+                    onInviteGroup = chatViewModel::openGroupInvite,
+                    onLeaveGroup = chatViewModel::requestLeaveGroup,
+                    onDeleteGroup = chatViewModel::requestDeleteConversation,
+                    onDelete = chatViewModel::requestDeleteConversation,
+                )
+            }
+        }
+
+        val pinnedMessage = uiState.pinned.getOrNull(
+            pinnedIndex.coerceIn(0, (uiState.pinned.size - 1).coerceAtLeast(0)),
+        )
         if (pinnedMessage != null) {
             PinnedBar(
                 pinned = uiState.pinned,
+                current = pinnedMessage,
                 index = pinnedIndex,
+                emojiUrls = emojiUrls,
                 palette = palette,
                 onJump = {
                     chatViewModel.jumpToMessage(pinnedMessage.id)
-                    if (uiState.pinned.size > 1) {
-                        pinnedIndex = (pinnedIndex + 1) % uiState.pinned.size
-                    }
                 },
                 onUnpin = { chatViewModel.unpinMessage(pinnedMessage.id) },
             )
@@ -235,80 +471,147 @@ fun ChatScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = stringResource(R.string.messages_no_messages),
+                        text = if (header?.isNotes == true) {
+                            stringResource(R.string.messages_notes_empty)
+                        } else {
+                            stringResource(R.string.messages_no_messages)
+                        },
                         color = palette.textMuted,
                         fontSize = 14.sp,
                     )
                 }
             } else {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                        start = 12.dp,
-                        end = 12.dp,
-                        top = 8.dp,
-                        bottom = 10.dp,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                CompositionLocalProvider(
+                    LocalNameAnimationsEnabled provides !listState.isScrollInProgress,
                 ) {
-                    if (uiState.isLoadingOlder) {
-                        item(key = "older-loader") {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 8.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp,
-                                    color = palette.textPrimary,
-                                )
+                    LazyColumn(
+                        state = listState,
+                        reverseLayout = true,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { alpha = listAlpha },
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                            start = 12.dp,
+                            end = 12.dp,
+                            top = 8.dp,
+                            bottom = 10.dp,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        uiState.uploadingBatches.forEach { batch ->
+                            item(key = "upload-${batch.id}") {
+                                UploadingSkeletonBubble(batch = batch, palette = palette)
                             }
                         }
-                    }
 
-                    items(uiState.feed, key = { it.key }) { item ->
-                        when (item) {
-                            is ChatFeedItem.DateHeader -> DateSeparator(
-                                label = chatDateLabel(item.date, today),
-                                palette = palette,
-                            )
-
-                            is ChatFeedItem.Bubble -> ChatBubble(
-                                ui = item.message,
-                                palette = palette,
-                                selectionMode = uiState.selectionMode,
-                                pickerEmojis = emojis,
-                                emojiUrls = emojiUrls,
-                                imageLoader = { index ->
-                                    chatViewModel.loadImage(item.message.id, index)
-                                },
-                                onLongPress = { chatViewModel.toggleSelect(item.message.id) },
-                                onTap = {
-                                    if (uiState.selectionMode) {
-                                        chatViewModel.toggleSelect(item.message.id)
-                                    }
-                                },
-                                onClickImage = { index ->
-                                    openedImage = OpenedImage(item.message.id, index)
-                                },
-                                onQuoteJump = chatViewModel::jumpToMessage,
-                                onRetry = { chatViewModel.retryMessage(item.message.id) },
-                                onQuote = { chatViewModel.startQuote(item.message.id, "") },
-                                onReact = { name -> chatViewModel.react(item.message.id, name) },
-                                onOpenForwardedProfile = {
-                                    val username = item.message.forwardedFrom
-                                    if (username.isNotBlank()) onOpenProfile(username)
-                                },
-                            )
+                        if (uiState.header?.typing == true) {
+                            item(key = "typing") {
+                                TypingIndicator(palette = palette)
+                            }
                         }
-                    }
 
-                    if (uiState.header?.typing == true) {
-                        item(key = "typing") {
-                            TypingIndicator(palette = palette)
+                        items(
+                            items = reversedFeed,
+                            key = { it.key },
+                            contentType = { item ->
+                                when (item) {
+                                    is ChatFeedItem.DateHeader -> "chat-date"
+                                    is ChatFeedItem.Bubble -> "chat-bubble"
+                                }
+                            },
+                        ) { item ->
+                            when (item) {
+                                is ChatFeedItem.DateHeader -> DateSeparator(
+                                    label = chatDateLabel(item.date, today),
+                                    palette = palette,
+                                )
+
+                                is ChatFeedItem.Bubble -> Box(modifier = Modifier.animateItem()) {
+                                    ChatBubble(
+                                        ui = item.message,
+                                        palette = palette,
+                                        selectionMode = uiState.selectionMode,
+                                        pickerEmojis = emojis,
+                                        emojiUrls = emojiUrls,
+                                        mentionProfiles = uiState.mentionProfiles,
+                                        imageLoader = { index ->
+                                            chatViewModel.loadAttachment(item.message.id, index)
+                                        },
+                                        audioState = audioState,
+                                        onPlayAudio = { attachment ->
+                                            audioPlayer.toggle(item.message.id, attachment) {
+                                                chatViewModel.loadAttachment(item.message.id, attachment.index)
+                                            }
+                                        },
+                                        onSeekAudio = { attachment, fraction ->
+                                            audioPlayer.seek(item.message.id, attachment, fraction)
+                                        },
+                                        onOpenVideo = { attachment ->
+                                            openedVideo = OpenedVideo(item.message.id, attachment)
+                                        },
+                                        onOpenFile = { attachment ->
+                                            scope.launch {
+                                                val file = chatViewModel.loadFile(item.message.id, attachment.index)
+                                                if (file != null) {
+                                                    openFileAttachment(context, file)
+                                                } else {
+                                                    Toast.makeText(
+                                                        context,
+                                                        context.getString(R.string.messages_file_decrypt_failed),
+                                                        Toast.LENGTH_SHORT,
+                                                    ).show()
+                                                }
+                                            }
+                                        },
+                                        onTranscribe = { index ->
+                                            chatViewModel.transcribeVoice(item.message.id, index)
+                                        },
+                                        isSubscribed = uiState.isSubscribed,
+                                        transcribing = uiState.transcribing.any {
+                                            it.startsWith("${item.message.id}:")
+                                        },
+                                        onLongPress = { chatViewModel.toggleSelect(item.message.id) },
+                                        onTap = {
+                                            if (uiState.selectionMode) {
+                                                chatViewModel.toggleSelect(item.message.id)
+                                            }
+                                        },
+                                        onClickImage = { index ->
+                                            openedImage = OpenedImage(item.message.id, index)
+                                        },
+                                        onQuoteJump = chatViewModel::jumpToMessage,
+                                        onRetry = { chatViewModel.retryMessage(item.message.id) },
+                                        onQuote = { chatViewModel.startQuote(item.message.id, "") },
+                                        onReact = { name -> chatViewModel.react(item.message.id, name) },
+                                        onOpenForwardedProfile = {
+                                            val username = item.message.forwardedFrom
+                                            if (username.isNotBlank()) onOpenProfile(username)
+                                        },
+                                        onOpenLink = { url -> pendingExternalLink = url },
+                                        onOpenProfile = onOpenProfile,
+                                        onJoinGame = onOpenGame,
+                                        senderPlaying = uiState.header?.playingGame.orEmpty(),
+                                        presenceKnown = uiState.header?.let { it.online || it.away } == true,
+                                    )
+                                }
+                            }
+                        }
+
+                        if (uiState.isLoadingOlder) {
+                            item(key = "older-loader") {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp,
+                                        color = palette.textPrimary,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -322,7 +625,7 @@ fun ChatScreen(
                         .align(Alignment.BottomCenter)
                         .padding(bottom = 12.dp),
                     onClick = {
-                        chatViewModel.jumpToMessage(uiState.feed.last().key)
+                        scope.launch { listState.animateScrollToItem(0) }
                         unreadWhileScrolled = 0
                     },
                 )
@@ -340,16 +643,28 @@ fun ChatScreen(
                 state = uiState.composer,
                 palette = palette,
                 emojis = emojis,
+                emojiUrls = emojiUrls,
                 isEmojiPickerOpen = uiState.isEmojiPickerOpen,
                 isWaitingAccept = header != null && header.isPending && !header.canWrite,
+                scheduledCount = uiState.scheduled.size,
                 onTextChange = chatViewModel::onDraftChange,
                 onSend = chatViewModel::send,
+                onRequestSchedule = {
+                    if (uiState.composer.editingMessageId == null) scheduleDialogOpen = true
+                },
+                onViewScheduled = chatViewModel::openScheduledView,
                 onCancelEdit = chatViewModel::cancelEdit,
                 onCancelQuote = chatViewModel::cancelQuote,
                 onToggleEmojiPicker = chatViewModel::toggleEmojiPicker,
                 onInsertEmoji = chatViewModel::insertEmoji,
-                onAttachImages = chatViewModel::attachImages,
-                onRemoveImage = chatViewModel::removePendingImage,
+                onLoadMoreEmojis = chatViewModel::loadMoreEmojis,
+                onAttachFiles = chatViewModel::attachFiles,
+                onRemoveAttachment = chatViewModel::removePendingAttachment,
+                onDisableLinkPreview = chatViewModel::disableLinkPreview,
+                onEnableLinkPreview = chatViewModel::enableLinkPreview,
+                onRecordingStarted = chatViewModel::notifyRecordingStarted,
+                onRecordingStopped = chatViewModel::notifyRecordingStopped,
+                onVoiceRecorded = chatViewModel::sendVoice,
             )
         }
     }
@@ -358,8 +673,40 @@ fun ChatScreen(
         ImageLightbox(
             messageId = image.messageId,
             index = image.index,
-            loader = { index -> chatViewModel.loadImage(image.messageId, index) },
+            loader = { index -> chatViewModel.loadAttachment(image.messageId, index) },
             onDismiss = { openedImage = null },
+        )
+    }
+
+    openedVideo?.let { video ->
+        VideoAttachmentDialog(
+            messageId = video.messageId,
+            attachment = video.attachment,
+            loader = { chatViewModel.loadAttachment(video.messageId, video.attachment.index) },
+            onDismiss = { openedVideo = null },
+        )
+    }
+
+    pendingExternalLink?.let { url ->
+        ExternalLinkDialog(
+            url = url,
+            palette = palette,
+            onDismiss = { pendingExternalLink = null },
+            onConfirm = {
+                openExternalLink(context, url)
+                pendingExternalLink = null
+            },
+        )
+    }
+
+    if (scheduleDialogOpen) {
+        ScheduleMessageDialog(
+            palette = palette,
+            onConfirm = { millis ->
+                scheduleDialogOpen = false
+                chatViewModel.schedule(millis)
+            },
+            onDismiss = { scheduleDialogOpen = false },
         )
     }
 
@@ -378,10 +725,17 @@ fun ChatScreen(
     }
 
     if (uiState.isDeleteConversationOpen) {
+        val isNotes = header?.isNotes == true
         ConfirmDialog(
-            title = stringResource(R.string.messages_delete_conversation_title),
-            text = stringResource(R.string.messages_delete_conversation_hint),
-            confirmLabel = stringResource(R.string.messages_delete),
+            title = stringResource(
+                if (isNotes) R.string.messages_notes_clear_title else R.string.messages_delete_conversation_title,
+            ),
+            text = stringResource(
+                if (isNotes) R.string.messages_notes_clear_hint else R.string.messages_delete_conversation_hint,
+            ),
+            confirmLabel = stringResource(
+                if (isNotes) R.string.messages_notes_clear_confirm else R.string.messages_delete,
+            ),
             palette = palette,
             onConfirm = chatViewModel::confirmDeleteConversation,
             onDismiss = chatViewModel::dismissDeleteConversation,
@@ -396,6 +750,59 @@ fun ChatScreen(
             onDismiss = chatViewModel::dismissForward,
         )
     }
+
+    if (uiState.isGroupInfoOpen && header != null) {
+        GroupInfoDialog(
+            header = header,
+            members = uiState.groupMembers,
+            palette = palette,
+            busy = uiState.groupBusy,
+            error = uiState.groupError,
+            onDismiss = chatViewModel::closeGroupInfo,
+            onEdit = chatViewModel::openGroupEdit,
+            onInvite = chatViewModel::openGroupInvite,
+            onLeave = chatViewModel::requestLeaveGroup,
+            onDelete = {
+                chatViewModel.closeGroupInfo()
+                chatViewModel.requestDeleteConversation()
+            },
+            onRemoveMember = chatViewModel::removeGroupMember,
+        )
+    }
+
+    if (uiState.isGroupEditOpen && header != null) {
+        GroupEditDialog(
+            header = header,
+            palette = palette,
+            busy = uiState.groupBusy,
+            error = uiState.groupError,
+            onDismiss = chatViewModel::closeGroupEdit,
+            onSave = chatViewModel::updateGroup,
+        )
+    }
+
+    if (uiState.isGroupInviteOpen) {
+        GroupInviteDialog(
+            uiState = uiState,
+            palette = palette,
+            onSearch = { query -> chatViewModel.loadMemberCandidates(query, reset = true) },
+            onLoadMore = { query -> chatViewModel.loadMemberCandidates(query, reset = false) },
+            onToggle = chatViewModel::toggleMemberCandidate,
+            onInvite = chatViewModel::inviteSelectedMembers,
+            onDismiss = chatViewModel::closeGroupInvite,
+        )
+    }
+
+    if (uiState.isLeaveGroupOpen) {
+        ConfirmDialog(
+            title = stringResource(R.string.messages_group_leave_title),
+            text = stringResource(R.string.messages_group_leave_hint),
+            confirmLabel = stringResource(R.string.messages_group_leave),
+            palette = palette,
+            onConfirm = chatViewModel::leaveGroup,
+            onDismiss = chatViewModel::dismissLeaveGroup,
+        )
+    }
 }
 
 @Composable
@@ -404,12 +811,19 @@ private fun ChatHeaderBar(
     palette: NavigationPalette,
     onBack: () -> Unit,
     onOpenProfile: (String) -> Unit,
+    onOpenGroup: () -> Unit,
+    onEditGroup: () -> Unit,
+    onInviteGroup: () -> Unit,
+    onLeaveGroup: () -> Unit,
+    onDeleteGroup: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    var menuOpen by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+            .height(ChatHeaderHeight)
+            .padding(horizontal = ChatHeaderSidePadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -431,19 +845,54 @@ private fun ChatHeaderBar(
             return@Row
         }
 
+        val onHeaderClick = {
+            when {
+                header.isNotes -> Unit
+                header.isGroup -> onOpenGroup()
+                else -> onOpenProfile(header.peerUsername)
+            }
+        }
+
         Box(
             modifier = Modifier
                 .size(40.dp)
                 .clip(CircleShape)
-                .clickable { onOpenProfile(header.peerUsername) },
+                .clickable(onClick = onHeaderClick),
+            contentAlignment = Alignment.Center,
         ) {
-            UserAvatar(
-                avatar = header.peerAvatar,
-                userId = header.peerUserId,
-                username = header.peerUsername,
-                size = 40.dp,
-                shape = CircleShape,
-            )
+            when {
+                header.isNotes -> {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(ChatAccentColor.copy(alpha = 0.15f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AppIcon(kind = AppIconKind.Notes, tint = ChatAccentColor, size = 20.dp)
+                    }
+                }
+
+                header.isGroup && header.groupAvatar.isBlank() -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(CircleShape)
+                            .background(palette.activePill),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AppIcon(kind = AppIconKind.Community, tint = palette.textMuted, size = 22.dp)
+                    }
+                }
+
+                else -> UserAvatar(
+                    avatar = if (header.isGroup) header.groupAvatar else header.peerAvatar,
+                    userId = if (header.isGroup) header.conversationId else header.peerUserId,
+                    username = if (header.isGroup) header.title else header.peerUsername,
+                    size = 40.dp,
+                    shape = CircleShape,
+                )
+            }
         }
 
         Spacer(modifier = Modifier.width(10.dp))
@@ -451,37 +900,207 @@ private fun ChatHeaderBar(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .clickable { onOpenProfile(header.peerUsername) },
+                .clickable(onClick = onHeaderClick),
         ) {
-            if (header.isSubscribed) {
-                ProfileName(
-                    username = header.peerUsername,
-                    nameColor = header.nameColor,
-                    nameAnimation = header.nameAnimation,
-                    fontSize = 16.sp,
-                )
-            } else {
-                Text(
-                    text = header.peerUsername,
+            when {
+                header.isNotes -> Text(
+                    text = stringResource(R.string.messages_notes_title),
                     color = palette.textPrimary,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Black,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+
+                header.isGroup || !header.isSubscribed -> Text(
+                    text = if (header.isGroup) {
+                        header.title.ifBlank { stringResource(R.string.messages_group_no_title) }
+                    } else {
+                        header.peerUsername
+                    },
+                    color = palette.textPrimary,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+
+                else -> ProfileName(
+                    username = header.peerUsername,
+                    nameColor = header.nameColor,
+                    nameAnimation = header.nameAnimation,
+                    fontSize = 16.sp,
+                )
             }
-            ChatStatusLine(header = header, palette = palette)
+            when {
+                header.isNotes -> Text(
+                    text = stringResource(R.string.messages_notes_hint),
+                    color = palette.textMuted,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+
+                header.isGroup -> GroupStatusLine(header = header)
+                else -> ChatStatusLine(header = header, palette = palette)
+            }
         }
 
+        if (header.isGroup) {
+            Box {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .clickable { menuOpen = true },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AppIcon(kind = AppIconKind.More, tint = palette.textMuted, size = 18.dp)
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    if (header.isGroupOwner) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.messages_group_edit)) },
+                            onClick = {
+                                menuOpen = false
+                                onEditGroup()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.messages_group_invite_title)) },
+                            onClick = {
+                                menuOpen = false
+                                onInviteGroup()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.messages_group_delete)) },
+                            onClick = {
+                                menuOpen = false
+                                onDeleteGroup()
+                            },
+                        )
+                    } else {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.messages_group_leave)) },
+                            onClick = {
+                                menuOpen = false
+                                onLeaveGroup()
+                            },
+                        )
+                    }
+                }
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onDelete),
+                contentAlignment = Alignment.Center,
+            ) {
+                AppIcon(kind = AppIconKind.Trashbin, tint = palette.textMuted, size = 18.dp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScheduledViewHeader(
+    header: ChatHeaderUi?,
+    count: Int,
+    palette: NavigationPalette,
+    onBack: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(ChatHeaderHeight)
+            .padding(horizontal = ChatHeaderSidePadding),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Box(
             modifier = Modifier
                 .size(40.dp)
                 .clip(CircleShape)
-                .clickable(onClick = onDelete),
+                .clickable(onClick = onBack),
             contentAlignment = Alignment.Center,
         ) {
-            AppIcon(kind = AppIconKind.Trashbin, tint = palette.textMuted, size = 18.dp)
+            AppIcon(kind = AppIconKind.ArrowLeft, tint = palette.textPrimary, size = 20.dp)
         }
+        Spacer(modifier = Modifier.width(8.dp))
+        if (header?.isNotes == true) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(ChatAccentColor.copy(alpha = 0.15f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                AppIcon(kind = AppIconKind.Notes, tint = ChatAccentColor, size = 20.dp)
+            }
+        } else {
+            UserAvatar(
+                avatar = if (header?.isGroup == true) header.groupAvatar else header?.peerAvatar.orEmpty(),
+                userId = if (header?.isGroup == true) header.conversationId else header?.peerUserId.orEmpty(),
+                username = header?.peerUsername.orEmpty(),
+                size = 40.dp,
+                shape = CircleShape,
+            )
+        }
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(
+            text = stringResource(R.string.messages_scheduled_title),
+            color = palette.textPrimary,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Black,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Box(
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(palette.activePill)
+                .padding(horizontal = 8.dp, vertical = 2.dp),
+        ) {
+            Text(
+                text = count.toString(),
+                color = palette.textPrimary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+}
+
+@Composable
+private fun GroupStatusLine(header: ChatHeaderUi) {
+    val active = header.onlineCount > 0
+    val color = if (active) ChatAccentColor else ChatMutedColor
+    val text = when {
+        header.recording -> stringResource(R.string.messages_recording_many)
+        header.typing -> stringResource(R.string.messages_typing_many)
+        active -> stringResource(R.string.messages_group_online_count, header.onlineCount)
+        else -> stringResource(R.string.messages_group_inactive)
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .clip(CircleShape)
+                .background(if (header.typing || header.recording) ChatAccentColor else color),
+        )
+        Text(
+            text = text,
+            color = if (header.typing || header.recording) ChatAccentColor else color,
+            fontSize = 11.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -493,8 +1112,18 @@ private fun ChatStatusLine(
     val text: String
     val color: Color
     when {
+        header.recording -> {
+            text = stringResource(R.string.messages_recording_status)
+            color = ChatAccentColor
+        }
+
         header.typing -> {
             text = stringResource(R.string.messages_typing)
+            color = ChatAccentColor
+        }
+
+        header.aiThinking -> {
+            text = stringResource(R.string.messages_ai_thinking)
             color = ChatAccentColor
         }
 
@@ -518,6 +1147,11 @@ private fun ChatStatusLine(
             color = palette.textMuted
         }
 
+        header.online && header.away -> {
+            text = stringResource(R.string.messages_away)
+            color = ChatAwayColor
+        }
+
         header.online -> {
             text = stringResource(R.string.messages_online)
             color = ChatAccentColor
@@ -530,14 +1164,23 @@ private fun ChatStatusLine(
     }
 
     val device = if (header.online) header.device else header.lastSeenDevice
-    val isMobile = device.equals("mobile", ignoreCase = true)
+    val isMobile = device.trim().equals("mobile", ignoreCase = true)
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        if (isMobile && !header.typing) {
-            AppIcon(kind = AppIconKind.Phone, tint = color, size = 12.dp)
+        if (header.recording) {
+            AppIcon(kind = AppIconKind.Microphone, tint = color, size = 11.dp)
+        } else if (isMobile) {
+            AppIcon(
+                kind = AppIconKind.Phone,
+                tint = color,
+                size = 12.dp,
+                aspectRatio = PhoneIconAspectRatio,
+            )
+        } else {
+            PresenceDot(color = color, pulsing = header.online)
         }
         Text(
             text = text,
@@ -546,13 +1189,6 @@ private fun ChatStatusLine(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        if (isMobile && !header.typing) {
-            Text(
-                text = deviceLabel(device),
-                color = color.copy(alpha = 0.7f),
-                fontSize = 10.sp,
-            )
-        }
     }
 }
 
@@ -569,9 +1205,10 @@ private fun ChatSelectionBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 12.dp),
+            .height(ChatHeaderHeight)
+            .padding(horizontal = ChatHeaderSidePadding),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
             text = stringResource(R.string.messages_cancel_selection),
@@ -619,7 +1256,7 @@ private fun ChatSelectionBar(
             onClick = onForward,
         )
         SelectionAction(
-            kind = AppIconKind.Appearance,
+            kind = AppIconKind.Pencil,
             enabled = uiState.canEditSelected,
             palette = palette,
             onClick = onEdit,
@@ -644,7 +1281,7 @@ private fun SelectionAction(
 ) {
     Box(
         modifier = Modifier
-            .size(32.dp)
+            .size(40.dp)
             .clip(CircleShape)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -680,64 +1317,105 @@ private fun LowBatteryBanner(level: Int) {
 @Composable
 private fun PinnedBar(
     pinned: List<ChatMessageUi>,
+    current: ChatMessageUi,
     index: Int,
+    emojiUrls: Map<String, String>,
     palette: NavigationPalette,
     onJump: () -> Unit,
     onUnpin: () -> Unit,
 ) {
-    val current = pinned.getOrNull(index.coerceIn(0, pinned.lastIndex)) ?: return
-    Row(
+    val progress = ((index + 1).toFloat() / pinned.size.coerceAtLeast(1))
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(palette.bar)
-            .clickable(onClick = onJump)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .background(palette.bar.copy(alpha = 0.94f))
+            .border(1.dp, palette.barBorder.copy(alpha = 0.5f)),
     ) {
         Box(
             modifier = Modifier
-                .size(24.dp)
-                .clip(CircleShape)
-                .background(ChatAccentColor.copy(alpha = 0.16f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            AppIcon(kind = AppIconKind.Pin, tint = ChatAccentColor, size = 12.dp)
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = current.quoteAuthor.ifBlank {
-                    if (current.isOwn) stringResource(R.string.messages_you) else ""
-                }.ifBlank { stringResource(R.string.messages_pinned_title) },
-                color = palette.textPrimary,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-            )
-            Text(
-                text = current.text.ifBlank { stringResource(R.string.messages_image_placeholder) },
-                color = palette.textPrimary.copy(alpha = 0.8f),
-                fontSize = 12.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (pinned.size > 1) {
-            Text(
-                text = "${index + 1}/${pinned.size}",
-                color = ChatAccentColor,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-        Box(
+                .fillMaxWidth(progress)
+                .height(2.dp)
+                .background(ChatAccentColor),
+        )
+        Row(
             modifier = Modifier
-                .size(24.dp)
-                .clip(CircleShape)
-                .clickable(onClick = onUnpin),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .clickable(onClick = onJump)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            AppIcon(kind = AppIconKind.Cross, tint = palette.textMuted, size = 12.dp)
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(ChatAccentColor.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                AppIcon(kind = AppIconKind.Pin, tint = ChatAccentColor, size = 12.dp)
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = when {
+                        current.isOwn -> stringResource(R.string.messages_you)
+                        current.senderUsername.isNotBlank() -> current.senderUsername
+                        else -> stringResource(R.string.messages_pinned_title)
+                    },
+                    color = palette.textPrimary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+                val previewSource = when {
+                    current.text.isNotBlank() -> current.text
+                    current.attachments.isNotEmpty() -> {
+                        val first = current.attachments.first()
+                        if (first.kind == AttachmentKind.Image) {
+                            stringResource(R.string.messages_image_placeholder)
+                        } else {
+                            first.name.ifBlank { stringResource(R.string.messages_document_attachment) }
+                        }
+                    }
+
+                    else -> stringResource(R.string.messages_pinned_title)
+                }
+                EmojiRichText(
+                    text = previewSource,
+                    emojiUrls = emojiUrls,
+                    style = TextStyle(
+                        color = palette.textPrimary.copy(alpha = 0.8f),
+                        fontSize = 12.sp,
+                        lineHeight = 15.sp,
+                    ),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    emojiSize = 14.sp,
+                )
+            }
+            if (pinned.size > 1) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(ChatAccentColor.copy(alpha = 0.15f))
+                        .padding(horizontal = 6.dp, vertical = 1.dp),
+                ) {
+                    Text(
+                        text = "${index + 1}/${pinned.size}",
+                        color = ChatAccentColor,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onUnpin),
+                contentAlignment = Alignment.Center,
+            ) {
+                AppIcon(kind = AppIconKind.Cross, tint = palette.textMuted, size = 13.dp)
+            }
         }
     }
 }
@@ -750,7 +1428,7 @@ private fun DateSeparator(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp),
+            .padding(vertical = 2.dp),
         horizontalArrangement = Arrangement.Center,
     ) {
         Text(
@@ -768,23 +1446,81 @@ private fun DateSeparator(
 
 @Composable
 private fun TypingIndicator(palette: NavigationPalette) {
+    val transition = rememberInfiniteTransition(label = "typing")
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Start,
     ) {
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 4.dp, bottomEnd = 16.dp))
                 .background(palette.activePill)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = 11.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            repeat(3) {
+            repeat(3) { index ->
+                val alpha by transition.animateFloat(
+                    initialValue = 0.3f,
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 600, delayMillis = index * 150),
+                        repeatMode = RepeatMode.Reverse,
+                    ),
+                    label = "typing-dot-$index",
+                )
+                val offset by transition.animateFloat(
+                    initialValue = 0f,
+                    targetValue = -3f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 600, delayMillis = index * 150),
+                        repeatMode = RepeatMode.Reverse,
+                    ),
+                    label = "typing-offset-$index",
+                )
                 Box(
                     modifier = Modifier
                         .size(6.dp)
+                        .graphicsLayer { translationY = offset }
                         .clip(CircleShape)
-                        .background(palette.textPrimary.copy(alpha = 0.6f)),
+                        .background(palette.textPrimary.copy(alpha = alpha)),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun UploadingSkeletonBubble(batch: UploadingBatch, palette: NavigationPalette) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.End,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        batch.kinds.forEach { kind ->
+            when (kind) {
+                AttachmentKind.Image -> SkeletonBlock(
+                    height = 120.dp,
+                    width = 160.dp,
+                    shape = RoundedCornerShape(10.dp),
+                )
+
+                AttachmentKind.Audio -> SkeletonBlock(
+                    height = 64.dp,
+                    width = 220.dp,
+                    shape = RoundedCornerShape(12.dp),
+                )
+
+                AttachmentKind.Video -> SkeletonBlock(
+                    height = 110.dp,
+                    width = 200.dp,
+                    shape = RoundedCornerShape(12.dp),
+                )
+
+                AttachmentKind.Document -> SkeletonBlock(
+                    height = 52.dp,
+                    width = 200.dp,
+                    shape = RoundedCornerShape(12.dp),
                 )
             }
         }
@@ -899,17 +1635,19 @@ private fun MessagesHistorySkeleton() {
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        SkeletonBlock(height = 22.dp, width = 96.dp, shape = CircleShape)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            SkeletonBlock(height = 22.dp, width = 96.dp, shape = CircleShape)
+        }
         repeat(SkeletonBubbles) { index ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = if (index % 2 == 0) Arrangement.Start else Arrangement.End,
             ) {
-                SkeletonBlock(
-                    height = if (index % 3 == 0) 56.dp else 40.dp,
-                    width = if (index % 2 == 0) 170.dp else 130.dp,
-                    shape = RoundedCornerShape(16.dp),
-                )
+                when (index % 3) {
+                    0 -> SkeletonBlock(height = 54.dp, width = 190.dp, shape = RoundedCornerShape(16.dp))
+                    1 -> SkeletonBlock(height = 140.dp, width = 190.dp, shape = RoundedCornerShape(10.dp))
+                    else -> SkeletonBlock(height = 46.dp, width = 170.dp, shape = RoundedCornerShape(16.dp))
+                }
             }
         }
     }
@@ -1018,6 +1756,14 @@ private fun ForwardDialog(
     onForward: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    var query by remember { mutableStateOf("") }
+    val filtered = remember(uiState.forwardTargets, query) {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) uiState.forwardTargets
+        else uiState.forwardTargets.filter { target ->
+            target.peerUsername.lowercase().contains(q)
+        }
+    }
     Dialog(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -1034,39 +1780,74 @@ private fun ForwardDialog(
                 fontWeight = FontWeight.Black,
             )
             Text(
-                text = stringResource(R.string.messages_forward_count, uiState.forwardCount),
+                text = stringResource(R.string.messages_forward_hint),
                 color = palette.textMuted,
                 fontSize = 12.sp,
             )
+            if (uiState.forwardCount > 1) {
+                Text(
+                    text = stringResource(R.string.messages_forward_count, uiState.forwardCount),
+                    color = palette.textPrimary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            SimpleInputField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = stringResource(R.string.messages_forward_search),
+                palette = palette,
+            )
 
-            if (uiState.forwardTargets.isEmpty()) {
+            if (filtered.isEmpty()) {
                 Text(
                     text = stringResource(R.string.messages_forward_empty),
                     color = palette.textMuted,
                     fontSize = 14.sp,
+                    modifier = Modifier.padding(vertical = 12.dp),
                 )
             } else {
-                LazyColumn(modifier = Modifier.height(320.dp)) {
-                    items(uiState.forwardTargets, key = { it.id }) { target ->
+                LazyColumn(modifier = Modifier.height(300.dp)) {
+                    items(filtered, key = { it.id }) { target ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
                                 .clickable(enabled = !uiState.isForwarding) {
                                     onForward(target.id)
                                 }
-                                .padding(vertical = 8.dp),
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            UserAvatar(
-                                avatar = target.peerAvatar,
-                                userId = target.peerUserId,
-                                username = target.peerUsername,
-                                size = 40.dp,
-                                shape = CircleShape,
-                            )
+                            if (target.isNotes) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(ChatAccentColor.copy(alpha = 0.15f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    AppIcon(kind = AppIconKind.Notes, tint = ChatAccentColor, size = 20.dp)
+                                }
+                            } else {
+                                UserAvatar(
+                                    avatar = target.peerAvatar,
+                                    userId = target.peerUserId,
+                                    username = target.peerUsername,
+                                    size = 40.dp,
+                                    shape = CircleShape,
+                                )
+                            }
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                text = target.peerUsername,
+                                text = when {
+                                    target.isNotes -> stringResource(R.string.messages_forward_notes)
+                                    target.isGroup -> target.peerUsername.ifBlank {
+                                        stringResource(R.string.messages_group_no_title)
+                                    }
+
+                                    else -> target.peerUsername
+                                },
                                 color = palette.textPrimary,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -1101,15 +1882,744 @@ private fun ForwardDialog(
     }
 }
 
+@Composable
+private fun ScheduleMessageDialog(
+    palette: NavigationPalette,
+    onConfirm: (Long) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val initial = remember {
+        Calendar.getInstance().apply { add(Calendar.MINUTE, 5) }
+    }
+    var millis by remember { mutableLongStateOf(initial.timeInMillis) }
+    val formatter = remember { DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm") }
+    val tooSoon = millis <= System.currentTimeMillis() + 60_000L
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(palette.screen)
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.messages_scheduled_schedule_title),
+                color = palette.textPrimary,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Black,
+            )
+            Text(
+                text = stringResource(R.string.messages_scheduled_hint),
+                color = palette.textMuted,
+                fontSize = 12.sp,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(
+                    onClick = {
+                        val calendar = Calendar.getInstance().apply { timeInMillis = millis }
+                        DatePickerDialog(
+                            context,
+                            { _, year, month, day ->
+                                calendar.set(Calendar.YEAR, year)
+                                calendar.set(Calendar.MONTH, month)
+                                calendar.set(Calendar.DAY_OF_MONTH, day)
+                                millis = calendar.timeInMillis
+                            },
+                            calendar.get(Calendar.YEAR),
+                            calendar.get(Calendar.MONTH),
+                            calendar.get(Calendar.DAY_OF_MONTH),
+                        ).show()
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    color = palette.activePill,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(
+                        text = formatter.format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())),
+                        color = palette.textPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                    )
+                }
+                Surface(
+                    onClick = {
+                        val calendar = Calendar.getInstance().apply { timeInMillis = millis }
+                        TimePickerDialog(
+                            context,
+                            { _, hour, minute ->
+                                calendar.set(Calendar.HOUR_OF_DAY, hour)
+                                calendar.set(Calendar.MINUTE, minute)
+                                calendar.set(Calendar.SECOND, 0)
+                                millis = calendar.timeInMillis
+                            },
+                            calendar.get(Calendar.HOUR_OF_DAY),
+                            calendar.get(Calendar.MINUTE),
+                            true,
+                        ).show()
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    color = palette.activePill,
+                ) {
+                    Text(
+                        text = "🕒",
+                        color = palette.textPrimary,
+                        fontSize = 16.sp,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    )
+                }
+            }
+            if (tooSoon) {
+                Text(
+                    text = stringResource(R.string.messages_scheduled_time_invalid),
+                    color = ChatDangerColor,
+                    fontSize = 12.sp,
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(onClick = onDismiss) {
+                    Text(
+                        text = stringResource(R.string.messages_scheduled_cancel),
+                        color = palette.textPrimary,
+                    )
+                }
+                TextButton(
+                    onClick = { onConfirm(millis) },
+                    enabled = !tooSoon,
+                ) {
+                    Text(
+                        text = stringResource(R.string.messages_scheduled_confirm),
+                        color = if (tooSoon) palette.textMuted else ChatAccentColor,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SimpleInputField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    palette: NavigationPalette,
+    modifier: Modifier = Modifier,
+    singleLine: Boolean = true,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(palette.activePill)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        if (value.isEmpty()) {
+            Text(text = placeholder, color = palette.textMuted, fontSize = 14.sp)
+        }
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = singleLine,
+            textStyle = TextStyle(color = palette.textPrimary, fontSize = 14.sp),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(palette.textPrimary),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun GroupInfoDialog(
+    header: ChatHeaderUi,
+    members: List<GroupMemberUi>,
+    palette: NavigationPalette,
+    busy: Boolean,
+    error: String?,
+    onDismiss: () -> Unit,
+    onEdit: () -> Unit,
+    onInvite: () -> Unit,
+    onLeave: () -> Unit,
+    onDelete: () -> Unit,
+    onRemoveMember: (String) -> Unit,
+) {
+    var removeTarget by remember { mutableStateOf<GroupMemberUi?>(null) }
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(palette.screen)
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.messages_group_info_title),
+                color = palette.textPrimary,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Black,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                UserAvatar(
+                    avatar = header.groupAvatar,
+                    userId = header.conversationId,
+                    username = header.title,
+                    size = 56.dp,
+                    shape = CircleShape,
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = header.title.ifBlank { stringResource(R.string.messages_group_no_title) },
+                        color = palette.textPrimary,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = header.groupDescription.ifBlank {
+                            stringResource(R.string.messages_group_no_description)
+                        },
+                        color = palette.textMuted,
+                        fontSize = 12.sp,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.messages_group_member_count,
+                            if (members.isNotEmpty()) members.size else header.memberCount,
+                        ),
+                        color = palette.textMuted,
+                        fontSize = 11.sp,
+                    )
+                }
+            }
+            Text(
+                text = stringResource(R.string.messages_group_members),
+                color = palette.textPrimary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(220.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                items(members, key = { it.userId }) { member ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        UserAvatar(
+                            avatar = member.avatar,
+                            userId = member.userId,
+                            username = member.username,
+                            size = 36.dp,
+                            shape = CircleShape,
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                if (member.isSubscribed) {
+                                    ProfileName(
+                                        username = member.username,
+                                        nameColor = member.nameColor,
+                                        nameAnimation = member.nameAnimation,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                } else {
+                                    Text(
+                                        text = member.username,
+                                        color = palette.textPrimary,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                if (member.isYou) {
+                                    Text(
+                                        text = stringResource(R.string.messages_group_you),
+                                        color = palette.textMuted,
+                                        fontSize = 10.sp,
+                                    )
+                                }
+                                if (member.isOwner) {
+                                    AppIcon(kind = AppIconKind.Crown, tint = ChatPendingColor, size = 13.dp)
+                                }
+                            }
+                        }
+                        if (header.isGroupOwner && !member.isOwner && !busy) {
+                            AppIcon(
+                                kind = AppIconKind.Trashbin,
+                                tint = ChatDangerColor,
+                                size = 16.dp,
+                                modifier = Modifier.clickable { removeTarget = member },
+                            )
+                        }
+                    }
+                }
+            }
+            if (error != null) {
+                Text(
+                    text = stringResource(R.string.messages_group_update_failed),
+                    color = ChatDangerColor,
+                    fontSize = 12.sp,
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (header.isGroupOwner) {
+                    DialogAction(
+                        label = stringResource(R.string.messages_group_edit),
+                        palette = palette,
+                        enabled = !busy,
+                        onClick = onEdit,
+                        modifier = Modifier.weight(1f),
+                    )
+                    DialogAction(
+                        label = stringResource(R.string.messages_group_add_action),
+                        palette = palette,
+                        enabled = !busy,
+                        onClick = onInvite,
+                        modifier = Modifier.weight(1f),
+                    )
+                    DialogAction(
+                        label = stringResource(R.string.messages_group_delete),
+                        palette = palette,
+                        enabled = !busy,
+                        tint = ChatDangerColor,
+                        onClick = onDelete,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    DialogAction(
+                        label = stringResource(R.string.messages_group_leave),
+                        palette = palette,
+                        enabled = !busy,
+                        tint = ChatDangerColor,
+                        onClick = onLeave,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
+                Text(text = stringResource(R.string.messages_cancel), color = palette.textMuted)
+            }
+        }
+    }
+    removeTarget?.let { member ->
+        ConfirmDialog(
+            title = stringResource(R.string.messages_group_remove_title),
+            text = stringResource(R.string.messages_group_remove_hint, member.username),
+            confirmLabel = stringResource(R.string.messages_group_remove_confirm),
+            palette = palette,
+            onConfirm = {
+                removeTarget = null
+                onRemoveMember(member.userId)
+            },
+            onDismiss = { removeTarget = null },
+        )
+    }
+}
+
+@Composable
+private fun DialogAction(
+    label: String,
+    palette: NavigationPalette,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    tint: Color? = null,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(12.dp),
+        color = palette.activePill,
+        modifier = modifier,
+    ) {
+        Box(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label,
+                color = tint ?: palette.textPrimary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun GroupEditDialog(
+    header: ChatHeaderUi,
+    palette: NavigationPalette,
+    busy: Boolean,
+    error: String?,
+    onDismiss: () -> Unit,
+    onSave: (String, String, String?) -> Unit,
+) {
+    var title by remember { mutableStateOf(header.title) }
+    var description by remember { mutableStateOf(header.groupDescription) }
+    var avatarUri by remember { mutableStateOf<String?>(null) }
+    val avatarPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri -> if (uri != null) avatarUri = uri.toString() }
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(palette.screen)
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.messages_group_edit_title),
+                color = palette.textPrimary,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Black,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(CircleShape)
+                        .background(palette.activePill)
+                        .clickable(enabled = !busy) {
+                            avatarPicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                            )
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val uri = avatarUri
+                    if (uri != null) {
+                        LocalImage(
+                            uri = uri,
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxSize(),
+                            shape = CircleShape,
+                            contentScale = ContentScale.Crop,
+                        )
+                    } else if (header.groupAvatar.isNotBlank()) {
+                        UserAvatar(
+                            avatar = header.groupAvatar,
+                            userId = header.conversationId,
+                            username = header.title,
+                            size = 64.dp,
+                            shape = CircleShape,
+                        )
+                    } else {
+                        AppIcon(kind = AppIconKind.GroupAdd, tint = palette.textPrimary, size = 26.dp)
+                    }
+                }
+                Text(
+                    text = stringResource(R.string.messages_group_avatar_pick),
+                    color = palette.textPrimary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable(enabled = !busy) {
+                        avatarPicker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                        )
+                    },
+                )
+            }
+            Text(
+                text = stringResource(R.string.messages_group_title_label),
+                color = palette.textPrimary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            SimpleInputField(
+                value = title,
+                onValueChange = { title = it.take(100) },
+                placeholder = stringResource(R.string.messages_group_title_placeholder),
+                palette = palette,
+            )
+            Text(
+                text = stringResource(R.string.messages_group_description_label),
+                color = palette.textPrimary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            SimpleInputField(
+                value = description,
+                onValueChange = { description = it.take(1000) },
+                placeholder = stringResource(R.string.messages_group_description_placeholder),
+                palette = palette,
+                singleLine = false,
+            )
+            if (error != null) {
+                Text(
+                    text = stringResource(R.string.messages_group_update_failed),
+                    color = ChatDangerColor,
+                    fontSize = 12.sp,
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(onClick = onDismiss, enabled = !busy) {
+                    Text(text = stringResource(R.string.messages_group_cancel), color = palette.textMuted)
+                }
+                TextButton(
+                    onClick = { onSave(title, description, avatarUri) },
+                    enabled = !busy && title.trim().isNotEmpty(),
+                ) {
+                    Text(
+                        text = if (busy) "…" else stringResource(R.string.messages_group_save),
+                        color = ChatAccentColor,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GroupInviteDialog(
+    uiState: ChatUiState,
+    palette: NavigationPalette,
+    onSearch: (String) -> Unit,
+    onLoadMore: (String) -> Unit,
+    onToggle: (String) -> Unit,
+    onInvite: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    LaunchedEffect(query) {
+        delay(250)
+        onSearch(query)
+    }
+    val listState = rememberLazyListState()
+    LaunchedEffect(listState, uiState.memberCandidates.size, uiState.memberCandidatesHasMore) {
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
+            .collect { last ->
+                if (last >= uiState.memberCandidates.lastIndex - 2 &&
+                    uiState.memberCandidatesHasMore && !uiState.memberCandidatesLoading
+                ) {
+                    onLoadMore(query)
+                }
+            }
+    }
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(palette.screen)
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.messages_group_invite_title),
+                color = palette.textPrimary,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Black,
+            )
+            SimpleInputField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = stringResource(R.string.messages_group_search_placeholder),
+                palette = palette,
+            )
+            Text(
+                text = stringResource(R.string.messages_group_selected_count, uiState.selectedMemberIds.size),
+                color = palette.textPrimary,
+                fontSize = 12.sp,
+            )
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(260.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (uiState.memberCandidates.isEmpty() && uiState.memberCandidatesLoading) {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = palette.textPrimary,
+                            )
+                        }
+                    }
+                } else if (uiState.memberCandidates.isEmpty() && !uiState.memberCandidatesLoading) {
+                    item {
+                        Text(
+                            text = stringResource(R.string.messages_group_empty),
+                            color = palette.textMuted,
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(12.dp),
+                        )
+                    }
+                }
+                items(uiState.memberCandidates, key = { it.id }) { candidate ->
+                    val selected = candidate.id in uiState.selectedMemberIds
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (selected) palette.activePill else Color.Transparent)
+                            .clickable(enabled = candidate.canAdd) { onToggle(candidate.id) }
+                            .padding(vertical = 6.dp, horizontal = 4.dp)
+                            .graphicsLayer { alpha = if (candidate.canAdd) 1f else 0.5f },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        UserAvatar(
+                            avatar = candidate.avatar,
+                            userId = candidate.id,
+                            username = candidate.username,
+                            size = 38.dp,
+                            shape = CircleShape,
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = candidate.username,
+                                color = palette.textPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = if (!candidate.canAdd) {
+                                    stringResource(R.string.messages_group_no_key)
+                                } else {
+                                    candidate.bio
+                                },
+                                color = palette.textMuted,
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (selected) {
+                            AppIcon(kind = AppIconKind.Check, tint = ChatAccentColor, size = 16.dp)
+                        }
+                    }
+                }
+                if (uiState.memberCandidatesLoading && uiState.memberCandidates.isNotEmpty()) {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = palette.textMuted,
+                            )
+                        }
+                    }
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(onClick = onDismiss, enabled = !uiState.groupBusy) {
+                    Text(text = stringResource(R.string.messages_group_cancel), color = palette.textMuted)
+                }
+                TextButton(
+                    onClick = onInvite,
+                    enabled = uiState.selectedMemberIds.isNotEmpty() && !uiState.groupBusy,
+                ) {
+                    Text(
+                        text = stringResource(R.string.messages_group_invite),
+                        color = ChatAccentColor,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+    }
+}
+
 private data class OpenedImage(
     val messageId: String,
     val index: Int,
 )
 
+private data class OpenedVideo(
+    val messageId: String,
+    val attachment: ChatAttachmentUi,
+)
+
 private val ChatAccentColor = Color(0xFF0EA800)
+private val ChatAwayColor = Color(0xFFEAB308)
+
+private fun openFileAttachment(context: Context, file: LoadedFile) {
+    runCatching {
+        val resolver = context.contentResolver
+        val mime = file.mime.ifBlank { "application/octet-stream" }
+        val values = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, file.name.ifBlank { "attachment" })
+            put(MediaStore.Downloads.MIME_TYPE, mime)
+            put(MediaStore.Downloads.IS_PENDING, 1)
+        }
+        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return
+        resolver.openOutputStream(uri)?.use { stream -> stream.write(file.bytes) }
+        resolver.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mime)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    }
+}
+
+private fun openExternalLink(context: Context, url: String) {
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(intent) }
+}
+
 private val ChatPendingColor = Color(0xFFF59E0B)
+private val ChatHeaderHeight = 56.dp
+private val ChatHeaderSidePadding = 8.dp
+private const val HeaderAnimationMillis = 200
+private const val HeaderExitMillis = 150
+private const val HistoryFadeMillis = 320
 private val ChatDangerColor = Color(0xFFEF4444)
 private val ChatAcceptColor = Color(0xFF059669)
 private val ChatMutedColor = Color(0xFF9CA3AF)
 private const val SkeletonBubbles = 7
 private const val ReadDwellMillis = 400L
+private const val ScrollBottomRatio = 0.1f

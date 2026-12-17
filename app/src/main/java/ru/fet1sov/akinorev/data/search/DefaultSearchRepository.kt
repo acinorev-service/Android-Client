@@ -149,6 +149,7 @@ private fun SearchItemDto.toResult(groupCategory: SearchCategory): SearchResult?
             nameColor = nameColor.orEmpty(),
             nameAnimation = nameAnimation.orEmpty(),
             isSubscribed = isSubscribed,
+            isService = isService,
         )
     }
 }

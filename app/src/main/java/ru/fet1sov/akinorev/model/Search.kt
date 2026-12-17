@@ -29,6 +29,7 @@ sealed interface SearchResult {
         val nameColor: String = "",
         val nameAnimation: String = "",
         val isSubscribed: Boolean = false,
+        val isService: Boolean = false,
     ) : SearchResult
 }
 

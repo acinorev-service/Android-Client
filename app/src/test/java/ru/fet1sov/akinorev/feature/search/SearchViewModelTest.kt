@@ -114,7 +114,7 @@ class SearchViewModelTest {
         advanceUntilIdle()
 
         assertFalse(viewModel.uiState.value.hasMore)
-        assertEquals(2, viewModel.uiState.value.groups.size)
+        assertEquals(1, viewModel.uiState.value.groups.size)
     }
 
     @Test

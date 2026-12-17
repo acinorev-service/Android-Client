@@ -23,6 +23,7 @@ data class SearchItemDto(
     @SerialName("name_color") val nameColor: String? = null,
     @SerialName("name_animation") val nameAnimation: String? = null,
     @SerialName("is_subscribed") val isSubscribed: Boolean = false,
+    @SerialName("is_service") val isService: Boolean = false,
     @SerialName("_score") val score: Int = 0,
     @SerialName("_category") val category: String = "",
 )

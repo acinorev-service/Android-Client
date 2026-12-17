@@ -89,5 +89,6 @@ internal fun CatalogGameDto.toDomain(): CatalogGame? {
         authorUsername = author?.username.orEmpty(),
         platformSlugs = platforms.mapNotNull { it.slug.takeIf(String::isNotBlank) },
         publishedAtMillis = parseOptionalTimestamp(publishedAt ?: createdAt),
+        releaseAtMillis = parseOptionalTimestamp(releaseAt),
     )
 }

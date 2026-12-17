@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -42,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -70,6 +72,7 @@ import ru.fet1sov.akinorev.model.SearchCategory
 import ru.fet1sov.akinorev.model.SearchResult
 import ru.fet1sov.akinorev.ui.components.rememberRefreshWithHaptic
 import ru.fet1sov.akinorev.ui.components.EmojiRichText
+import ru.fet1sov.akinorev.ui.components.LocalNameAnimationsEnabled
 import ru.fet1sov.akinorev.ui.components.RemoteImage
 import ru.fet1sov.akinorev.ui.components.SkeletonBlock
 import ru.fet1sov.akinorev.ui.components.StyledName
@@ -80,8 +83,31 @@ import ru.fet1sov.akinorev.ui.format.genreIconKind
 import ru.fet1sov.akinorev.ui.format.genreLabelRes
 import ru.fet1sov.akinorev.ui.icons.AppIcon
 import ru.fet1sov.akinorev.ui.icons.AppIconKind
+import ru.fet1sov.akinorev.ui.navigation.NavigationBarContentPadding
 import ru.fet1sov.akinorev.ui.navigation.NavigationPalette
 import ru.fet1sov.akinorev.ui.navigation.navigationPalette
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Path
+import androidx.compose.foundation.border
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.ui.res.pluralStringResource
+import kotlinx.coroutines.delay
+import ru.fet1sov.akinorev.ui.system.LocalUiAnimationsEnabled
+import androidx.compose.animation.core.animateFloat
 
 @Composable
 fun HomeScreen(
@@ -171,7 +197,7 @@ private fun CatalogPane(
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 16.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 16.dp, bottom = NavigationBarContentPadding),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -225,7 +251,7 @@ private fun CatalogPane(
             }
 
             else -> {
-                items(uiState.games, key = { it.id }) { game ->
+                items(uiState.games, key = { it.id }, contentType = { "game" }) { game ->
                     GameCard(
                         game = game,
                         palette = palette,
@@ -354,61 +380,69 @@ private fun SearchPane(
                 onAction = null,
             )
 
-            else -> LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                state.groups.forEach { group ->
-                    item(key = "header-${group.category.name}") {
-                        Text(
-                            text = stringResource(categoryTitleRes(group.category)).uppercase(),
-                            color = palette.textPrimary,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Black,
-                            modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
-                        )
+            else -> {
+                val listState = rememberLazyListState()
+                CompositionLocalProvider(
+                    LocalNameAnimationsEnabled provides !listState.isScrollInProgress,
+                ) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = NavigationBarContentPadding),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                    state.groups.forEach { group ->
+                        item(key = "header-${group.category.name}") {
+                            Text(
+                                text = stringResource(categoryTitleRes(group.category)).uppercase(),
+                                color = palette.textPrimary,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Black,
+                                modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
+                            )
+                        }
+
+                        items(group.results, key = { result -> resultKey(result) }) { result ->
+                            SearchResultRow(
+                                result = result,
+                                emojiUrls = state.emojis,
+                                palette = palette,
+                                onPlay = onPlay,
+                                onOpenUser = onOpenUser,
+                            )
+                        }
                     }
 
-                    items(group.results, key = { result -> resultKey(result) }) { result ->
-                        SearchResultRow(
-                            result = result,
-                            emojiUrls = state.emojis,
-                            palette = palette,
-                            onPlay = onPlay,
-                            onOpenUser = onOpenUser,
-                        )
-                    }
-                }
-
-                if (state.hasMore) {
-                    item(key = "load-more") {
-                        Box(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            TextButton(
-                                onClick = {
-                                    keyboard?.hide()
-                                    onLoadMore()
-                                },
+                    if (state.hasMore) {
+                        item(key = "load-more") {
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.Center,
                             ) {
-                                if (state.isSearching) {
-                                    CircularProgressIndicator(
-                                        color = palette.textPrimary,
-                                        modifier = Modifier.size(18.dp),
-                                        strokeWidth = 2.dp,
-                                    )
-                                } else {
-                                    Text(
-                                        text = stringResource(R.string.search_show_more),
-                                        color = palette.textPrimary,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold,
-                                    )
+                                TextButton(
+                                    onClick = {
+                                        keyboard?.hide()
+                                        onLoadMore()
+                                    },
+                                ) {
+                                    if (state.isSearching) {
+                                        CircularProgressIndicator(
+                                            color = palette.textPrimary,
+                                            modifier = Modifier.size(18.dp),
+                                            strokeWidth = 2.dp,
+                                        )
+                                    } else {
+                                        Text(
+                                            text = stringResource(R.string.search_show_more),
+                                            color = palette.textPrimary,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
                                 }
                             }
                         }
+                    }
                     }
                 }
             }
@@ -800,11 +834,46 @@ private fun GameCard(
     palette: NavigationPalette,
     onPlay: () -> Unit,
 ) {
-    Column(
+    val density = LocalDensity.current
+    val parallaxRange = with(density) { ParallaxRangeDp.toPx() }
+    var targetX by remember { mutableFloatStateOf(0f) }
+    var targetY by remember { mutableFloatStateOf(0f) }
+    val shiftX by animateFloatAsState(
+        targetValue = targetX,
+        animationSpec = tween(durationMillis = ParallaxSmoothMillis),
+        label = "bannerShiftX",
+    )
+    val shiftY by animateFloatAsState(
+        targetValue = targetY,
+        animationSpec = tween(durationMillis = ParallaxSmoothMillis),
+        label = "bannerShiftY",
+    )
+    val release = rememberReleaseCountdown(game.releaseAtMillis)
+
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(15.dp))
-            .background(palette.bar),
+            .height(GameCardHeight)
+            .clip(GameCardShape)
+            .background(palette.activePill)
+            .pointerInput(parallaxRange) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val change = event.changes.firstOrNull() ?: continue
+                        if (!change.pressed) {
+                            targetX = 0f
+                            targetY = 0f
+                            continue
+                        }
+                        val width = size.width.toFloat()
+                        val height = size.height.toFloat()
+                        if (width <= 0f || height <= 0f) continue
+                        targetX = (0.5f - change.position.x / width) * parallaxRange
+                        targetY = (0.5f - change.position.y / height) * parallaxRange
+                    }
+                }
+            },
     ) {
         if (game.bannerPath.isBlank()) {
             GameBannerPlaceholder(palette = palette)
@@ -813,107 +882,265 @@ private fun GameCard(
                 url = resolveMediaUrl(game.bannerPath),
                 contentDescription = game.title,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(130.dp),
-                shape = RoundedCornerShape(topStart = 15.dp, topEnd = 15.dp),
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        translationX = shiftX
+                        translationY = shiftY
+                        scaleX = ParallaxScale
+                        scaleY = ParallaxScale
+                    },
+                shape = RoundedCornerShape(0.dp),
+                contentScale = ContentScale.Crop,
                 placeholder = { GameBannerPlaceholder(palette = palette) },
             )
         }
 
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.45f to Color.Black.copy(alpha = 0.35f),
+                        1f to Color.Black.copy(alpha = 0.85f),
+                    ),
+                ),
+        )
+
+        if (release.pending) {
+            ReleaseBadge(
+                label = stringResource(R.string.release_label),
+                value = release.text,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 8.dp),
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             Text(
                 text = game.title.uppercase(),
-                color = palette.textPrimary,
-                fontSize = 16.sp,
+                color = Color.White,
+                fontSize = 17.sp,
                 fontWeight = FontWeight.Black,
                 lineHeight = 19.sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.height(40.dp),
             )
 
-            Spacer(modifier = Modifier.height(2.dp))
-
             val genreName = genreDisplayName(game.genreSlug, game.genreTitle)
-            Box(modifier = Modifier.height(18.dp)) {
-                if (genreName.isNotBlank()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        AppIcon(
-                            kind = genreIconKind(game.genreSlug),
-                            tint = palette.textMuted,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = genreName.uppercase(),
-                            color = palette.textMuted,
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+            if (genreName.isNotBlank()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AppIcon(
+                        kind = genreIconKind(game.genreSlug),
+                        tint = Color.White.copy(alpha = 0.8f),
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = genreName.uppercase(),
+                        color = Color.White.copy(alpha = 0.8f),
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Surface(
-                onClick = onPlay,
-                shape = RoundedCornerShape(10.dp),
-                color = palette.idleContent,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    text = stringResource(R.string.game_play),
-                    color = palette.bar,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Black,
-                    modifier = Modifier.padding(vertical = 8.dp),
-                    textAlign = TextAlign.Center,
-                )
+            if (release.pending) {
+                WaitButton()
+            } else {
+                PlayButton(onPlay = onPlay)
             }
         }
     }
+}
+
+@Composable
+private fun PlayButton(onPlay: () -> Unit) {
+    val animationsEnabled = LocalUiAnimationsEnabled.current
+    val shine = rememberInfiniteTransition(label = "game-button-shine")
+    val progress by shine.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = ShineCycleMillis, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "game-button-shine-progress",
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(GamePlayColor)
+            .clickable(onClick = onPlay),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (animationsEnabled) {
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val bandWidth = size.width * ShineBandWidth
+                val travel = (progress / ShineTravelFraction).coerceIn(0f, 1f)
+                val center = size.width * (ShineStart + (ShineEnd - ShineStart) * travel)
+                val left = center - bandWidth / 2f
+                val skew = size.height * ShineSkewFraction
+                val path = Path().apply {
+                    moveTo(left + skew, 0f)
+                    lineTo(left + bandWidth + skew, 0f)
+                    lineTo(left + bandWidth, size.height)
+                    lineTo(left, size.height)
+                    close()
+                }
+                drawPath(
+                    path = path,
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = ShineAlpha),
+                            Color.Transparent,
+                        ),
+                        startX = left,
+                        endX = left + bandWidth,
+                    ),
+                )
+            }
+        }
+
+        Text(
+            text = stringResource(R.string.game_play),
+            color = Color.White,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Black,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(vertical = 5.dp),
+        )
+    }
+}
+
+@Composable
+private fun WaitButton() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(ReleaseWaitColor),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = stringResource(R.string.release_wait),
+            color = Color.White,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Black,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(vertical = 5.dp),
+        )
+    }
+}
+
+@Composable
+private fun ReleaseBadge(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color.Black.copy(alpha = 0.55f))
+            .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(10.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = label.uppercase(),
+            color = Color.White.copy(alpha = 0.7f),
+            fontSize = 8.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.3.sp,
+        )
+        Text(
+            text = value.uppercase(),
+            color = Color.White,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Black,
+            lineHeight = 17.sp,
+        )
+    }
+}
+
+private data class ReleaseCountdown(val pending: Boolean, val text: String)
+
+// Один тикер на карточку: точности в минуту хватает для отсчёта до релиза.
+@Composable
+private fun rememberReleaseCountdown(releaseAtMillis: Long?): ReleaseCountdown {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(releaseAtMillis) {
+        while (releaseAtMillis != null) {
+            delay(ReleaseTickMillis)
+            now = System.currentTimeMillis()
+        }
+    }
+
+    val leftMs = (releaseAtMillis ?: 0L) - now
+    val pending = releaseAtMillis != null && leftMs > 0L
+    val totalMinutes = if (pending) ((leftMs + 59_999L) / 60_000L).toInt() else 0
+    val days = totalMinutes / 1440
+    val text = when {
+        !pending -> ""
+        days >= 1 -> pluralStringResource(R.plurals.release_days, days, days)
+        else -> stringResource(
+            R.string.release_hours_minutes,
+            (totalMinutes % 1440) / 60,
+            totalMinutes % 60,
+        )
+    }
+    return ReleaseCountdown(pending = pending, text = text)
 }
 
 @Composable
 private fun GameBannerPlaceholder(palette: NavigationPalette) {
     Box(
         modifier = Modifier
-            .fillMaxWidth()
-            .height(130.dp)
+            .fillMaxSize()
             .background(palette.barBorder.copy(alpha = 0.35f)),
         contentAlignment = Alignment.Center,
     ) {
         AppIcon(
             kind = AppIconKind.Games,
             tint = palette.textMuted,
-            modifier = Modifier.size(36.dp),
+            modifier = Modifier.size(48.dp),
         )
     }
 }
 
 @Composable
 private fun GameCardSkeleton(palette: NavigationPalette) {
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(15.dp))
-            .background(palette.bar),
+            .height(GameCardHeight)
+            .clip(GameCardShape)
+            .background(palette.activePill),
     ) {
         SkeletonBlock(
-            height = 130.dp,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(topStart = 15.dp, topEnd = 15.dp),
+            height = GameCardHeight,
+            modifier = Modifier.fillMaxSize(),
+            shape = GameCardShape,
         )
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-            SkeletonBlock(height = 16.dp, width = 120.dp)
-            Spacer(modifier = Modifier.height(6.dp))
-            SkeletonBlock(height = 16.dp, width = 80.dp)
-            Spacer(modifier = Modifier.height(12.dp))
-            SkeletonBlock(height = 10.dp, width = 60.dp)
-            Spacer(modifier = Modifier.height(12.dp))
-            SkeletonBlock(height = 34.dp, shape = RoundedCornerShape(10.dp))
+
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            SkeletonBlock(height = 17.dp, width = 120.dp)
+            SkeletonBlock(height = 12.dp, width = 70.dp)
+            SkeletonBlock(height = 28.dp, shape = RoundedCornerShape(8.dp))
         }
     }
 }
@@ -979,3 +1206,19 @@ private const val GenresKey = "home-genres"
 private const val ErrorKey = "home-error"
 private const val EmptyKey = "home-empty"
 
+private const val ShineCycleMillis = 3000
+private const val ShineTravelFraction = 0.3f
+private const val ShineBandWidth = 0.4f
+private const val ShineStart = -0.5f
+private const val ShineEnd = 1.3f
+private const val ShineSkewFraction = 0.35f
+private const val ShineAlpha = 0.35f
+
+private val GameCardHeight = 260.dp
+private val GameCardShape = RoundedCornerShape(15.dp)
+private val GamePlayColor = Color(0xFF0EA800)
+private val ReleaseWaitColor = Color(0xFFF0A800)
+private const val ReleaseTickMillis = 30_000L
+private val ParallaxRangeDp = 18.dp
+private const val ParallaxScale = 1.22f
+private const val ParallaxSmoothMillis = 200

@@ -20,6 +20,7 @@ data class CatalogGame(
     val authorUsername: String,
     val platformSlugs: List<String>,
     val publishedAtMillis: Long?,
+    val releaseAtMillis: Long? = null,
 ) {
     val supportsMobile: Boolean
         get() = platformSlugs.isEmpty() || platformSlugs.contains(PlatformMobile)

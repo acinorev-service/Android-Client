@@ -26,6 +26,7 @@ data class GameCardUi(
     val genreSlug: String,
     val genreTitle: String,
     val authorUsername: String,
+    val releaseAtMillis: Long? = null,
 )
 
 data class HomeUiState(
@@ -220,6 +221,7 @@ internal fun CatalogGame.toCardUi(): GameCardUi = GameCardUi(
     genreSlug = genreSlug,
     genreTitle = genreTitle,
     authorUsername = authorUsername,
+    releaseAtMillis = releaseAtMillis,
 )
 
 internal val FallbackGenres = listOf("rpg", "shooter", "sandbox", "roleplay", "arcade", "racing", "horror")

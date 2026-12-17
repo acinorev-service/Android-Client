@@ -36,7 +36,7 @@ class DefaultCatalogRepositoryTest {
         assertEquals("game-1", game.id)
         assertEquals("Neon Runner", game.title)
         assertEquals("arcade", game.genreSlug)
-        assertEquals("Acinorev Studio", game.developerName)
+        assertEquals("Akinorev Studio", game.developerName)
         assertEquals(listOf("mobile", "pc"), game.platformSlugs)
         assertTrue(game.supportsMobile)
         assertTrue(game.supportsPc)

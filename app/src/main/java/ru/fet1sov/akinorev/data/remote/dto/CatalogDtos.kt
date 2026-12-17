@@ -45,6 +45,7 @@ data class CatalogGameDto(
     val status: String = "",
     val plays: Long = 0,
     @SerialName("published_at") val publishedAt: String? = null,
+    @SerialName("release_at") val releaseAt: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
     val genre: CatalogGenreDto? = null,
     val developer: CatalogDeveloperDto? = null,

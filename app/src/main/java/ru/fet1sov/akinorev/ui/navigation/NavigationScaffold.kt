@@ -15,8 +15,18 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
 import ru.fet1sov.akinorev.feature.navigation.NavigationUiState
 import ru.fet1sov.akinorev.model.TopLevelDestination
@@ -30,6 +40,8 @@ fun NavigationScaffold(
     content: @Composable () -> Unit,
 ) {
     val palette = navigationPalette()
+    val contentLayer = rememberGraphicsLayer()
+    var contentOrigin by remember { mutableStateOf(Offset.Zero) }
     val selectedIndex = selectedDestination?.let(uiState.destinations::indexOf) ?: -1
     val isBarVisible = selectedIndex >= 0
 
@@ -44,13 +56,14 @@ fun NavigationScaffold(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .onGloballyPositioned { contentOrigin = it.positionInRoot() }
+                    .drawWithContent {
+                        contentLayer.record { this@drawWithContent.drawContent() }
+                        drawLayer(contentLayer)
+                    },
             ) {
                 content()
-            }
-
-            if (isBarVisible) {
-                Spacer(modifier = Modifier.height(96.dp))
             }
 
             Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
@@ -62,6 +75,8 @@ fun NavigationScaffold(
                 selectedIndex = selectedIndex,
                 onSelect = { index -> onDestinationSelected(uiState.destinations[index]) },
                 badges = uiState.badges,
+                backdrop = contentLayer,
+                backdropOrigin = contentOrigin,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()

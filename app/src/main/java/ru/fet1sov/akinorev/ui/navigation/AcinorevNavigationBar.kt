@@ -41,7 +41,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -52,12 +62,23 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import ru.fet1sov.akinorev.model.CreateDestination
 import ru.fet1sov.akinorev.model.TopLevelDestination
 import ru.fet1sov.akinorev.ui.icons.NavIconImage
 import ru.fet1sov.akinorev.ui.icons.NavIconKind
+import android.os.Build
 import kotlin.math.roundToInt
 
+val NavigationBarContentPadding = 96.dp
+
 private val BarShape = RoundedCornerShape(percent = 50)
+private val BarHeight = 64.dp
+private val CreateSize = 70.dp
+private val BarInnerPadding = 6.dp
+// Как в вебе: стекло rgba(18,18,18,0.6) вместо плотной заливки
+private const val BarGlassAlpha = 0.6f
+private val BarBlurRadius = 18.dp
+private val BadgeColor = Color(0xFFEF4444)
 private val TabShape = RoundedCornerShape(percent = 50)
 
 @Composable
@@ -67,56 +88,124 @@ fun AcinorevNavigationBar(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     badges: Map<TopLevelDestination, Int> = emptyMap(),
+    backdrop: GraphicsLayer? = null,
+    backdropOrigin: Offset = Offset.Zero,
 ) {
     val palette = navigationPalette()
+    val createIndex = items.indexOfFirst { it is CreateDestination }
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = BarShape,
-        color = palette.bar,
-        border = BorderStroke(1.dp, palette.barBorder),
-        shadowElevation = 18.dp,
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(CreateSize),
     ) {
-        BoxWithConstraints(
+        val slotWidth = (maxWidth - BarInnerPadding * 2) / items.size
+
+        Surface(
             modifier = Modifier
+                .align(Alignment.Center)
                 .fillMaxWidth()
-                .height(72.dp)
-                .padding(6.dp),
+                .height(BarHeight),
+            shape = BarShape,
+            color = Color.Transparent,
+            border = BorderStroke(1.dp, palette.barBorder),
         ) {
-            val itemWidth = maxWidth / items.size
-            val pillOffset by animateDpAsState(
-                targetValue = itemWidth * selectedIndex,
-                animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
-                label = "pillOffset",
-            )
-
-            Box(
+            Box(modifier = Modifier.fillMaxSize()) {
+                if (backdrop != null) {
+                    BackdropBlur(
+                        layer = backdrop,
+                        layerOrigin = backdropOrigin,
+                        tint = palette.bar.copy(alpha = BarGlassAlpha),
+                        modifier = Modifier.matchParentSize(),
+                    )
+                }
+                BoxWithConstraints(
                 modifier = Modifier
-                    .offset(x = pillOffset)
-                    .width(itemWidth)
-                    .fillMaxHeight()
-                    .clip(TabShape)
-                    .background(palette.activePill)
-                    .border(1.dp, palette.activePillBorder, TabShape),
-            )
+                    .fillMaxWidth()
+                    .height(BarHeight)
+                    .padding(BarInnerPadding),
+            ) {
+                val slotWidth = maxWidth / items.size
+                val pillOffset by animateDpAsState(
+                    targetValue = slotWidth * selectedIndex,
+                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+                    label = "pillOffset",
+                )
+                val pillAlpha by animateFloatAsState(
+                    targetValue = if (selectedIndex == createIndex) 0f else 1f,
+                    animationSpec = tween(durationMillis = 160),
+                    label = "pillAlpha",
+                )
 
-            Row(modifier = Modifier.fillMaxSize()) {
-                items.forEachIndexed { index, item ->
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                    ) {
-                        NavigationBarTab(
-                            item = item,
-                            index = index,
-                            selected = index == selectedIndex,
-                            badge = badges[item] ?: 0,
-                            palette = palette,
-                            onClick = { onSelect(index) },
-                        )
+                Box(
+                    modifier = Modifier
+                        .offset(x = pillOffset)
+                        .width(slotWidth)
+                        .fillMaxHeight()
+                        .graphicsLayer { alpha = pillAlpha }
+                        .clip(TabShape)
+                        .background(palette.activePill)
+                        .border(1.dp, palette.activePillBorder, TabShape),
+                )
+
+                Row(modifier = Modifier.fillMaxSize()) {
+                    items.forEachIndexed { index, item ->
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                        ) {
+                            if (index == createIndex) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .selectable(
+                                            selected = index == selectedIndex,
+                                            role = Role.Tab,
+                                            onClick = { onSelect(index) },
+                                        ),
+                                )
+                            } else {
+                                NavigationBarTab(
+                                    item = item,
+                                    index = index,
+                                    selected = index == selectedIndex,
+                                    badge = badges[item] ?: 0,
+                                    palette = palette,
+                                    onClick = { onSelect(index) },
+                                )
+                            }
+                        }
                     }
                 }
+            }
+        }
+        }
+
+        if (createIndex >= 0) {
+            val interactionSource = remember { MutableInteractionSource() }
+            Box(
+                modifier = Modifier
+                    .offset(
+                        x = BarInnerPadding + slotWidth * createIndex + (slotWidth - CreateSize) / 2,
+                    )
+                    .size(CreateSize)
+                    .clip(CircleShape)
+                    .background(palette.textPrimary)
+                    .selectable(
+                        selected = createIndex == selectedIndex,
+                        interactionSource = interactionSource,
+                        indication = ripple(color = palette.bar),
+                        role = Role.Tab,
+                        onClick = { onSelect(createIndex) },
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                NavIconImage(
+                    kind = items[createIndex].icon,
+                    tint = palette.bar,
+                    modifier = Modifier.size(32.dp),
+                )
             }
         }
     }
@@ -174,11 +263,10 @@ private fun NavigationBarTab(
             .fillMaxSize()
             .offset { IntOffset(-slideOffset, 0) }
             .alpha(appear)
-            .clip(TabShape)
             .selectable(
                 selected = selected,
                 interactionSource = interactionSource,
-                indication = ripple(color = palette.accent),
+                indication = null,
                 role = Role.Tab,
                 onClick = onClick,
             ),
@@ -200,20 +288,20 @@ private fun NavigationBarTab(
             if (badge > 0) {
                 CountBadge(
                     count = badge,
-                    palette = palette,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .offset(x = 9.dp, y = (-5).dp),
+                        .offset(x = 6.dp, y = (-6).dp),
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(3.dp))
 
         Text(
             text = stringResource(item.labelRes),
             color = contentColor,
             fontSize = 10.sp,
+            lineHeight = 11.sp,
             fontWeight = labelWeight,
             maxLines = 1,
             softWrap = false,
@@ -226,7 +314,6 @@ private fun NavigationBarTab(
 @Composable
 private fun CountBadge(
     count: Int,
-    palette: NavigationPalette,
     modifier: Modifier = Modifier,
 ) {
     val label = if (count > 99) "99+" else count.toString()
@@ -235,16 +322,45 @@ private fun CountBadge(
         modifier = modifier
             .defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)
             .clip(CircleShape)
-            .background(palette.badge)
+            .background(BadgeColor)
             .padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            color = palette.badgeText,
-            fontSize = 9.sp,
+            color = Color.White,
+            fontSize = 10.sp,
+            lineHeight = 14.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
         )
     }
+}
+
+@Composable
+private fun BackdropBlur(
+    layer: GraphicsLayer,
+    layerOrigin: Offset,
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    val blurRadius = with(LocalDensity.current) { BarBlurRadius.toPx() }
+
+    Box(
+        modifier = modifier
+            .onGloballyPositioned { origin = it.positionInRoot() }
+            .clip(BarShape)
+            .graphicsLayer {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    renderEffect = BlurEffect(blurRadius, blurRadius, TileMode.Clamp)
+                }
+            }
+            .drawWithContent {
+                translate(layerOrigin.x - origin.x, layerOrigin.y - origin.y) {
+                    drawLayer(layer)
+                }
+                drawRect(color = tint)
+            },
+    )
 }

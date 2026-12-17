@@ -17,6 +17,7 @@ import ru.fet1sov.akinorev.data.navigation.NavigationRepository
 import ru.fet1sov.akinorev.model.MessagesDestination
 import ru.fet1sov.akinorev.model.TopLevelDestination
 import ru.fet1sov.akinorev.model.topLevelDestinations
+import ru.fet1sov.akinorev.testing.FakeMessengerSession
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NavigationViewModelTest {
@@ -28,7 +29,7 @@ class NavigationViewModelTest {
     @Test
     fun uiState_exposesDestinationsAndBadges() = runTest(mainDispatcher) {
         val repository = FakeNavigationRepository(mapOf(MessagesDestination to 4))
-        val viewModel = NavigationViewModel(repository)
+        val viewModel = NavigationViewModel(repository, FakeMessengerSession())
 
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect()
@@ -43,7 +44,7 @@ class NavigationViewModelTest {
     @Test
     fun uiState_updatesWhenBadgesChange() = runTest(mainDispatcher) {
         val repository = FakeNavigationRepository(emptyMap())
-        val viewModel = NavigationViewModel(repository)
+        val viewModel = NavigationViewModel(repository, FakeMessengerSession())
 
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect()

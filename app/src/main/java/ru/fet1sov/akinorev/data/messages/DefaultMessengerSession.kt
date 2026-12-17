@@ -38,19 +38,31 @@ import ru.fet1sov.akinorev.data.remote.AuthError
 import ru.fet1sov.akinorev.data.remote.AuthResult
 import ru.fet1sov.akinorev.data.remote.CdnApi
 import ru.fet1sov.akinorev.data.remote.dto.DmMessageDto
+import ru.fet1sov.akinorev.data.remote.dto.MessageAttachmentDto
+import ru.fet1sov.akinorev.data.remote.dto.MessageQuoteDto
 import ru.fet1sov.akinorev.data.remote.dto.MessageReactionDto
+import ru.fet1sov.akinorev.data.remote.dto.ScheduleMessageRequest
+import ru.fet1sov.akinorev.model.AttachmentKind
 import ru.fet1sov.akinorev.model.Conversation
 import ru.fet1sov.akinorev.model.ConversationBlockState
+import ru.fet1sov.akinorev.model.ConversationKind
 import ru.fet1sov.akinorev.model.ConversationStatus
 import ru.fet1sov.akinorev.model.DmAttachment
 import ru.fet1sov.akinorev.model.DmMessage
 import ru.fet1sov.akinorev.model.DmQuote
 import ru.fet1sov.akinorev.model.DmReaction
+import ru.fet1sov.akinorev.model.ForwardedSnapshot
+import ru.fet1sov.akinorev.model.GroupKeyEnvelope
+import ru.fet1sov.akinorev.model.GroupMember
 import ru.fet1sov.akinorev.model.MessageDelivery
 import ru.fet1sov.akinorev.model.MessageQuoteDraft
 import ru.fet1sov.akinorev.model.OutgoingImage
+import ru.fet1sov.akinorev.model.UploadingBatch
+import ru.fet1sov.akinorev.model.attachmentKind
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.UUID
+import java.util.zip.GZIPInputStream
 import kotlin.math.min
 import kotlin.random.Random
 
@@ -63,9 +75,11 @@ class DefaultMessengerSession(
     private val crypto: ChatCrypto = ChatCrypto(),
     private val httpClient: OkHttpClient,
     private val batteryLevel: () -> Int? = { null },
+    private val batteryCharging: () -> Boolean = { false },
     private val json: Json = Json { ignoreUnknownKeys = true; isLenient = true },
 ) : MessengerSession {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val groupKeys = mutableMapOf<String, String>()
     private val keyMutex = Mutex()
     private val attachmentCache = HashMap<String, ByteArray>()
 
@@ -78,14 +92,38 @@ class DefaultMessengerSession(
     private val mutablePinned = MutableStateFlow<Map<String, List<DmMessage>>>(emptyMap())
     override val pinned: StateFlow<Map<String, List<DmMessage>>> = mutablePinned.asStateFlow()
 
+    private val mutableScheduled = MutableStateFlow<Map<String, List<DmMessage>>>(emptyMap())
+    override val scheduled: StateFlow<Map<String, List<DmMessage>>> = mutableScheduled.asStateFlow()
+
     private val mutableTyping = MutableStateFlow<Map<String, Boolean>>(emptyMap())
     override val typing: StateFlow<Map<String, Boolean>> = mutableTyping.asStateFlow()
+
+    private val mutableRecording = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+    override val recording: StateFlow<Map<String, Boolean>> = mutableRecording.asStateFlow()
+
+    private val mutableAiThinking = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+    override val aiThinking: StateFlow<Map<String, Boolean>> = mutableAiThinking.asStateFlow()
+
+    private val mutableGroupTypingUsers = MutableStateFlow<Map<String, List<String>>>(emptyMap())
+    override val groupTypingUsers: StateFlow<Map<String, List<String>>> =
+        mutableGroupTypingUsers.asStateFlow()
+
+    private val mutableGroupRecordingUsers = MutableStateFlow<Map<String, List<String>>>(emptyMap())
+    override val groupRecordingUsers: StateFlow<Map<String, List<String>>> =
+        mutableGroupRecordingUsers.asStateFlow()
+
+    private val mutableGroupMembers = MutableStateFlow<Map<String, List<GroupMember>>>(emptyMap())
+    override val groupMembers: StateFlow<Map<String, List<GroupMember>>> = mutableGroupMembers.asStateFlow()
 
     private val mutableDrafts = MutableStateFlow<Map<String, String>>(emptyMap())
     override val drafts: StateFlow<Map<String, String>> = mutableDrafts.asStateFlow()
 
     private val mutableUploadingImages = MutableStateFlow<Map<String, Int>>(emptyMap())
     override val uploadingImages: StateFlow<Map<String, Int>> = mutableUploadingImages.asStateFlow()
+
+    private val mutableUploadingBatches = MutableStateFlow<Map<String, List<UploadingBatch>>>(emptyMap())
+    override val uploadingBatches: StateFlow<Map<String, List<UploadingBatch>>> =
+        mutableUploadingBatches.asStateFlow()
 
     private val mutableIsLoadingList = MutableStateFlow(false)
     override val isLoadingList: StateFlow<Boolean> = mutableIsLoadingList.asStateFlow()
@@ -103,9 +141,14 @@ class DefaultMessengerSession(
     override val lastError: StateFlow<String?> = mutableLastError.asStateFlow()
 
     private val typingExpiries = HashMap<String, Job>()
+    private val recordingExpiries = HashMap<String, Job>()
+    private val aiThinkingExpiries = HashMap<String, Job>()
     private val pendingSends = HashMap<String, PendingSend>()
     private val sendJobs = HashMap<String, Job>()
     private val typingState = TypingState()
+    private var recordingConvId: String? = null
+    private var recordingLastSentAt = 0L
+    private var recordingJob: Job? = null
 
     private var eventsJob: Job? = null
     private var connectionJob: Job? = null
@@ -139,7 +182,16 @@ class DefaultMessengerSession(
         if (!started) return
         started = false
         stopTyping()
+        stopRecording()
         clearTypingIndicators()
+        recordingExpiries.values.forEach { it.cancel() }
+        recordingExpiries.clear()
+        aiThinkingExpiries.values.forEach { it.cancel() }
+        aiThinkingExpiries.clear()
+        mutableRecording.value = emptyMap()
+        mutableGroupTypingUsers.value = emptyMap()
+        mutableGroupRecordingUsers.value = emptyMap()
+        mutableAiThinking.value = emptyMap()
         eventsJob?.cancel()
         connectionJob?.cancel()
         eventsJob = null
@@ -216,7 +268,14 @@ class DefaultMessengerSession(
             }
         }
         val unread = if (activeId == conversation.id) 0 else conversation.unread
-        return conversation.copy(isIncoming = incoming, unread = unread)
+        val base = conversation.copy(isIncoming = incoming, unread = unread)
+        if (!base.isNotes) return base
+        val me = (authRepository.session.value as? SessionState.Authorized)?.user
+        return base.copy(
+            peerUserId = me?.id?.takeIf { it.isNotBlank() } ?: base.peerUserId,
+            peerDhPubKey = me?.dhPubKey?.takeIf { it.isNotBlank() } ?: base.peerDhPubKey,
+            peerIsService = false,
+        )
     }
 
     override suspend fun openConversation(conversationId: String) {
@@ -229,6 +288,10 @@ class DefaultMessengerSession(
                     return
                 }
             }
+            addLoadedConversation(history.conversation)
+            if (history.conversation?.isGroup == true && history.conversation.members.isNotEmpty()) {
+                mutableGroupMembers.update { it + (conversationId to history.conversation.members) }
+            }
             val decrypted = decryptMessages(conversationId, history.messages)
             mutableMessages.update { current ->
                 current + (conversationId to mergePending(conversationId, decrypted))
@@ -237,8 +300,8 @@ class DefaultMessengerSession(
                 current + (conversationId to decryptMessages(conversationId, history.pins))
             }
             mutableHasOlder.update { current -> current + (conversationId to history.hasOlder) }
-            addLoadedConversation(history.conversation)
             markConversationReadLocally(conversationId)
+            loadScheduledMessages(conversationId)
         } finally {
             mutableIsLoadingHistory.value = false
         }
@@ -286,50 +349,185 @@ class DefaultMessengerSession(
         val normalized = normalizeConversation(loaded, myId, activeConversationId)
         mutableConversations.update { current ->
             if (current.any { it.id == normalized.id }) {
-                current.map { if (it.id == normalized.id) normalized.copy(unread = it.unread) else it }
+                current.map {
+                    if (it.id == normalized.id) {
+                        normalized.copy(
+                            unread = it.unread,
+                            memberCount = if (normalized.memberCount > 0) normalized.memberCount else it.memberCount,
+                            members = normalized.members.ifEmpty { it.members },
+                        )
+                    } else {
+                        it
+                    }
+                }
             } else {
                 listOf(normalized) + current
             }
         }
+        if (normalized.members.isNotEmpty()) {
+            mutableGroupMembers.update { it + (normalized.id to normalized.members) }
+        }
     }
+
+    private data class BuiltMessage(
+        val markedText: String,
+        val ciphertext: String,
+        val iv: String,
+        val attachments: List<DmAttachment>,
+        val quoteModel: DmQuote?,
+        val quotePayload: JsonObject?,
+        val lowBattery: Boolean,
+        val firstImage: DmAttachment?,
+    )
 
     override suspend fun sendMessage(
         conversationId: String,
         text: String,
         images: List<OutgoingImage>,
         quote: MessageQuoteDraft?,
+        forwarded: ForwardedSnapshot?,
+        noPreview: Boolean,
     ): Boolean {
         val myId = currentUserId ?: return false
         if (!canSendMessage(conversationId)) return false
         if (isBlocked(conversationId)) return false
         val conversation = conversationById(conversationId) ?: return false
-        val keys = ensureKeys() ?: return false
-        if (conversation.peerDhPubKey.isBlank()) return false
+        val built = buildMessage(conversation, text, images, quote) ?: return false
+
+        val clientId = UUID.randomUUID().toString()
+        val optimistic = DmMessage(
+            id = clientId,
+            conversationId = conversationId,
+            senderId = myId,
+            ciphertext = built.ciphertext,
+            iv = built.iv,
+            createdAtMillis = System.currentTimeMillis(),
+            readAtMillis = null,
+            editedAtMillis = null,
+            pinnedAtMillis = null,
+            imageUrl = built.firstImage?.url.orEmpty(),
+            imageIv = built.firstImage?.iv.orEmpty(),
+            imageMime = built.firstImage?.mime.orEmpty(),
+            imageSize = built.firstImage?.size ?: 0,
+            attachments = built.attachments,
+            quote = built.quoteModel,
+            noPreview = noPreview,
+            lowBattery = built.lowBattery,
+            forwarded = forwarded != null,
+            forwardedFrom = forwarded?.username.orEmpty(),
+            forwardedAvatar = forwarded?.avatar.orEmpty(),
+            forwardedFromId = forwarded?.fromId.orEmpty(),
+            forwardedNameColor = forwarded?.nameColor.orEmpty(),
+            forwardedNameAnimation = forwarded?.nameAnimation.orEmpty(),
+            reactions = emptyList(),
+            delivery = MessageDelivery.Pending,
+            text = built.markedText,
+        )
+
+        appendMessage(conversationId, optimistic)
+
+        val frame = buildSendFrame(
+            type = "dm_send",
+            conversationId = conversationId,
+            clientId = clientId,
+            built = built,
+            noPreview = noPreview,
+            forwarded = forwarded,
+        )
+        enqueueSend(clientId, conversationId, frame)
+        if (conversation.peerIsService && !conversation.isNotes) startAiThinking(conversationId)
+        return true
+    }
+
+    private fun buildSendFrame(
+        type: String,
+        conversationId: String,
+        clientId: String,
+        built: BuiltMessage,
+        noPreview: Boolean,
+        forwarded: ForwardedSnapshot?,
+    ): JsonObject = buildJsonObject {
+        put("type", type)
+        put("conversation_id", conversationId)
+        if (type == "dm_send") {
+            put("client_id", clientId)
+            put("image_url", built.firstImage?.url.orEmpty())
+            put("image_iv", built.firstImage?.iv.orEmpty())
+            put("image_mime", built.firstImage?.mime.orEmpty())
+            put("image_size", built.firstImage?.size ?: 0)
+        }
+        put("ciphertext", built.ciphertext)
+        put("iv", built.iv)
+        put(
+            "attachments",
+            buildJsonArray {
+                built.attachments.forEach { attachment ->
+                    add(
+                        buildJsonObject {
+                            put("url", attachment.url)
+                            put("iv", attachment.iv)
+                            put("mime", attachment.mime)
+                            put("public_size", attachment.size)
+                            put("size", attachment.size)
+                            put("hash", attachment.hash)
+                            if (attachment.name.isNotBlank()) put("name", attachment.name)
+                            if (attachment.encoding.isNotBlank()) put("encoding", attachment.encoding)
+                            put("original_size", attachment.originalSize)
+                            if (attachment.durationMs > 0) put("duration_ms", attachment.durationMs)
+                        },
+                    )
+                }
+            },
+        )
+        built.quotePayload?.let { put("quote", it) }
+        put("no_preview", noPreview)
+        put("low_battery", built.lowBattery)
+        put("forwarded", forwarded != null)
+        put("forwarded_from", forwarded?.username.orEmpty())
+        put("forwarded_avatar", forwarded?.avatar.orEmpty())
+        put("forwarded_from_id", forwarded?.fromId.orEmpty())
+        put("forwarded_name_color", forwarded?.nameColor.orEmpty())
+        put("forwarded_name_animation", forwarded?.nameAnimation.orEmpty())
+    }
+
+    private suspend fun buildMessage(
+        conversation: Conversation,
+        text: String,
+        images: List<OutgoingImage>,
+        quote: MessageQuoteDraft?,
+    ): BuiltMessage? {
+        val conversationId = conversation.id
+        val keys = ensureKeys() ?: return null
+        val groupKey = if (conversation.isGroup) ensureGroupKey(conversation) else ""
+        if (conversation.isGroup && groupKey.isBlank()) return null
+        if (!conversation.isGroup && conversation.peerDhPubKey.isBlank()) return null
+        fun encryptText(plain: String) = if (conversation.isGroup) {
+            crypto.encryptGroup(plain, groupKey)
+        } else {
+            crypto.encrypt(keys.privateJwk, conversation.peerDhPubKey, conversation.peerUserId, plain)
+        }
 
         val trimmed = text.trim()
-        if (trimmed.isEmpty() && images.isEmpty() && quote == null) return false
+        val hasQuote = quote != null && (quote.text.isNotBlank() || quote.hasImage)
+        if (trimmed.isEmpty() && images.isEmpty() && !hasQuote) return null
 
         val attachments = uploadAttachments(conversationId, conversation, keys, images)
-        if (attachments.isEmpty() && trimmed.isEmpty() && quote == null) return false
+        if (attachments.isEmpty() && trimmed.isEmpty() && !hasQuote) return null
 
         var markedText = trimmed
-        val markerCount = ImageMarkerRegex.findAll(trimmed).count()
-        if (attachments.isNotEmpty() && markerCount < attachments.size) {
-            val missing = attachments.size - markerCount
-            repeat(missing) { index ->
+        if (attachments.isNotEmpty()) {
+            val existing = ImageMarkerIndexRegex.findAll(markedText)
+                .mapNotNull { it.groupValues[1].toIntOrNull() }
+                .toSet()
+            attachments.forEachIndexed { index, attachment ->
+                if (attachmentKind(attachment.mime) != AttachmentKind.Image) return@forEachIndexed
+                if (index in existing) return@forEachIndexed
                 markedText += if (markedText.isEmpty()) "" else "\n"
-                markedText += "[[img:${markerCount + index}]]"
+                markedText += "[[img:$index]]"
             }
         }
 
-        val quoteEnvelope = quote?.let { draft ->
-            crypto.encrypt(
-                myPrivateJwk = keys.privateJwk,
-                peerPublicJwk = conversation.peerDhPubKey,
-                recipientId = conversation.peerUserId,
-                plaintext = draft.text,
-            )
-        }
+        val quoteEnvelope = quote?.takeIf { hasQuote }?.let { draft -> encryptText(draft.text) }
         val quoteModel = if (quote != null && quoteEnvelope != null) {
             DmQuote(
                 messageId = quote.messageId,
@@ -343,7 +541,7 @@ class DefaultMessengerSession(
         } else {
             null
         }
-        val quotePayload = if (quote != null && quoteEnvelope != null && quoteModel != null) {
+        val quotePayload = if (quote != null && quoteEnvelope != null) {
             buildJsonObject {
                 put("message_id", quote.messageId)
                 put("sender_id", quote.senderId)
@@ -356,77 +554,163 @@ class DefaultMessengerSession(
             null
         }
 
-        val encrypted = crypto.encrypt(
-            myPrivateJwk = keys.privateJwk,
-            peerPublicJwk = conversation.peerDhPubKey,
-            recipientId = conversation.peerUserId,
-            plaintext = markedText,
-        )
-
-        val clientId = UUID.randomUUID().toString()
-        val lowBattery = (batteryLevel() ?: 100) < LowBatteryThreshold
-        val firstAttachment = attachments.firstOrNull()
-
-        val optimistic = DmMessage(
-            id = clientId,
-            conversationId = conversationId,
-            senderId = myId,
+        val encrypted = if (markedText.isNotEmpty() || attachments.isNotEmpty() || quoteModel != null) {
+            encryptText(markedText)
+        } else {
+            E2eEnvelope(ciphertext = "", iv = "")
+        }
+        val lowBattery = (batteryLevel() ?: 100) < LowBatteryThreshold && !batteryCharging()
+        val firstImage = attachments.firstOrNull { attachmentKind(it.mime) == AttachmentKind.Image }
+        return BuiltMessage(
+            markedText = markedText,
             ciphertext = encrypted.ciphertext,
             iv = encrypted.iv,
-            createdAtMillis = System.currentTimeMillis(),
-            readAtMillis = null,
-            editedAtMillis = null,
-            pinnedAtMillis = null,
-            imageUrl = firstAttachment?.url.orEmpty(),
-            imageIv = firstAttachment?.iv.orEmpty(),
-            imageMime = firstAttachment?.mime.orEmpty(),
-            imageSize = firstAttachment?.size ?: 0,
             attachments = attachments,
-            quote = quoteModel,
-            noPreview = false,
+            quoteModel = quoteModel,
+            quotePayload = quotePayload,
             lowBattery = lowBattery,
-            forwarded = false,
-            forwardedFrom = "",
-            forwardedAvatar = "",
-            forwardedFromId = "",
-            forwardedNameColor = "",
-            forwardedNameAnimation = "",
-            reactions = emptyList(),
-            delivery = MessageDelivery.Pending,
-            text = markedText,
+            firstImage = firstImage,
         )
+    }
 
-        appendMessage(conversationId, optimistic)
+    override suspend fun scheduleMessage(
+        conversationId: String,
+        text: String,
+        scheduledAtMillis: Long,
+        images: List<OutgoingImage>,
+        quote: MessageQuoteDraft?,
+        forwarded: ForwardedSnapshot?,
+        noPreview: Boolean,
+    ): Boolean {
+        if (scheduledAtMillis <= System.currentTimeMillis()) return false
+        if (isBlocked(conversationId)) return false
+        val conversation = conversationById(conversationId) ?: return false
+        val built = buildMessage(conversation, text, images, quote) ?: return false
+        val request = ScheduleMessageRequest(
+            id = UUID.randomUUID().toString(),
+            ciphertext = built.ciphertext,
+            iv = built.iv,
+            attachments = built.attachments.map { attachment ->
+                MessageAttachmentDto(
+                    url = attachment.url,
+                    iv = attachment.iv,
+                    mime = attachment.mime,
+                    size = attachment.size,
+                    hash = attachment.hash,
+                    name = attachment.name,
+                    encoding = attachment.encoding,
+                    originalSize = attachment.originalSize,
+                    durationMs = attachment.durationMs,
+                )
+            },
+            quote = built.quoteModel?.let { quoteModel ->
+                MessageQuoteDto(
+                    messageId = quoteModel.messageId,
+                    senderId = quoteModel.senderId,
+                    username = quoteModel.username,
+                    ciphertext = quoteModel.ciphertext,
+                    iv = quoteModel.iv,
+                    hasImage = quoteModel.hasImage,
+                )
+            },
+            noPreview = noPreview,
+            lowBattery = built.lowBattery,
+            forwarded = forwarded != null,
+            forwardedFrom = forwarded?.username.orEmpty(),
+            forwardedAvatar = forwarded?.avatar.orEmpty(),
+            forwardedFromId = forwarded?.fromId.orEmpty(),
+            forwardedNameColor = forwarded?.nameColor.orEmpty(),
+            forwardedNameAnimation = forwarded?.nameAnimation.orEmpty(),
+            scheduledAt = formatIsoTimestamp(scheduledAtMillis),
+        )
+        return when (val result = repository.scheduleMessage(conversationId, request)) {
+            is AuthResult.Success -> {
+                val saved = result.value
+                val item = DmMessage(
+                    id = saved.id.ifBlank { request.id },
+                    conversationId = conversationId,
+                    senderId = currentUserId.orEmpty(),
+                    ciphertext = request.ciphertext,
+                    iv = request.iv,
+                    createdAtMillis = scheduledAtMillis,
+                    readAtMillis = null,
+                    editedAtMillis = null,
+                    pinnedAtMillis = null,
+                    imageUrl = built.firstImage?.url.orEmpty(),
+                    imageIv = built.firstImage?.iv.orEmpty(),
+                    imageMime = built.firstImage?.mime.orEmpty(),
+                    imageSize = built.firstImage?.size ?: 0,
+                    attachments = built.attachments,
+                    quote = built.quoteModel,
+                    noPreview = noPreview,
+                    lowBattery = built.lowBattery,
+                    forwarded = forwarded != null,
+                    forwardedFrom = forwarded?.username.orEmpty(),
+                    forwardedAvatar = forwarded?.avatar.orEmpty(),
+                    forwardedFromId = forwarded?.fromId.orEmpty(),
+                    forwardedNameColor = forwarded?.nameColor.orEmpty(),
+                    forwardedNameAnimation = forwarded?.nameAnimation.orEmpty(),
+                    reactions = emptyList(),
+                    delivery = MessageDelivery.Sent,
+                    text = built.markedText,
+                    scheduledAtMillis = scheduledAtMillis,
+                )
+                addScheduledItem(conversationId, item)
+                true
+            }
 
-        val frame = buildJsonObject {
-            put("type", "dm_send")
-            put("conversation_id", conversationId)
-            put("client_id", clientId)
-            put("ciphertext", encrypted.ciphertext)
-            put("iv", encrypted.iv)
-            put(
-                "attachments",
-                buildJsonArray {
-                    attachments.forEach { attachment ->
-                        add(
-                            buildJsonObject {
-                                put("url", attachment.url)
-                                put("iv", attachment.iv)
-                                put("mime", attachment.mime)
-                                put("public_size", attachment.size)
-                            },
-                        )
-                    }
-                },
-            )
-            quotePayload?.let { put("quote", it) }
-            put("no_preview", false)
-            put("low_battery", lowBattery)
+            is AuthResult.Failure -> {
+                mutableLastError.value = result.error.codeText
+                false
+            }
+        }
+    }
+
+    override suspend fun loadScheduledMessages(conversationId: String) {
+        val list = when (val result = repository.fetchScheduledMessages(conversationId)) {
+            is AuthResult.Success -> result.value
+            is AuthResult.Failure -> return
+        }
+        val decrypted = decryptMessages(conversationId, list).map { message ->
+            val scheduledAt = message.scheduledAtMillis
+            if (scheduledAt != null) message.copy(createdAtMillis = scheduledAt) else message
+        }
+        mutableScheduled.update { it + (conversationId to sortScheduled(decrypted)) }
+    }
+
+    override suspend fun cancelScheduledMessage(conversationId: String, messageId: String): Boolean =
+        when (val result = repository.cancelScheduledMessage(conversationId, messageId)) {
+            is AuthResult.Success -> {
+                mutableScheduled.update { state ->
+                    val current = state[conversationId] ?: return@update state
+                    state + (conversationId to current.filterNot { it.id == messageId })
+                }
+                true
+            }
+
+            is AuthResult.Failure -> {
+                mutableLastError.value = result.error.codeText
+                false
+            }
         }
 
-        enqueueSend(clientId, conversationId, frame)
-        return true
+    private fun addScheduledItem(conversationId: String, item: DmMessage) {
+        mutableScheduled.update { state ->
+            val current = state[conversationId].orEmpty().filterNot { it.id == item.id }
+            state + (conversationId to sortScheduled(current + item))
+        }
     }
+
+    private fun dropScheduledMessage(conversationId: String, messageId: String) {
+        mutableScheduled.update { state ->
+            val current = state[conversationId] ?: return@update state
+            if (current.none { it.id == messageId }) return@update state
+            state + (conversationId to current.filterNot { it.id == messageId })
+        }
+    }
+
+    private fun sortScheduled(list: List<DmMessage>): List<DmMessage> =
+        list.sortedBy { it.scheduledAtMillis ?: it.createdAtMillis }
 
     private suspend fun uploadAttachments(
         conversationId: String,
@@ -435,16 +719,29 @@ class DefaultMessengerSession(
         images: List<OutgoingImage>,
     ): List<DmAttachment> {
         if (images.isEmpty()) return emptyList()
+        val batch = UploadingBatch(
+            id = UUID.randomUUID().toString(),
+            kinds = images.map { attachmentKind(it.mime) },
+        )
+        mutableUploadingBatches.update { state ->
+            state + (conversationId to ((state[conversationId] ?: emptyList()) + batch))
+        }
         bumpUploading(conversationId, 1)
         try {
             val result = mutableListOf<DmAttachment>()
             for (image in images) {
-                val encrypted = crypto.encryptBinary(
-                    myPrivateJwk = keys.privateJwk,
-                    peerPublicJwk = conversation.peerDhPubKey,
-                    recipientId = conversation.peerUserId,
-                    data = image.bytes,
-                )
+                val encrypted = if (conversation.isGroup) {
+                    val groupKey = ensureGroupKey(conversation)
+                    if (groupKey.isBlank()) continue
+                    crypto.encryptBinaryGroup(image.bytes, groupKey)
+                } else {
+                    crypto.encryptBinary(
+                        myPrivateJwk = keys.privateJwk,
+                        peerPublicJwk = conversation.peerDhPubKey,
+                        recipientId = conversation.peerUserId,
+                        data = image.bytes,
+                    )
+                }
                 val upload = uploadBytes(encrypted.bytes) ?: continue
                 result += DmAttachment(
                     url = upload,
@@ -452,10 +749,18 @@ class DefaultMessengerSession(
                     mime = image.mime.ifBlank { DefaultImageMime },
                     size = encrypted.bytes.size.toLong(),
                     hash = "",
+                    name = image.name.take(160),
+                    originalSize = image.originalSize,
+                    durationMs = image.durationMs,
                 )
             }
             return result
         } finally {
+            mutableUploadingBatches.update { state ->
+                val current = state[conversationId] ?: return@update state
+                val rest = current.filterNot { it.id == batch.id }
+                if (rest.isEmpty()) state - conversationId else state + (conversationId to rest)
+            }
             bumpUploading(conversationId, -1)
         }
     }
@@ -543,12 +848,18 @@ class DefaultMessengerSession(
         val keys = ensureKeys() ?: return false
         val plaintext = text.trim()
         if (plaintext.isEmpty()) return false
-        val envelope = crypto.encrypt(
-            myPrivateJwk = keys.privateJwk,
-            peerPublicJwk = conversation.peerDhPubKey,
-            recipientId = conversation.peerUserId,
-            plaintext = plaintext,
-        )
+        val groupKey = if (conversation.isGroup) ensureGroupKey(conversation) else ""
+        if (conversation.isGroup && groupKey.isBlank()) return false
+        val envelope = if (conversation.isGroup) {
+            crypto.encryptGroup(plaintext, groupKey)
+        } else {
+            crypto.encrypt(
+                myPrivateJwk = keys.privateJwk,
+                peerPublicJwk = conversation.peerDhPubKey,
+                recipientId = conversation.peerUserId,
+                plaintext = plaintext,
+            )
+        }
         return when (
             repository.editMessage(conversationId, messageId, envelope.ciphertext, envelope.iv)
         ) {
@@ -657,8 +968,250 @@ class DefaultMessengerSession(
         }
     }
 
+    override suspend fun ensureNotesConversation(): Conversation? {
+        mutableConversations.value.firstOrNull { it.isNotes }?.let { return it }
+        return when (val result = repository.ensureNotesConversation()) {
+            is AuthResult.Success -> {
+                addLoadedConversation(result.value.copy(isNotes = true))
+                conversationById(result.value.id) ?: result.value.copy(isNotes = true)
+            }
+
+            is AuthResult.Failure -> {
+                mutableLastError.value = result.error.codeText
+                null
+            }
+        }
+    }
+
+    override suspend fun fetchGroup(conversationId: String): Conversation? {
+        return when (val result = repository.fetchGroup(conversationId)) {
+            is AuthResult.Success -> {
+                val payload = result.value
+                val conversation = payload.conversation?.copy(
+                    kind = ConversationKind.Group,
+                    members = payload.members,
+                )
+                if (conversation != null) {
+                    addLoadedConversation(conversation)
+                    ensureGroupKey(conversation)
+                }
+                if (payload.members.isNotEmpty() || conversation != null) {
+                    mutableGroupMembers.update { it + (conversationId to payload.members) }
+                }
+                conversationById(conversationId) ?: conversation
+            }
+
+            is AuthResult.Failure -> null
+        }
+    }
+
+    override suspend fun createGroup(
+        title: String,
+        description: String,
+        avatar: String,
+        memberIds: List<String>,
+    ): Conversation? {
+        val myId = currentUserId ?: return null
+        val keys = ensureKeys() ?: return null
+        val members = (listOf(myId) + memberIds).filter { it.isNotBlank() }.distinct()
+        val dhKeys = fetchMemberKeys(members)
+        if (dhKeys.values.any { it.isBlank() }) return null
+        val groupKey = crypto.generateGroupKey()
+        val envelopes = members.map { id ->
+            val envelope = crypto.encrypt(
+                myPrivateJwk = keys.privateJwk,
+                peerPublicJwk = dhKeys[id].orEmpty(),
+                recipientId = id,
+                plaintext = groupKey,
+            )
+            GroupKeyEnvelope(userId = id, ciphertext = envelope.ciphertext, iv = envelope.iv)
+        }
+        val payload = when (
+            val result = repository.createGroup(
+                title = title.trim(),
+                description = description.trim(),
+                avatar = avatar.trim(),
+                memberIds = members.filter { it != myId },
+                keys = envelopes,
+            )
+        ) {
+            is AuthResult.Success -> result.value
+            is AuthResult.Failure -> {
+                mutableLastError.value = result.error.codeText
+                return null
+            }
+        }
+        val created = payload.conversation ?: return null
+        groupKeys[created.id] = groupKey
+        val group = created.copy(kind = ConversationKind.Group, members = payload.members)
+        addLoadedConversation(group)
+        refreshConversations()
+        fetchGroup(created.id)
+        return conversationById(created.id) ?: group
+    }
+
+    override suspend fun updateGroup(
+        conversationId: String,
+        title: String,
+        description: String,
+        avatar: String,
+    ): Boolean = when (
+        val result = repository.updateGroup(conversationId, title, description, avatar)
+    ) {
+        is AuthResult.Success -> {
+            addLoadedConversation(result.value.copy(kind = ConversationKind.Group))
+            true
+        }
+
+        is AuthResult.Failure -> {
+            mutableLastError.value = result.error.codeText
+            false
+        }
+    }
+
+    override suspend fun inviteGroupMembers(conversationId: String, userIds: List<String>): Boolean {
+        val ids = userIds.filter { it.isNotBlank() }.distinct()
+        if (ids.isEmpty()) return false
+        val conversation = conversationById(conversationId) ?: return false
+        val groupKey = ensureGroupKey(conversation)
+        if (groupKey.isBlank()) return false
+        val keys = ensureKeys() ?: return false
+        val dhKeys = fetchMemberKeys(ids)
+        if (dhKeys.values.any { it.isBlank() }) return false
+        val envelopes = ids.map { id ->
+            val envelope = crypto.encrypt(
+                myPrivateJwk = keys.privateJwk,
+                peerPublicJwk = dhKeys[id].orEmpty(),
+                recipientId = id,
+                plaintext = groupKey,
+            )
+            GroupKeyEnvelope(userId = id, ciphertext = envelope.ciphertext, iv = envelope.iv)
+        }
+        return when (val result = repository.inviteGroupMembers(conversationId, ids, envelopes)) {
+            is AuthResult.Success -> {
+                val members = result.value.members
+                mutableGroupMembers.update { it + (conversationId to members) }
+                result.value.conversation?.let { addLoadedConversation(it.copy(kind = ConversationKind.Group, members = members)) }
+                refreshConversations()
+                true
+            }
+
+            is AuthResult.Failure -> {
+                mutableLastError.value = result.error.codeText
+                false
+            }
+        }
+    }
+
+    override suspend fun removeGroupMember(conversationId: String, userId: String): Boolean =
+        when (val result = repository.removeGroupMember(conversationId, userId)) {
+            is AuthResult.Success -> {
+                if (userId == currentUserId) {
+                    removeConversationLocally(conversationId)
+                } else {
+                    val existing = mutableGroupMembers.value[conversationId]
+                        ?: conversationById(conversationId)?.members.orEmpty()
+                    val members = result.value.members.ifEmpty {
+                        existing.filterNot { it.userId == userId }
+                    }
+                    mutableGroupMembers.update { it + (conversationId to members) }
+                    mutableConversations.update { current ->
+                        current.map {
+                            if (it.id == conversationId) {
+                                it.copy(
+                                    members = members,
+                                    memberCount = if (members.isNotEmpty()) members.size else it.memberCount,
+                                )
+                            } else {
+                                it
+                            }
+                        }
+                    }
+                    refreshConversations()
+                }
+                true
+            }
+
+            is AuthResult.Failure -> {
+                mutableLastError.value = result.error.codeText
+                false
+            }
+        }
+
+    override suspend fun leaveGroup(conversationId: String): Boolean =
+        when (val result = repository.leaveGroup(conversationId)) {
+            is AuthResult.Success -> {
+                removeConversationLocally(conversationId)
+                true
+            }
+
+            is AuthResult.Failure -> {
+                mutableLastError.value = result.error.codeText
+                false
+            }
+        }
+
+    override suspend fun transcribeVoice(
+        conversationId: String,
+        messageId: String,
+        attachmentIndex: Int,
+    ): Boolean {
+        val message = mutableMessages.value[conversationId]?.firstOrNull { it.id == messageId } ?: return false
+        val attachment = message.allAttachments.getOrNull(attachmentIndex) ?: return false
+        val bytes = decryptAttachment(conversationId, message, attachment) ?: return false
+        return when (
+            val result = repository.transcribeVoiceMessage(
+                conversationId = conversationId,
+                messageId = messageId,
+                index = attachmentIndex,
+                audio = bytes,
+                mime = attachment.mime.ifBlank { "audio/mp4" },
+            )
+        ) {
+            is AuthResult.Success -> {
+                updateMessage(conversationId, messageId) { it.copy(transcripts = result.value) }
+                true
+            }
+
+            is AuthResult.Failure -> {
+                mutableLastError.value = result.error.codeText
+                false
+            }
+        }
+    }
+
+    private suspend fun fetchMemberKeys(ids: List<String>): Map<String, String> {
+        if (ids.isEmpty()) return emptyMap()
+        return when (val result = repository.fetchMemberKeys(ids)) {
+            is AuthResult.Success -> result.value
+            is AuthResult.Failure -> emptyMap()
+        }
+    }
+
+    private fun startAiThinking(conversationId: String) {
+        if (conversationId.isBlank()) return
+        mutableAiThinking.update { it + (conversationId to true) }
+        aiThinkingExpiries.remove(conversationId)?.cancel()
+        aiThinkingExpiries[conversationId] = scope.launch {
+            delay(AiThinkingTtlMillis)
+            stopAiThinking(conversationId)
+        }
+    }
+
+    private fun stopAiThinking(conversationId: String) {
+        aiThinkingExpiries.remove(conversationId)?.cancel()
+        mutableAiThinking.update { current ->
+            if (current[conversationId] == true) current + (conversationId to false) else current
+        }
+    }
+
     override fun markRead(conversationId: String, messageId: String) {
         if (activeConversationId != conversationId) return
+        val conversation = conversationById(conversationId)
+        if (conversation?.isNotes == true) {
+            markConversationReadLocally(conversationId)
+            return
+        }
         sendFrame(
             buildJsonObject {
                 put("type", "dm_read")
@@ -717,6 +1270,60 @@ class DefaultMessengerSession(
         }
     }
 
+    override fun notifyRecording(conversationId: String) {
+        if (conversationId.isBlank()) return
+        if (recordingConvId != null && recordingConvId != conversationId) {
+            stopRecording(recordingConvId)
+        }
+        val now = System.currentTimeMillis()
+        val needFrame = recordingConvId != conversationId ||
+            now - recordingLastSentAt >= RecordingHeartbeatMillis
+        if (needFrame) {
+            sendFrame(
+                buildJsonObject {
+                    put("type", "dm_recording")
+                    put("conversation_id", conversationId)
+                    put("is_recording", true)
+                },
+            )
+            recordingConvId = conversationId
+            recordingLastSentAt = now
+        }
+        recordingJob?.cancel()
+        recordingJob = scope.launch {
+            while (recordingConvId == conversationId) {
+                delay(RecordingHeartbeatMillis)
+                if (recordingConvId != conversationId) break
+                recordingLastSentAt = System.currentTimeMillis()
+                sendFrame(
+                    buildJsonObject {
+                        put("type", "dm_recording")
+                        put("conversation_id", conversationId)
+                        put("is_recording", true)
+                    },
+                )
+            }
+        }
+    }
+
+    override fun stopRecording(conversationId: String?) {
+        val target = conversationId ?: recordingConvId
+        recordingJob?.cancel()
+        recordingJob = null
+        val wasRecording = recordingConvId != null
+        recordingConvId = null
+        recordingLastSentAt = 0L
+        if (wasRecording && target != null) {
+            sendFrame(
+                buildJsonObject {
+                    put("type", "dm_recording")
+                    put("conversation_id", target)
+                    put("is_recording", false)
+                },
+            )
+        }
+    }
+
     override fun isBlocked(conversationId: String): Boolean =
         conversationById(conversationId)?.isBlocked ?: false
 
@@ -742,14 +1349,20 @@ class DefaultMessengerSession(
         val resolved = LinkedHashMap<String, String>()
         for (draft in draftsResult) {
             val conversation = conversationById(draft.conversationId) ?: continue
-            if (conversation.peerDhPubKey.isBlank()) continue
-            val text = crypto.decrypt(
-                myPrivateJwk = keys.privateJwk,
-                senderPublicJwk = conversation.peerDhPubKey,
-                myId = conversation.peerUserId,
-                ciphertext = draft.ciphertext,
-                iv = draft.iv,
-            )
+            val text = if (conversation.isGroup) {
+                val groupKey = ensureGroupKey(conversation)
+                if (groupKey.isBlank()) continue
+                crypto.decryptGroup(draft.ciphertext, draft.iv, groupKey)
+            } else {
+                if (conversation.peerDhPubKey.isBlank()) continue
+                crypto.decrypt(
+                    myPrivateJwk = keys.privateJwk,
+                    senderPublicJwk = conversation.peerDhPubKey,
+                    myId = conversation.peerUserId,
+                    ciphertext = draft.ciphertext,
+                    iv = draft.iv,
+                )
+            }
             if (text.isNotBlank()) resolved[draft.conversationId] = text
         }
         mutableDrafts.value = resolved
@@ -766,14 +1379,20 @@ class DefaultMessengerSession(
         }
         if (mutableDrafts.value[conversationId] == text) return
         mutableDrafts.update { it + (conversationId to value) }
-        val keys = ensureKeys() ?: return
-        if (conversation.peerDhPubKey.isBlank()) return
-        val envelope = crypto.encrypt(
-            myPrivateJwk = keys.privateJwk,
-            peerPublicJwk = conversation.peerDhPubKey,
-            recipientId = conversation.peerUserId,
-            plaintext = value,
-        )
+        val envelope = if (conversation.isGroup) {
+            val groupKey = ensureGroupKey(conversation)
+            if (groupKey.isBlank()) return
+            crypto.encryptGroup(value, groupKey)
+        } else {
+            val keys = ensureKeys() ?: return
+            if (conversation.peerDhPubKey.isBlank()) return
+            crypto.encrypt(
+                myPrivateJwk = keys.privateJwk,
+                peerPublicJwk = conversation.peerDhPubKey,
+                recipientId = conversation.peerUserId,
+                plaintext = value,
+            )
+        }
         runCatching { repository.saveDraft(conversationId, envelope.ciphertext, envelope.iv) }
     }
 
@@ -787,21 +1406,39 @@ class DefaultMessengerSession(
         val keys = ensureKeys() ?: return@withContext null
         val conversation = conversationById(conversationId) ?: return@withContext null
         val encrypted = download(attachment.url) ?: return@withContext null
-        val recipientId = if (message.senderId != currentUserId) {
-            currentUserId.orEmpty()
+        val groupKey = if (conversation.isGroup) ensureGroupKey(conversation) else ""
+        val decrypted = if (groupKey.isNotBlank()) {
+            crypto.decryptBinaryGroup(encrypted, attachment.iv, groupKey)
         } else {
-            conversation.peerUserId
+            val recipientId = if (message.senderId != currentUserId) {
+                currentUserId.orEmpty()
+            } else {
+                conversation.peerUserId
+            }
+            crypto.decryptBinary(
+                myPrivateJwk = keys.privateJwk,
+                senderPublicJwk = conversation.peerDhPubKey,
+                myId = recipientId,
+                data = encrypted,
+                iv = attachment.iv,
+            )
+        } ?: return@withContext null
+        val bytes = if (attachment.encoding.equals("gzip", ignoreCase = true)) {
+            gunzip(decrypted) ?: return@withContext null
+        } else {
+            decrypted
         }
-        val bytes = crypto.decryptBinary(
-            myPrivateJwk = keys.privateJwk,
-            senderPublicJwk = conversation.peerDhPubKey,
-            myId = recipientId,
-            data = encrypted,
-            iv = attachment.iv,
-        ) ?: return@withContext null
         attachmentCache[cacheKey] = bytes
         bytes
     }
+
+    private fun gunzip(data: ByteArray): ByteArray? = runCatching {
+        GZIPInputStream(data.inputStream()).use { input ->
+            val output = ByteArrayOutputStream()
+            input.copyTo(output)
+            output.toByteArray()
+        }
+    }.getOrNull()
 
     private fun download(url: String): ByteArray? {
         if (url.isBlank()) return null
@@ -833,12 +1470,15 @@ class DefaultMessengerSession(
             "dm_accepted" -> onAccepted(payload)
             "dm_deleted" -> payload.payloadString("conversation_id")?.let(::removeConversationLocally)
             "dm_typing" -> onTyping(payload)
+            "dm_recording" -> onRecording(payload)
             "dm_read" -> onRead(payload)
             "dm_edited" -> onEdited(payload)
             "dm_message_deleted" -> onMessageDeleted(payload)
             "dm_pinned" -> onPinned(payload)
             "dm_reaction" -> onReaction(payload)
             "dm_error" -> onError(payload)
+            "dm_group_updated" -> onGroupUpdated(payload)
+            "dm_group_presence" -> onGroupPresence(payload)
         }
     }
 
@@ -855,9 +1495,14 @@ class DefaultMessengerSession(
         if (existing.none { it.id == decrypted.id }) {
             mutableMessages.update { it + (conversationId to (existing + decrypted)) }
         }
-        refreshConversations()
+        dropScheduledMessage(conversationId, decrypted.id)
 
         val myId = currentUserId
+        if (decrypted.senderId != myId && mutableAiThinking.value[conversationId] == true) {
+            stopAiThinking(conversationId)
+        }
+        refreshConversations()
+
         if (decrypted.senderId != myId) {
             if (activeConversationId == conversationId) {
                 markRead(conversationId, decrypted.id)
@@ -892,8 +1537,28 @@ class DefaultMessengerSession(
                 delivery = MessageDelivery.Sent,
                 text = local?.text ?: current.text,
                 quote = current.quote,
+                noPreview = current.noPreview || confirmed.noPreview,
                 attachments = if (confirmed.attachments.isNotEmpty()) {
-                    confirmed.attachments
+                    confirmed.attachments.mapIndexed { index, attachment ->
+                        val localAttachment = current.attachments.getOrNull(index)
+                        if (localAttachment != null) {
+                            attachment.copy(
+                                name = attachment.name.ifBlank { localAttachment.name },
+                                durationMs = if (attachment.durationMs > 0) {
+                                    attachment.durationMs
+                                } else {
+                                    localAttachment.durationMs
+                                },
+                                originalSize = if (attachment.originalSize > 0) {
+                                    attachment.originalSize
+                                } else {
+                                    localAttachment.originalSize
+                                },
+                            )
+                        } else {
+                            attachment
+                        }
+                    }
                 } else {
                     current.attachments
                 },
@@ -914,7 +1579,29 @@ class DefaultMessengerSession(
     private fun onTyping(payload: JsonObject) {
         val conversationId = payload.payloadString("conversation_id") ?: return
         val isTyping = payload["is_typing"]?.jsonPrimitive?.contentOrNull == "true"
+        val conversation = conversationById(conversationId)
+        if (conversation?.isGroup == true) {
+            val senderId = payload.payloadString("sender_id").orEmpty()
+            if (senderId.isNotBlank()) {
+                setGroupActivityUser(mutableGroupTypingUsers, conversationId, senderId, isTyping)
+            }
+            return
+        }
         setPeerTyping(conversationId, isTyping)
+    }
+
+    private fun onRecording(payload: JsonObject) {
+        val conversationId = payload.payloadString("conversation_id") ?: return
+        val isRecording = payload["is_recording"]?.jsonPrimitive?.contentOrNull == "true"
+        val conversation = conversationById(conversationId)
+        if (conversation?.isGroup == true) {
+            val senderId = payload.payloadString("sender_id").orEmpty()
+            if (senderId.isNotBlank()) {
+                setGroupActivityUser(mutableGroupRecordingUsers, conversationId, senderId, isRecording)
+            }
+            return
+        }
+        setPeerRecording(conversationId, isRecording)
     }
 
     private fun setPeerTyping(conversationId: String, isTyping: Boolean) {
@@ -927,6 +1614,54 @@ class DefaultMessengerSession(
         typingExpiries[conversationId] = scope.launch {
             delay(PeerTypingTtlMillis)
             mutableTyping.update { it + (conversationId to false) }
+        }
+    }
+
+    private fun setPeerRecording(conversationId: String, isRecording: Boolean) {
+        recordingExpiries.remove(conversationId)?.cancel()
+        if (!isRecording) {
+            mutableRecording.update { it + (conversationId to false) }
+            return
+        }
+        mutableRecording.update { it + (conversationId to true) }
+        recordingExpiries[conversationId] = scope.launch {
+            delay(PeerTypingTtlMillis)
+            mutableRecording.update { it + (conversationId to false) }
+        }
+    }
+
+    private fun setGroupActivityUser(
+        target: MutableStateFlow<Map<String, List<String>>>,
+        conversationId: String,
+        userId: String,
+        active: Boolean,
+    ) {
+        target.update { current ->
+            val set = (current[conversationId] ?: emptyList()).toMutableList()
+            if (active) {
+                if (userId !in set) set += userId
+            } else {
+                set.remove(userId)
+            }
+            if (set.isEmpty()) current - conversationId else current + (conversationId to set)
+        }
+    }
+
+    private suspend fun onGroupUpdated(payload: JsonObject) {
+        val conversationId = payload.payloadString("conversation_id") ?: return
+        refreshConversations()
+        if (mutableConversations.value.any { it.id == conversationId }) {
+            fetchGroup(conversationId)
+        } else {
+            removeConversationLocally(conversationId)
+        }
+    }
+
+    private fun onGroupPresence(payload: JsonObject) {
+        val conversationId = payload.payloadString("conversation_id") ?: return
+        val count = payload["online_count"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: return
+        mutableConversations.update { current ->
+            current.map { if (it.id == conversationId) it.copy(onlineCount = count) else it }
         }
     }
 
@@ -982,6 +1717,7 @@ class DefaultMessengerSession(
         val conversationId = payload.payloadString("conversation_id") ?: return
         val messageId = payload.payloadString("message_id") ?: return
         removeMessage(conversationId, messageId)
+        dropScheduledMessage(conversationId, messageId)
         mutablePinned.update { state ->
             val list = state[conversationId] ?: return@update state
             state + (conversationId to list.filterNot { it.id == messageId })
@@ -1130,7 +1866,23 @@ class DefaultMessengerSession(
         if (list.isEmpty()) return list
         val keys = ensureKeys()
         val conversation = conversationById(conversationId)
-        if (keys == null || conversation == null || conversation.peerDhPubKey.isBlank()) {
+        if (keys == null || conversation == null) return list
+        if (conversation.isGroup) {
+            val groupKey = ensureGroupKey(conversation)
+            if (groupKey.isBlank()) return list
+            return list.map { message ->
+                val text = crypto.decryptGroup(message.ciphertext, message.iv, groupKey)
+                val quote = message.quote?.let { current ->
+                    if (current.text.isNotBlank() || current.ciphertext.isBlank()) {
+                        current
+                    } else {
+                        current.copy(text = crypto.decryptGroup(current.ciphertext, current.iv, groupKey))
+                    }
+                }
+                message.copy(text = text, quote = quote)
+            }
+        }
+        if (conversation.peerDhPubKey.isBlank()) {
             return list
         }
         val myId = currentUserId.orEmpty()
@@ -1171,9 +1923,16 @@ class DefaultMessengerSession(
         mutableConversations.update { current -> current.filterNot { it.id == conversationId } }
         mutableMessages.update { it - conversationId }
         mutablePinned.update { it - conversationId }
+        mutableScheduled.update { it - conversationId }
         mutableDrafts.update { it - conversationId }
         mutableHasOlder.update { it - conversationId }
         mutableTyping.update { it - conversationId }
+        mutableRecording.update { it - conversationId }
+        mutableAiThinking.update { it - conversationId }
+        mutableGroupMembers.update { it - conversationId }
+        mutableGroupTypingUsers.update { it - conversationId }
+        mutableGroupRecordingUsers.update { it - conversationId }
+        groupKeys.remove(conversationId)
         pendingSends.filterValues { it.conversationId == conversationId }
             .forEach { (clientId, _) ->
                 pendingSends.remove(clientId)
@@ -1184,6 +1943,24 @@ class DefaultMessengerSession(
             reportedViewId = null
             reportView()
         }
+    }
+
+    // Групповой ключ лежит в переписке, завёрнутый на наш DH-ключ владельцем группы.
+    private suspend fun ensureGroupKey(conversation: Conversation): String {
+        groupKeys[conversation.id]?.let { return it }
+        if (!conversation.isGroup) return ""
+        if (conversation.myKeyCiphertext.isBlank() || conversation.keyOwnerDhPubKey.isBlank()) return ""
+        val keys = ensureKeys() ?: return ""
+        val plain = crypto.decrypt(
+            myPrivateJwk = keys.privateJwk,
+            senderPublicJwk = conversation.keyOwnerDhPubKey,
+            myId = currentUserId.orEmpty(),
+            ciphertext = conversation.myKeyCiphertext,
+            iv = conversation.myKeyIv,
+        )
+        if (plain.isBlank()) return ""
+        groupKeys[conversation.id] = plain
+        return plain
     }
 
     private suspend fun ensureKeys(): E2eKeyMaterial? = keyMutex.withLock {
@@ -1243,11 +2020,16 @@ class DefaultMessengerSession(
         const val MaxSendAttempts = 6
         const val TypingIdleMillis = 4_000L
         const val TypingHeartbeatMillis = 3_000L
+        const val RecordingHeartbeatMillis = 3_000L
         const val PeerTypingTtlMillis = 9_000L
-        val ImageMarkerRegex = Regex("\\[\\[img:\\d+]]")
+        const val AiThinkingTtlMillis = 60_000L
+        val ImageMarkerIndexRegex = Regex("\\[\\[img:(\\d+)]]")
         val OctetStream = "application/octet-stream".toMediaType()
     }
 }
+
+private fun formatIsoTimestamp(millis: Long): String =
+    java.time.Instant.ofEpochMilli(millis).toString()
 
 private fun JsonObject.payloadString(key: String): String? =
     this[key]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }

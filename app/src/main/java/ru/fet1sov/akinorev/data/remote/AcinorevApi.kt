@@ -1,12 +1,15 @@
 ﻿package ru.fet1sov.akinorev.data.remote
 
+import okhttp3.MultipartBody
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Multipart
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
+import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
 import ru.fet1sov.akinorev.data.remote.dto.ApiEnvelope
@@ -14,7 +17,16 @@ import ru.fet1sov.akinorev.data.remote.dto.AuthPayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.ConversationDraftDto
 import ru.fet1sov.akinorev.data.remote.dto.ConversationListDto
 import ru.fet1sov.akinorev.data.remote.dto.ConversationPayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.CreateGroupRequest
 import ru.fet1sov.akinorev.data.remote.dto.DraftRequest
+import ru.fet1sov.akinorev.data.remote.dto.GroupPayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.InviteGroupMembersRequest
+import ru.fet1sov.akinorev.data.remote.dto.MemberCandidatesDto
+import ru.fet1sov.akinorev.data.remote.dto.MemberKeysDto
+import ru.fet1sov.akinorev.data.remote.dto.ScheduleMessageRequest
+import ru.fet1sov.akinorev.data.remote.dto.ScheduledMessagesDto
+import ru.fet1sov.akinorev.data.remote.dto.TranscriptsPayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.UpdateGroupRequest
 import ru.fet1sov.akinorev.data.remote.dto.DraftListDto
 import ru.fet1sov.akinorev.data.remote.dto.EditMessageRequest
 import ru.fet1sov.akinorev.data.remote.dto.MessageHistoryDto
@@ -22,7 +34,9 @@ import ru.fet1sov.akinorev.data.remote.dto.MessagePayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.MessagePinDto
 import ru.fet1sov.akinorev.data.remote.dto.MessageReactionRequest
 import ru.fet1sov.akinorev.data.remote.dto.MessageReactionsDto
+import ru.fet1sov.akinorev.data.remote.dto.PinnedChatsDto
 import ru.fet1sov.akinorev.data.remote.dto.RequestConversationRequest
+import ru.fet1sov.akinorev.data.remote.dto.SavePinnedChatsRequest
 import ru.fet1sov.akinorev.data.remote.dto.CatalogGamePayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.CatalogGamesPayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.CatalogGenresPayloadDto
@@ -53,6 +67,7 @@ import ru.fet1sov.akinorev.data.remote.dto.UpdateCommentRequest
 import ru.fet1sov.akinorev.data.remote.dto.UpdatePostRequest
 import ru.fet1sov.akinorev.data.remote.dto.KeyCustodyDto
 import ru.fet1sov.akinorev.data.remote.dto.LibraryGamesPayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.LinkPreviewDto
 import ru.fet1sov.akinorev.data.remote.dto.LocaleDto
 import ru.fet1sov.akinorev.data.remote.dto.LoginRequest
 import ru.fet1sov.akinorev.data.remote.dto.MarkNotificationsReadDto
@@ -361,6 +376,19 @@ interface AcinorevApi {
     @GET("messages")
     suspend fun getConversations(): Response<ApiEnvelope<ConversationListDto>>
 
+    @GET("messages/pinned")
+    suspend fun getPinnedChats(): Response<ApiEnvelope<PinnedChatsDto>>
+
+    @PUT("messages/pinned")
+    suspend fun savePinnedChats(
+        @Body body: SavePinnedChatsRequest,
+    ): Response<ApiEnvelope<PinnedChatsDto>>
+
+    @GET("link/preview")
+    suspend fun getLinkPreview(
+        @Query("url") url: String,
+    ): Response<ApiEnvelope<LinkPreviewDto?>>
+
     @GET("messages/{id}")
     suspend fun getMessages(
         @Path("id") id: String,
@@ -429,5 +457,80 @@ interface AcinorevApi {
         @Path("id") id: String,
         @Body body: DraftRequest,
     ): Response<ApiEnvelope<ConversationDraftDto>>
+
+    @POST("messages/notes")
+    suspend fun ensureNotesConversation(): Response<ApiEnvelope<ConversationPayloadDto>>
+
+    @GET("messages/member-candidates")
+    suspend fun getMemberCandidates(
+        @Query("q") query: String = "",
+        @Query("limit") limit: Int = 20,
+        @Query("offset") offset: Int = 0,
+        @Query("conversation_id") conversationId: String? = null,
+    ): Response<ApiEnvelope<MemberCandidatesDto>>
+
+    @GET("messages/member-keys")
+    suspend fun getMemberKeys(
+        @Query("ids") ids: String,
+    ): Response<ApiEnvelope<MemberKeysDto>>
+
+    @POST("messages/groups")
+    suspend fun createGroup(
+        @Body body: CreateGroupRequest,
+    ): Response<ApiEnvelope<GroupPayloadDto>>
+
+    @GET("messages/{id}/group")
+    suspend fun getGroup(
+        @Path("id") id: String,
+    ): Response<ApiEnvelope<GroupPayloadDto>>
+
+    @PUT("messages/{id}/group")
+    suspend fun updateGroup(
+        @Path("id") id: String,
+        @Body body: UpdateGroupRequest,
+    ): Response<ApiEnvelope<GroupPayloadDto>>
+
+    @POST("messages/{id}/members")
+    suspend fun inviteGroupMembers(
+        @Path("id") id: String,
+        @Body body: InviteGroupMembersRequest,
+    ): Response<ApiEnvelope<GroupPayloadDto>>
+
+    @DELETE("messages/{id}/members/{userId}")
+    suspend fun removeGroupMember(
+        @Path("id") id: String,
+        @Path("userId") userId: String,
+    ): Response<ApiEnvelope<GroupPayloadDto>>
+
+    @POST("messages/{id}/leave")
+    suspend fun leaveGroup(
+        @Path("id") id: String,
+    ): Response<Unit>
+
+    @GET("messages/{id}/scheduled")
+    suspend fun getScheduledMessages(
+        @Path("id") id: String,
+    ): Response<ApiEnvelope<ScheduledMessagesDto>>
+
+    @POST("messages/{id}/scheduled")
+    suspend fun scheduleMessage(
+        @Path("id") id: String,
+        @Body body: ScheduleMessageRequest,
+    ): Response<ApiEnvelope<MessagePayloadDto>>
+
+    @DELETE("messages/{id}/scheduled/{msgId}")
+    suspend fun cancelScheduledMessage(
+        @Path("id") id: String,
+        @Path("msgId") msgId: String,
+    ): Response<Unit>
+
+    @Multipart
+    @POST("messages/{id}/{msgId}/transcribe")
+    suspend fun transcribeVoiceMessage(
+        @Path("id") id: String,
+        @Path("msgId") msgId: String,
+        @Part("index") index: okhttp3.RequestBody,
+        @Part file: MultipartBody.Part,
+    ): Response<ApiEnvelope<TranscriptsPayloadDto>>
 }
 

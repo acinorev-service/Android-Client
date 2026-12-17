@@ -15,15 +15,20 @@ import ru.fet1sov.akinorev.data.emojis.ContentResolverEmojiFileSource
 import ru.fet1sov.akinorev.data.emojis.DefaultEmojisRepository
 import ru.fet1sov.akinorev.data.emojis.EmojiFileSource
 import ru.fet1sov.akinorev.data.emojis.EmojisRepository
+import ru.fet1sov.akinorev.data.files.ChatFileSource
+import ru.fet1sov.akinorev.data.files.ContentResolverChatFileSource
 import ru.fet1sov.akinorev.data.files.ContentResolverImageFileSource
 import ru.fet1sov.akinorev.data.files.ImageFileSource
 import ru.fet1sov.akinorev.data.library.DefaultLibraryRepository
 import ru.fet1sov.akinorev.data.library.LibraryRepository
+import ru.fet1sov.akinorev.data.links.DefaultLinkPreviewRepository
+import ru.fet1sov.akinorev.data.links.LinkPreviewRepository
 import ru.fet1sov.akinorev.data.messages.ChatCrypto
 import ru.fet1sov.akinorev.data.messages.DefaultMessagesRepository
 import ru.fet1sov.akinorev.data.messages.DefaultMessengerSession
 import ru.fet1sov.akinorev.data.messages.MessagesRepository
 import ru.fet1sov.akinorev.data.messages.MessengerSession
+import ru.fet1sov.akinorev.data.messages.PinnedChatsStore
 import ru.fet1sov.akinorev.data.messages.SharedPreferencesE2eKeyStore
 import ru.fet1sov.akinorev.data.messages.E2eKeyStore
 import ru.fet1sov.akinorev.data.navigation.InMemoryNavigationRepository
@@ -64,11 +69,14 @@ interface AppContainer {
     val searchRepository: SearchRepository
     val communityRepository: CommunityRepository
     val imageFileSource: ImageFileSource
+    val chatFileSource: ChatFileSource
     val appSettingsRepository: AppSettingsRepository
     val realtimeSocket: RealtimeSocket
     val pushRegistrar: PushRegistrar
     val messagesRepository: MessagesRepository
     val messengerSession: MessengerSession
+    val pinnedChatsStore: PinnedChatsStore
+    val linkPreviewRepository: LinkPreviewRepository
 }
 
 class DefaultAppContainer(
@@ -95,6 +103,8 @@ class DefaultAppContainer(
     private val apiClient by lazy {
         ApiClient(api = networkModule.api, sessionManager = sessionManager)
     }
+
+    override val pinnedChatsStore: PinnedChatsStore by lazy { PinnedChatsStore() }
 
     override val navigationRepository: NavigationRepository by lazy {
         InMemoryNavigationRepository()
@@ -135,6 +145,13 @@ class DefaultAppContainer(
         ContentResolverEmojiFileSource(applicationContext)
     }
 
+    override val linkPreviewRepository: LinkPreviewRepository by lazy {
+        DefaultLinkPreviewRepository(
+            api = networkModule.api,
+            client = apiClient,
+        )
+    }
+
     override val libraryRepository: LibraryRepository by lazy {
         DefaultLibraryRepository(
             api = networkModule.api,
@@ -170,6 +187,10 @@ class DefaultAppContainer(
 
     override val imageFileSource: ImageFileSource by lazy {
         ContentResolverImageFileSource(applicationContext)
+    }
+
+    override val chatFileSource: ChatFileSource by lazy {
+        ContentResolverChatFileSource(applicationContext)
     }
 
     override val communityRepository: CommunityRepository by lazy {
@@ -224,6 +245,7 @@ class DefaultAppContainer(
             crypto = ChatCrypto(),
             httpClient = networkModule.httpClient,
             batteryLevel = ::currentBatteryLevel,
+            batteryCharging = ::currentBatteryCharging,
         )
     }
 
@@ -232,5 +254,13 @@ class DefaultAppContainer(
             ?: return null
         val level = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
         return level.takeIf { it in 0..100 }
+    }
+
+    private fun currentBatteryCharging(): Boolean {
+        val manager = applicationContext.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+            ?: return false
+        val status = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_STATUS)
+        return status == BatteryManager.BATTERY_STATUS_CHARGING ||
+            status == BatteryManager.BATTERY_STATUS_FULL
     }
 }

@@ -58,7 +58,7 @@ class ChatCrypto(
             JsonObject(
                 mapOf(
                     "kty" to literal("EC"),
-                    "crv" to literal(CurveName),
+                    "crv" to literal(CurveJwk),
                     "x" to literal(encodeUrl(x.affineX)),
                     "y" to literal(encodeUrl(x.affineY)),
                     "d" to literal(encodeUrl(d)),
@@ -78,7 +78,7 @@ class ChatCrypto(
             JsonObject(
                 mapOf(
                     "kty" to literal("EC"),
-                    "crv" to literal(CurveName),
+                    "crv" to literal(CurveJwk),
                     "x" to literal(x),
                     "y" to literal(y),
                 ),
@@ -120,6 +120,48 @@ class ChatCrypto(
             String(cipher.doFinal(decode(ciphertext)), Charsets.UTF_8)
         }.getOrDefault("")
     }
+
+    // Групповой ключ — просто 32 случайных байта в base64, как в вебе.
+    fun generateGroupKey(): String =
+        Base64.encodeToString(ByteArray(KeySize).also(random::nextBytes), Base64.NO_WRAP)
+
+    fun encryptGroup(plaintext: String, keyB64: String): E2eEnvelope {
+        val iv = ByteArray(IvSize).also(random::nextBytes)
+        val cipher = Cipher.getInstance(Transformation).apply {
+            init(Cipher.ENCRYPT_MODE, groupKey(keyB64), GCMParameterSpec(TagBits, iv))
+        }
+        return E2eEnvelope(
+            ciphertext = encode(cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))),
+            iv = encode(iv),
+        )
+    }
+
+    fun decryptGroup(ciphertext: String, iv: String, keyB64: String): String {
+        if (ciphertext.isBlank() || iv.isBlank() || keyB64.isBlank()) return ""
+        return runCatching {
+            val cipher = Cipher.getInstance(Transformation).apply {
+                init(Cipher.DECRYPT_MODE, groupKey(keyB64), GCMParameterSpec(TagBits, decode(iv)))
+            }
+            String(cipher.doFinal(decode(ciphertext)), Charsets.UTF_8)
+        }.getOrDefault("")
+    }
+
+    fun encryptBinaryGroup(data: ByteArray, keyB64: String): EncryptedBinary {
+        val iv = ByteArray(IvSize).also(random::nextBytes)
+        val cipher = Cipher.getInstance(Transformation).apply {
+            init(Cipher.ENCRYPT_MODE, groupKey(keyB64), GCMParameterSpec(TagBits, iv))
+        }
+        return EncryptedBinary(bytes = cipher.doFinal(data), iv = encode(iv))
+    }
+
+    fun decryptBinaryGroup(data: ByteArray, iv: String, keyB64: String): ByteArray? = runCatching {
+        val cipher = Cipher.getInstance(Transformation).apply {
+            init(Cipher.DECRYPT_MODE, groupKey(keyB64), GCMParameterSpec(TagBits, decode(iv)))
+        }
+        cipher.doFinal(data)
+    }.getOrNull()
+
+    private fun groupKey(keyB64: String) = SecretKeySpec(decode(keyB64), "AES")
 
     fun encryptBinary(
         myPrivateJwk: String,
@@ -192,7 +234,7 @@ class ChatCrypto(
             JsonObject(
                 mapOf(
                     "kty" to literal("EC"),
-                    "crv" to literal(CurveName),
+                    "crv" to literal(CurveJwk),
                     "x" to literal(encodeUrl(point.affineX)),
                     "y" to literal(encodeUrl(point.affineY)),
                 ),
@@ -206,6 +248,7 @@ class ChatCrypto(
 
     private companion object {
         const val CurveName = "secp256r1"
+        const val CurveJwk = "P-256"
         const val Transformation = "AES/GCM/NoPadding"
         const val TagBits = 128
         const val IvSize = 12

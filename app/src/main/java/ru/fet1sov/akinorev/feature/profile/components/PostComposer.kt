@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -49,6 +50,8 @@ fun PostComposer(
     onRemoveImage: (String) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    onEmojiClick: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
 ) {
     val palette = navigationPalette()
     val picker = rememberLauncherForActivityResult(
@@ -115,6 +118,27 @@ fun PostComposer(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (onEmojiClick != null) {
+                Surface(
+                    onClick = onEmojiClick,
+                    enabled = enabled,
+                    shape = CircleShape,
+                    color = palette.barBorder.copy(alpha = 0.25f),
+                ) {
+                    Box(
+                        modifier = Modifier.size(38.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AppIcon(
+                            kind = AppIconKind.Emojis,
+                            tint = palette.textPrimary,
+                            contentDescription = stringResource(R.string.emojis_title),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
+
             Surface(
                 onClick = {
                     if (images.size < MaxPostImages) {
@@ -139,6 +163,8 @@ fun PostComposer(
                     )
                 }
             }
+
+            actions()
 
             Text(
                 text = stringResource(R.string.community_posts_markdown_hint),
@@ -191,7 +217,7 @@ private fun ComposerThumbnail(
                     contentAlignment = Alignment.Center,
                 ) {
                     AppIcon(
-                        kind = AppIconKind.Close,
+                        kind = AppIconKind.Cross,
                         tint = palette.bar,
                         contentDescription = stringResource(R.string.community_posts_remove_image),
                         modifier = Modifier.size(12.dp),

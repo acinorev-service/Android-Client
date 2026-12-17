@@ -54,6 +54,14 @@ class FakeCommunityRepository : CommunityRepository {
     var likeRequests: Int = 0
         private set
     var lastLike: Boolean? = null
+    var createPostCalls: Int = 0
+        private set
+    var lastCreatePostContent: Map<String, String>? = null
+    var lastCreatePostImages: List<PostImage> = emptyList()
+    var lastCreatePostScheduledAt: String? = null
+    var updatePostCalls: Int = 0
+        private set
+    var lastUpdatePostScheduledAt: String? = null
 
     override suspend fun fetchProfile(username: String): AuthResult<CommunityProfile> {
         profileRequests += 1
@@ -92,7 +100,13 @@ class FakeCommunityRepository : CommunityRepository {
         content: Map<String, String>,
         images: List<PostImage>,
         scheduledAt: String?,
-    ): AuthResult<CommunityPost> = createPostResult
+    ): AuthResult<CommunityPost> {
+        createPostCalls += 1
+        lastCreatePostContent = content
+        lastCreatePostImages = images
+        lastCreatePostScheduledAt = scheduledAt
+        return createPostResult
+    }
 
     override suspend fun updatePost(
         username: String,
@@ -100,7 +114,11 @@ class FakeCommunityRepository : CommunityRepository {
         content: Map<String, String>,
         images: List<PostImage>,
         scheduledAt: String?,
-    ): AuthResult<CommunityPost> = updatePostResult
+    ): AuthResult<CommunityPost> {
+        updatePostCalls += 1
+        lastUpdatePostScheduledAt = scheduledAt
+        return updatePostResult
+    }
 
     override suspend fun deletePost(username: String, postId: String): AuthResult<Unit> =
         deletePostResult

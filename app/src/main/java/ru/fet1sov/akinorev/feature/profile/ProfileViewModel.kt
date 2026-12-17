@@ -54,10 +54,6 @@ class ProfileViewModel(
         ProfileUiState(
             username = initialUsername,
             isLoading = true,
-            composer = PostComposerUiState(
-                content = emptyContent(),
-                activeLocale = postLocaleTag(languageTagProvider()),
-            ),
         ),
     )
     val uiState: StateFlow<ProfileUiState> = mutableUiState.asStateFlow()
@@ -389,112 +385,6 @@ class ProfileViewModel(
                 is AuthResult.Failure -> failEditing(result.error.toProfileEditError())
             }
         }
-    }
-
-    fun onComposerTextChange(locale: String, text: String) {
-        if (locale !in PostLocales) return
-        mutableUiState.update { state ->
-            state.copy(
-                composer = state.composer.copy(
-                    content = state.composer.content + (locale to text.take(PostMaxLength)),
-                    error = null,
-                ),
-            )
-        }
-    }
-
-    fun onComposerLocaleChange(locale: String) {
-        if (locale !in PostLocales) return
-        mutableUiState.update { it.copy(composer = it.composer.copy(activeLocale = locale)) }
-    }
-
-    fun onComposerImagesPicked(uris: List<String>) {
-        if (uris.isEmpty()) return
-        mutableUiState.update { state ->
-            val remaining = MaxPostImages - state.composer.images.size
-            if (remaining <= 0) return@update state
-
-            val accepted = uris.take(remaining)
-            val firstIndex = state.composer.images.size
-            val images = state.composer.images + accepted.map { uri ->
-                ComposerImageUi(id = UUID.randomUUID().toString(), uri = uri)
-            }
-            val active = state.composer.activeLocale
-            val content = state.composer.content + (
-                active to appendImageMarkers(
-                    state.composer.content[active].orEmpty(),
-                    firstIndex = firstIndex,
-                    count = accepted.size,
-                )
-                )
-            state.copy(composer = state.composer.copy(images = images, content = content, error = null))
-        }
-    }
-
-    fun removeComposerImage(id: String) {
-        mutableUiState.update { state ->
-            val images = state.composer.images.filterNot { it.id == id }
-            if (images.size == state.composer.images.size) return@update state
-            state.copy(
-                composer = state.composer.copy(
-                    images = images,
-                    content = rebuildImageMarkers(state.composer.content, images.size),
-                    error = null,
-                ),
-            )
-        }
-    }
-
-    fun publishPost() {
-        val state = mutableUiState.value
-        if (!state.canManagePosts || state.composer.isPublishing) return
-
-        val content = filledPostContent(state.composer.content)
-        if (content.isEmpty()) {
-            mutableUiState.update { it.copy(composer = it.composer.copy(error = PostActionError.BadRequest)) }
-            return
-        }
-
-        mutableUiState.update { it.copy(composer = it.composer.copy(isPublishing = true, error = null)) }
-        viewModelScope.launch {
-            when (val upload = uploadImages(state.composer.images)) {
-                is ImageUploadFailure -> mutableUiState.update {
-                    it.copy(composer = it.composer.copy(isPublishing = false, error = upload.error))
-                }
-
-                is ImageUploadSuccess -> when (val result = communityRepository.createPost(
-                    username = profileUsername(),
-                    content = content,
-                    images = upload.images,
-                )) {
-                    is AuthResult.Success -> {
-                        mutableUiState.update {
-                            it.copy(
-                                posts = sortPosts(listOf(result.value) + it.posts),
-                                composer = PostComposerUiState(
-                                    content = emptyContent(),
-                                    activeLocale = it.composer.activeLocale,
-                                ),
-                            )
-                        }
-                        resolveEmojiUrls()
-                    }
-
-                    is AuthResult.Failure -> mutableUiState.update {
-                        it.copy(
-                            composer = it.composer.copy(
-                                isPublishing = false,
-                                error = result.error.toPostActionError(),
-                            ),
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    fun clearComposerError() {
-        mutableUiState.update { it.copy(composer = it.composer.copy(error = null)) }
     }
 
     fun togglePostLike(postId: String) {
@@ -1356,8 +1246,6 @@ class ProfileViewModel(
         }
     }
 }
-
-private fun emptyContent(): Map<String, String> = PostLocales.associateWith { "" }
 
 private fun sortPosts(posts: List<CommunityPost>): List<CommunityPost> = posts.sortedWith(
     compareByDescending<CommunityPost> { it.isPinned }

@@ -75,6 +75,7 @@ internal fun PostDto.toDomain(): CommunityPost? {
         isPinned = isPinned,
         createdAtMillis = parseCommunityTimestamp(createdAt),
         updatedAtMillis = parseCommunityTimestamp(updatedAt),
+        scheduledAtMillis = parseCommunityTimestamp(scheduledAt),
     )
 }
 

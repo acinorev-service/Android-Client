@@ -56,6 +56,7 @@ class DefaultCommunityRepository(
                 PostsPage(
                     posts = result.value.posts.mapNotNull { it.toDomain() },
                     hasMore = result.value.hasMore,
+                    scheduledPosts = result.value.scheduledPosts.mapNotNull { it.toDomain() },
                 ),
             )
 
@@ -117,6 +118,7 @@ class DefaultCommunityRepository(
         username: String,
         content: Map<String, String>,
         images: List<PostImage>,
+        scheduledAt: String?,
     ): AuthResult<CommunityPost> =
         when (val result = client.execute {
             api.createPost(
@@ -124,6 +126,7 @@ class DefaultCommunityRepository(
                 body = CreatePostRequest(
                     content = content,
                     images = images.map(PostImage::toDto),
+                    scheduledAt = scheduledAt,
                 ),
             )
         }) {
@@ -136,6 +139,7 @@ class DefaultCommunityRepository(
         postId: String,
         content: Map<String, String>,
         images: List<PostImage>,
+        scheduledAt: String?,
     ): AuthResult<CommunityPost> =
         when (val result = client.execute {
             api.updatePost(
@@ -144,6 +148,7 @@ class DefaultCommunityRepository(
                 body = UpdatePostRequest(
                     content = content,
                     images = images.map(PostImage::toDto),
+                    scheduledAt = scheduledAt,
                 ),
             )
         }) {

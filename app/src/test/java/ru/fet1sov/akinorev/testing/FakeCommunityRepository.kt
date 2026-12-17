@@ -91,6 +91,7 @@ class FakeCommunityRepository : CommunityRepository {
         username: String,
         content: Map<String, String>,
         images: List<PostImage>,
+        scheduledAt: String?,
     ): AuthResult<CommunityPost> = createPostResult
 
     override suspend fun updatePost(
@@ -98,6 +99,7 @@ class FakeCommunityRepository : CommunityRepository {
         postId: String,
         content: Map<String, String>,
         images: List<PostImage>,
+        scheduledAt: String?,
     ): AuthResult<CommunityPost> = updatePostResult
 
     override suspend fun deletePost(username: String, postId: String): AuthResult<Unit> =

@@ -49,6 +49,7 @@ interface CommunityRepository {
         username: String,
         content: Map<String, String>,
         images: List<PostImage>,
+        scheduledAt: String? = null,
     ): AuthResult<CommunityPost>
 
     suspend fun updatePost(
@@ -56,6 +57,7 @@ interface CommunityRepository {
         postId: String,
         content: Map<String, String>,
         images: List<PostImage>,
+        scheduledAt: String? = null,
     ): AuthResult<CommunityPost>
 
     suspend fun deletePost(username: String, postId: String): AuthResult<Unit>

@@ -40,6 +40,7 @@ data class PostDto(
     @SerialName("is_pinned") val isPinned: Boolean = false,
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("updated_at") val updatedAt: String? = null,
+    @SerialName("scheduled_at") val scheduledAt: String? = null,
 )
 
 @Serializable
@@ -64,6 +65,7 @@ data class PostCommentDto(
 data class PostsPayloadDto(
     val posts: List<PostDto> = emptyList(),
     @SerialName("has_more") val hasMore: Boolean = false,
+    @SerialName("scheduled_posts") val scheduledPosts: List<PostDto> = emptyList(),
 )
 
 @Serializable
@@ -144,12 +146,14 @@ data class ReportDto(
 data class CreatePostRequest(
     val content: Map<String, String>,
     val images: List<PostImageDto> = emptyList(),
+    @SerialName("scheduled_at") val scheduledAt: String? = null,
 )
 
 @Serializable
 data class UpdatePostRequest(
     val content: Map<String, String>,
     val images: List<PostImageDto> = emptyList(),
+    @SerialName("scheduled_at") val scheduledAt: String? = null,
 )
 
 @Serializable

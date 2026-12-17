@@ -11,6 +11,7 @@ import ru.fet1sov.akinorev.data.community.parseCommunityTimestamp
 data class PresenceEvent(
     val username: String,
     val online: Boolean,
+    val away: Boolean,
     val device: String,
     val lastSeenMillis: Long?,
     val lastSeenDevice: String,
@@ -30,6 +31,7 @@ fun parsePresenceEvent(payload: JsonElement?): PresenceEvent? {
     return PresenceEvent(
         username = username,
         online = objectBody["online"]?.jsonPrimitive?.booleanOrNull ?: false,
+        away = objectBody["away"]?.jsonPrimitive?.booleanOrNull ?: false,
         device = objectBody.string("device").orEmpty(),
         lastSeenMillis = lastSeen,
         lastSeenDevice = objectBody.string("last_seen_device").orEmpty(),

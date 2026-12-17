@@ -25,7 +25,7 @@ class FakeAuthRepository(
     var lastUpdateNameAnimation: String? = null
     var updateProfileResult: AuthResult<AuthUser>? = null
 
-    override suspend fun restoreSession() = Unit
+    override suspend fun restoreSession(): AuthResult<Unit> = AuthResult.Success(Unit)
 
     override suspend fun login(username: String, password: String): AuthResult<AuthUser> =
         AuthResult.Failure(AuthError.Unexpected)

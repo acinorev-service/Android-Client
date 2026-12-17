@@ -8,7 +8,7 @@ import ru.fet1sov.akinorev.model.KeyCustody
 interface AuthRepository {
     val session: StateFlow<SessionState>
 
-    suspend fun restoreSession()
+    suspend fun restoreSession(): AuthResult<Unit>
 
     suspend fun login(username: String, password: String): AuthResult<AuthUser>
 

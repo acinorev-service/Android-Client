@@ -28,14 +28,17 @@ class DefaultAuthRepository(
 ) : AuthRepository {
     override val session: StateFlow<SessionState> = sessionManager.state
 
-    override suspend fun restoreSession() {
+    override suspend fun restoreSession(): AuthResult<Unit> {
         val state = sessionManager.restore()
-        if (state !is SessionState.Authorized) return
+        if (state !is SessionState.Authorized) return AuthResult.Success(Unit)
 
-        when (val result = fetchProfile()) {
-            is AuthResult.Success -> Unit
+        return when (val result = fetchProfile()) {
+            is AuthResult.Success -> AuthResult.Success(Unit)
             is AuthResult.Failure -> if (result.error.isUnauthorized() || result.error.isUserGone()) {
                 sessionManager.clear()
+                AuthResult.Success(Unit)
+            } else {
+                AuthResult.Failure(result.error)
             }
         }
     }

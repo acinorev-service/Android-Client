@@ -34,6 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,6 +73,7 @@ import ru.fet1sov.akinorev.feature.profile.components.postActionErrorText
 import ru.fet1sov.akinorev.feature.profile.components.profileActionErrorText
 import ru.fet1sov.akinorev.feature.profile.components.profileLoadErrorText
 import ru.fet1sov.akinorev.model.PostLocales
+import ru.fet1sov.akinorev.ui.components.LocalNameAnimationsEnabled
 import ru.fet1sov.akinorev.ui.components.rememberRefreshWithHaptic
 import ru.fet1sov.akinorev.ui.icons.AppIcon
 import ru.fet1sov.akinorev.ui.icons.AppIconKind
@@ -184,7 +186,10 @@ fun ProfileScreen(
 
             uiState.profile == null -> ProfileLoading()
 
-            else -> ProfileContent(
+            else -> CompositionLocalProvider(
+                LocalNameAnimationsEnabled provides !listState.isScrollInProgress,
+            ) {
+                ProfileContent(
                 uiState = uiState,
                 palette = palette,
                 listState = listState,
@@ -219,6 +224,7 @@ fun ProfileScreen(
                 onDelete = viewModel::askDeletePost,
                 onRetryAction = viewModel::clearActionError,
             )
+            }
         }
 
         SnackbarHost(

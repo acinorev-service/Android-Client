@@ -31,11 +31,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -67,6 +70,7 @@ import ru.fet1sov.akinorev.feature.profile.components.ReportDialog
 import ru.fet1sov.akinorev.feature.profile.components.RepostDialog
 import ru.fet1sov.akinorev.feature.profile.components.postActionErrorText
 import ru.fet1sov.akinorev.model.CommunityFeedMode
+import ru.fet1sov.akinorev.ui.components.LocalNameAnimationsEnabled
 import ru.fet1sov.akinorev.ui.components.UnauthorizedAccess
 import ru.fet1sov.akinorev.ui.components.rememberRefreshWithHaptic
 import ru.fet1sov.akinorev.ui.icons.AppIcon
@@ -84,7 +88,9 @@ fun CommunityScreen(
     val pagerState = rememberPagerState { tabs.size }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
-    val listStates = remember(tabs) { List(tabs.size) { LazyListState() } }
+    val listStates = rememberSaveable(tabs, saver = FeedListStatesSaver) {
+        List(tabs.size) { LazyListState() }
+    }
     var headerHeightPx by remember { mutableIntStateOf(0) }
     val headerHeight = if (headerHeightPx > 0) {
         with(density) { headerHeightPx.toDp() }
@@ -104,13 +110,18 @@ fun CommunityScreen(
             key = { tabs[it] },
             beyondViewportPageCount = 1,
         ) { page ->
-            CommunityFeedPage(
-                mode = tabs[page],
-                onOpenProfile = onOpenProfile,
-                listState = listStates[page],
-                headerHeight = headerHeight,
-                modifier = Modifier.fillMaxSize(),
-            )
+            val pageListState = listStates[page]
+            CompositionLocalProvider(
+                LocalNameAnimationsEnabled provides !pageListState.isScrollInProgress,
+            ) {
+                CommunityFeedPage(
+                    mode = tabs[page],
+                    onOpenProfile = onOpenProfile,
+                    listState = pageListState,
+                    headerHeight = headerHeight,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
 
         CommunityHeader(
@@ -545,6 +556,19 @@ private fun FeedFooter(
 }
 
 private val DangerColor = Color(0xFFE5484D)
+private val FeedListStatesSaver: Saver<List<LazyListState>, List<Int>> = Saver(
+    save = { states ->
+        states.flatMap { listOf(it.firstVisibleItemIndex, it.firstVisibleItemScrollOffset) }
+    },
+    restore = { saved ->
+        saved.chunked(2).map { position ->
+            LazyListState(
+                firstVisibleItemIndex = position.getOrElse(0) { 0 },
+                firstVisibleItemScrollOffset = position.getOrElse(1) { 0 },
+            )
+        }
+    },
+)
 private val SkeletonKeys = listOf("community-skeleton-1", "community-skeleton-2", "community-skeleton-3")
 private const val ActionErrorKey = "community-action-error"
 private const val UnauthorizedKey = "community-unauthorized"

@@ -33,7 +33,8 @@ fun ProfileName(
     val palette = navigationPalette()
     val base = remember(nameColor) { parseHexColor(nameColor, palette.textPrimary) }
     val animation = nameAnimation.trim().lowercase()
-    val animationState = LocalNameAnimation.current
+    val animationsEnabled = LocalNameAnimationsEnabled.current
+    val animationState = if (animationsEnabled) LocalNameAnimation.current else null
 
     val style = when (animation) {
         "rainbow" -> TextStyle(

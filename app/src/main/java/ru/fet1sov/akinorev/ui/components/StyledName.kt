@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 
 /**
- * Имя пользователя со стилем подписки Acinorev Crystal: сплошной цвет,
+ * Имя пользователя со стилем подписки Akinorev Crystal: сплошной цвет,
  * переливающийся градиент на базе цвета или радуга — как в веб-клиенте.
  */
 @Composable
@@ -33,7 +33,9 @@ fun StyledName(
 ) {
     val base = remember(nameColor) { parseHexColor(nameColor) }
     val animation = nameAnimation.lowercase()
+    val animationsEnabled = LocalNameAnimationsEnabled.current
     val progress = when {
+        !animationsEnabled -> null
         animation == AnimationRainbow -> LocalNameAnimation.current?.rainbowProgress
         animation == AnimationGradient -> LocalNameAnimation.current?.gradientProgress
         else -> null

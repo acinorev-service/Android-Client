@@ -9,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 
@@ -24,6 +25,8 @@ class NameAnimation internal constructor(
 }
 
 internal val LocalNameAnimation = staticCompositionLocalOf<NameAnimation?> { null }
+
+internal val LocalNameAnimationsEnabled = compositionLocalOf { true }
 
 @Composable
 internal fun rememberNameAnimation(enabled: Boolean): NameAnimation? {

@@ -64,7 +64,7 @@
     <string name="section_profile_description">Public profile, badges and subscriber name styling.</string>
     <string name="profile_title">Profile</string>
 
-    <string name="subscription_title">Acinorev Crystal</string>
+    <string name="subscription_title">Akinorev Crystal</string>
     <string name="subscription_name">Crystal</string>
     <string name="subscription_active_until">Active until %1$s</string>
     <string name="subscription_android_note">Crystal subscription management will arrive in the Android app later. For now it can be purchased and renewed in the web client.</string>
@@ -131,6 +131,14 @@
     <string name="library_time_less_minute">less than a minute</string>
     <string name="game_play">Play</string>
     <string name="game_play_placeholder">The game player will appear here in a future update.</string>
+
+    <string name="release_label">Release in</string>
+    <string name="release_wait">Wait</string>
+    <string name="release_hours_minutes">%1$dh %2$dm</string>
+    <plurals name="release_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
 
     <string name="genres_rpg">RPG</string>
     <string name="genres_action">Action</string>
@@ -263,7 +271,7 @@
     <string name="community_profile_edit_error_avatar_unreadable">Could not read the avatar</string>
     <string name="community_profile_edit_error_generic">Failed to save profile</string>
     <string name="community_profile_banned_title">Profile banned</string>
-    <string name="community_profile_banned_body">This profile received a community ban from Acinorev and is temporarily unavailable.</string>
+    <string name="community_profile_banned_body">This profile received a community ban from Akinorev and is temporarily unavailable.</string>
     <string name="community_profile_not_found_title">Profile not found</string>
     <string name="community_profile_not_found_body">The user may have changed the username or deleted the account.</string>
     <string name="community_profile_load_error">Failed to load the profile</string>
@@ -332,7 +340,7 @@
     <string name="community_posts_remove_image">Remove image</string>
     <string name="community_posts_share_copied">Post link copied</string>
     <string name="community_posts_share_error">Could not share the post</string>
-    <string name="community_posts_share_title">Post by @%1$s on Acinorev</string>
+    <string name="community_posts_share_title">Post by @%1$s on Akinorev</string>
     <string name="community_posts_markdown_hint">Markdown supported</string>
     <string name="community_feed_title">Community</string>
     <string name="community_feed_subtitle">Fresh and noteworthy player posts: new ones and already-popular ones rise to the top</string>
@@ -414,9 +422,14 @@
     <string name="messages_draft">Draft</string>
     <string name="messages_pending">Awaiting confirmation</string>
     <string name="messages_online">online</string>
+    <string name="messages_away">away</string>
     <string name="messages_connecting">Connecting…</string>
     <string name="messages_playing">Playing %1$s</string>
     <string name="messages_blocked">Blocked</string>
+
+    <string name="messages_group_online_count">Online: %1$d</string>
+    <string name="messages_group_inactive">inactive</string>
+    <string name="messages_group_no_title">Untitled</string>
     <string name="messages_you">You</string>
     <string name="messages_placeholder">Type a message…</string>
     <string name="messages_edit_placeholder">Editing…</string>
@@ -501,6 +514,133 @@
         <item quantity="one">offline (%1$d day)</item>
         <item quantity="other">offline (%1$d days)</item>
     </plurals>
+    <string name="messages_invite_room">Room %1\$s</string>
+    <string name="messages_invite_join">Join</string>
+    <string name="messages_invite_expired">Expired</string>
+    <string name="messages_invite_game_fallback">Game</string>
+    <string name="app_splash_slogan">Your shareground</string>
+    <string-array name="splash_loading_messages">
+        <item>Checking your session…</item>
+        <item>Filling up the game list…</item>
+        <item>Figuring out where you are from…</item>
+        <item>Warming up the servers…</item>
+        <item>Gathering your messages…</item>
+        <item>Polishing achievements…</item>
+    </string-array>
+    <string name="splash_server_unavailable">Could not connect to the server</string>
+    <string name="messages_leave_site_title">Leave Akinorev?</string>
+    <string name="messages_leave_site_text">Are you sure you want to leave Akinorev and go to %1$s?</string>
+    <string name="messages_leave_site_confirm">Continue</string>
+    <string name="messages_leave_site_cancel">Stay</string>
+    <string name="messages_attachment_cancel">Cancel</string>
+    <string name="messages_attachment_apply">Apply</string>
+    <string name="messages_attachment_rotate">Rotate</string>
+    <string name="messages_attachment_reset">Reset crop</string>
+    <string name="messages_blocked_by_you">You blocked this user</string>
+    <string name="messages_blocked_by_peer">This user blocked you</string>
+    <string name="messages_notes_title">Notes</string>
+    <string name="messages_notes_hint">Personal notes — synced across your devices</string>
+    <string name="messages_notes_empty">Save messages here for yourself</string>
+    <string name="messages_notes_clear_title">Clear notes</string>
+    <string name="messages_notes_clear_hint">Delete all notes? This action cannot be undone.</string>
+    <string name="messages_notes_clear_confirm">Clear</string>
+    <string name="messages_attach_file">Attach file</string>
+    <string name="messages_remove_file">Remove file</string>
+    <string name="messages_file_unsupported">This file type is not supported</string>
+    <string name="messages_file_limit_reached">You can attach no more than %1$d files</string>
+    <string name="messages_audio_attachment">Audio</string>
+    <string name="messages_video_attachment">Video</string>
+    <string name="messages_document_attachment">Document</string>
+    <string name="messages_play_audio">Play</string>
+    <string name="messages_pause_audio">Pause</string>
+    <string name="messages_file_decrypt_failed">Could not open the file</string>
+    <string name="messages_file_fallback">File</string>
+    <string name="messages_voice_file_name">Voice message</string>
+    <string name="messages_voice_recording">Recording a voice message</string>
+    <string name="messages_voice_hold_hint">Hold the button to record a voice message</string>
+    <string name="messages_voice_cancel_hint">Release to cancel</string>
+    <string name="messages_voice_denied">Microphone access was denied. Allow it in settings and try again.</string>
+    <string name="messages_voice_failed">Could not start recording. Try again.</string>
+    <string name="messages_scheduled_schedule">Schedule message</string>
+    <string name="messages_scheduled_view">Scheduled messages</string>
+    <string name="messages_scheduled_title">Scheduled messages</string>
+    <string name="messages_scheduled_empty">No scheduled messages</string>
+    <string name="messages_scheduled_schedule_title">Schedule message</string>
+    <string name="messages_scheduled_hint">Choose the date and time to send</string>
+    <string name="messages_scheduled_confirm">Schedule</string>
+    <string name="messages_scheduled_cancel">Cancel</string>
+    <string name="messages_scheduled_cancel_hint">Long press a message to cancel sending</string>
+    <string name="messages_scheduled_time_invalid">Choose a time at least one minute from now</string>
+    <string name="messages_scheduled_scheduled_toast">Message scheduled</string>
+    <string name="messages_scheduled_failed">Could not schedule the message</string>
+    <string name="messages_scheduled_cancelled_toast">Scheduled message cancelled</string>
+    <string name="messages_scheduled_cancel_failed">Could not cancel the message</string>
+    <string name="messages_search_placeholder">Search chats and people</string>
+    <string name="messages_search_people">Global search</string>
+    <string name="messages_search_show_more">Show more</string>
+    <string name="messages_search_nothing_found">Nothing found</string>
+    <string name="messages_search_loading">Searching…</string>
+    <string name="messages_search_clear">Clear</string>
+    <string name="messages_group_create">Create group</string>
+    <string name="messages_group_create_title">New group</string>
+    <string name="messages_group_step_members">Members</string>
+    <string name="messages_group_title_label">Group name</string>
+    <string name="messages_group_title_placeholder">For example, Friends</string>
+    <string name="messages_group_description_label">Description</string>
+    <string name="messages_group_description_placeholder">What the group is about (optional)</string>
+    <string name="messages_group_avatar_label">Group avatar</string>
+    <string name="messages_group_avatar_pick">Choose image</string>
+    <string name="messages_group_avatar_uploading">Uploading…</string>
+    <string name="messages_group_avatar_failed">Could not upload the avatar</string>
+    <string name="messages_group_next">Next</string>
+    <string name="messages_group_back">Back</string>
+    <string name="messages_group_search_placeholder">Search users</string>
+    <string name="messages_group_selected_count">Selected: %1$d</string>
+    <string name="messages_group_no_key">No encryption key</string>
+    <string name="messages_group_empty">No users found</string>
+    <string name="messages_group_loading">Loading…</string>
+    <string name="messages_group_create_failed">Could not create the group</string>
+    <string name="messages_group_member_key_missing">A selected user has no encryption key</string>
+    <string name="messages_group_created_toast">Group created</string>
+    <string name="messages_group_info_title">About group</string>
+    <string name="messages_group_members">Members</string>
+    <string name="messages_group_member_count">Members: %1$d</string>
+    <string name="messages_group_owner">Creator</string>
+    <string name="messages_group_you">You</string>
+    <string name="messages_group_remove">Remove from group</string>
+    <string name="messages_group_remove_title">Remove member</string>
+    <string name="messages_group_remove_hint">Remove %1$s from the group?</string>
+    <string name="messages_group_remove_confirm">Remove</string>
+    <string name="messages_group_removed">Member removed</string>
+    <string name="messages_group_remove_failed">Could not remove the member</string>
+    <string name="messages_group_no_description">No description</string>
+    <string name="messages_group_edit">Edit group</string>
+    <string name="messages_group_edit_title">Edit group</string>
+    <string name="messages_group_save">Save</string>
+    <string name="messages_group_cancel">Cancel</string>
+    <string name="messages_group_updated_toast">Group updated</string>
+    <string name="messages_group_update_failed">Could not update the group</string>
+    <string name="messages_group_invite">Invite to group</string>
+    <string name="messages_group_invite_title">Invite to group</string>
+    <string name="messages_group_invited_toast">Members added</string>
+    <string name="messages_group_invite_failed">Could not invite members</string>
+    <string name="messages_group_leave">Leave group</string>
+    <string name="messages_group_leave_title">Leave group</string>
+    <string name="messages_group_leave_hint">Leave the group? You will stop receiving its messages.</string>
+    <string name="messages_group_leave_failed">Could not leave the group</string>
+    <string name="messages_group_delete">Delete group</string>
+    <string name="messages_group_actions">Group actions</string>
+    <string name="messages_group_add_action">Invite</string>
+    <string name="messages_forward_search">Search chats</string>
+    <string name="messages_forward_notes">Notes</string>
+    <string name="messages_link_preview_off">Link preview disabled</string>
+    <string name="messages_link_preview_enable">Enable</string>
+    <string name="messages_transcribe_voice">Transcribe voice message (Aa)</string>
+    <string name="messages_transcribe_failed">Could not transcribe the voice message</string>
+    <string name="messages_recording_status">recording a voice message…</string>
+    <string name="messages_ai_thinking">thinking…</string>
+    <string name="messages_typing_many">members are typing…</string>
+    <string name="messages_recording_many">members are recording voice messages…</string>
 </resources>
 
 

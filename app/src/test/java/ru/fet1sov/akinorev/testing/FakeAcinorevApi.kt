@@ -71,7 +71,33 @@ import ru.fet1sov.akinorev.data.remote.dto.UpdateLocaleRequest
 import ru.fet1sov.akinorev.data.remote.dto.UpdateNotificationPreferencesRequest
 import ru.fet1sov.akinorev.data.remote.dto.UpdateProfileRequest
 import ru.fet1sov.akinorev.data.remote.dto.UserDto
+import ru.fet1sov.akinorev.data.remote.dto.ConversationDraftDto
+import ru.fet1sov.akinorev.data.remote.dto.ConversationListDto
+import ru.fet1sov.akinorev.data.remote.dto.ConversationPayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.CreateGroupRequest
+import ru.fet1sov.akinorev.data.remote.dto.DraftListDto
+import ru.fet1sov.akinorev.data.remote.dto.DraftRequest
+import ru.fet1sov.akinorev.data.remote.dto.EditMessageRequest
+import ru.fet1sov.akinorev.data.remote.dto.GroupPayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.InviteGroupMembersRequest
+import ru.fet1sov.akinorev.data.remote.dto.MemberCandidatesDto
+import ru.fet1sov.akinorev.data.remote.dto.MemberKeysDto
+import ru.fet1sov.akinorev.data.remote.dto.MessageHistoryDto
+import ru.fet1sov.akinorev.data.remote.dto.MessagePayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.MessagePinDto
+import ru.fet1sov.akinorev.data.remote.dto.MessageReactionRequest
+import ru.fet1sov.akinorev.data.remote.dto.MessageReactionsDto
+import ru.fet1sov.akinorev.data.remote.dto.PinnedChatsDto
+import ru.fet1sov.akinorev.data.remote.dto.RequestConversationRequest
+import ru.fet1sov.akinorev.data.remote.dto.SavePinnedChatsRequest
+import ru.fet1sov.akinorev.data.remote.dto.ScheduleMessageRequest
+import ru.fet1sov.akinorev.data.remote.dto.ScheduledMessagesDto
+import ru.fet1sov.akinorev.data.remote.dto.TranscriptsPayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.UpdateGroupRequest
+import ru.fet1sov.akinorev.data.remote.dto.LinkPreviewDto
 import ru.fet1sov.akinorev.testing.ApiFixtures.error
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
 
 class FakeAcinorevApi : AcinorevApi {
     var onRegister: suspend (RegisterRequest) -> Response<ApiEnvelope<AuthPayloadDto>> = { error(404) }
@@ -170,6 +196,58 @@ class FakeAcinorevApi : AcinorevApi {
     var onStartPlay: suspend (String) -> Response<ApiEnvelope<PlayStatePayloadDto>> = { error(404) }
     var onEndPlay: suspend (String) -> Response<ApiEnvelope<PlayStatePayloadDto>> = { error(404) }
     var onHeartbeatPlay: suspend (String) -> Response<ApiEnvelope<PlayStatePayloadDto>> = { error(404) }
+
+    var onGetConversations: suspend () -> Response<ApiEnvelope<ConversationListDto>> = { error(404) }
+    var onGetPinnedChats: suspend () -> Response<ApiEnvelope<PinnedChatsDto>> = { error(404) }
+    var onSavePinnedChats: suspend (SavePinnedChatsRequest) -> Response<ApiEnvelope<PinnedChatsDto>> =
+        { error(404) }
+    var onGetLinkPreview: suspend (String) -> Response<ApiEnvelope<LinkPreviewDto?>> = { error(404) }
+    var onGetMessages: suspend (String, Int, String?) -> Response<ApiEnvelope<MessageHistoryDto>> =
+        { _, _, _ -> error(404) }
+    var onRequestConversation: suspend (RequestConversationRequest) -> Response<ApiEnvelope<ConversationPayloadDto>> =
+        { error(404) }
+    var onAcceptConversation: suspend (String) -> Response<ApiEnvelope<ConversationPayloadDto>> = { error(404) }
+    var onDeleteConversation: suspend (String) -> Response<ApiEnvelope<ConversationPayloadDto>> = { error(404) }
+    var onEditMessage: suspend (String, String, EditMessageRequest) -> Response<ApiEnvelope<MessagePayloadDto>> =
+        { _, _, _ -> error(404) }
+    var onDeleteMessage: suspend (String, String) -> Response<ApiEnvelope<MessagePayloadDto>> =
+        { _, _ -> error(404) }
+    var onPinMessage: suspend (String, String) -> Response<ApiEnvelope<MessagePinDto>> = { _, _ -> error(404) }
+    var onUnpinMessage: suspend (String, String) -> Response<ApiEnvelope<MessagePinDto>> = { _, _ -> error(404) }
+    var onAddReaction: suspend (String, String, MessageReactionRequest) -> Response<ApiEnvelope<MessageReactionsDto>> =
+        { _, _, _ -> error(404) }
+    var onRemoveReaction: suspend (String, String) -> Response<ApiEnvelope<MessageReactionsDto>> =
+        { _, _ -> error(404) }
+    var onGetDrafts: suspend () -> Response<ApiEnvelope<DraftListDto>> = { error(404) }
+    var onSaveDraft: suspend (String, DraftRequest) -> Response<ApiEnvelope<ConversationDraftDto>> =
+        { _, _ -> error(404) }
+    var onEnsureNotesConversation: suspend () -> Response<ApiEnvelope<ConversationPayloadDto>> = { error(404) }
+    var onGetMemberCandidates: suspend (String, Int, Int, String?) -> Response<ApiEnvelope<MemberCandidatesDto>> =
+        { _, _, _, _ -> error(404) }
+    var onGetMemberKeys: suspend (String) -> Response<ApiEnvelope<MemberKeysDto>> = { error(404) }
+    var onCreateGroup: suspend (CreateGroupRequest) -> Response<ApiEnvelope<GroupPayloadDto>> = { error(404) }
+    var onGetGroup: suspend (String) -> Response<ApiEnvelope<GroupPayloadDto>> = { error(404) }
+    var onUpdateGroup: suspend (String, UpdateGroupRequest) -> Response<ApiEnvelope<GroupPayloadDto>> =
+        { _, _ -> error(404) }
+    var onInviteGroupMembers: suspend (
+        String,
+        InviteGroupMembersRequest,
+    ) -> Response<ApiEnvelope<GroupPayloadDto>> = { _, _ -> error(404) }
+    var onRemoveGroupMember: suspend (String, String) -> Response<ApiEnvelope<GroupPayloadDto>> =
+        { _, _ -> error(404) }
+    var onLeaveGroup: suspend (String) -> Response<Unit> = { error(404) }
+    var onGetScheduledMessages: suspend (String) -> Response<ApiEnvelope<ScheduledMessagesDto>> = { error(404) }
+    var onScheduleMessage: suspend (
+        String,
+        ScheduleMessageRequest,
+    ) -> Response<ApiEnvelope<MessagePayloadDto>> = { _, _ -> error(404) }
+    var onCancelScheduledMessage: suspend (String, String) -> Response<Unit> = { _, _ -> error(404) }
+    var onTranscribeVoiceMessage: suspend (
+        String,
+        String,
+        RequestBody,
+        MultipartBody.Part,
+    ) -> Response<ApiEnvelope<TranscriptsPayloadDto>> = { _, _, _, _ -> error(404) }
 
     var refreshCalls: Int = 0
         private set
@@ -382,6 +460,119 @@ class FakeAcinorevApi : AcinorevApi {
     override suspend fun endPlay(id: String): Response<ApiEnvelope<PlayStatePayloadDto>> = onEndPlay(id)
 
     override suspend fun heartbeatPlay(id: String): Response<ApiEnvelope<PlayStatePayloadDto>> = onHeartbeatPlay(id)
+
+    override suspend fun getConversations(): Response<ApiEnvelope<ConversationListDto>> = onGetConversations()
+
+    override suspend fun getPinnedChats(): Response<ApiEnvelope<PinnedChatsDto>> = onGetPinnedChats()
+
+    override suspend fun savePinnedChats(body: SavePinnedChatsRequest): Response<ApiEnvelope<PinnedChatsDto>> =
+        onSavePinnedChats(body)
+
+    override suspend fun getLinkPreview(url: String): Response<ApiEnvelope<LinkPreviewDto?>> =
+        onGetLinkPreview(url)
+
+    override suspend fun getMessages(
+        id: String,
+        limit: Int,
+        before: String?,
+    ): Response<ApiEnvelope<MessageHistoryDto>> = onGetMessages(id, limit, before)
+
+    override suspend fun requestConversation(
+        body: RequestConversationRequest,
+    ): Response<ApiEnvelope<ConversationPayloadDto>> = onRequestConversation(body)
+
+    override suspend fun acceptConversation(id: String): Response<ApiEnvelope<ConversationPayloadDto>> =
+        onAcceptConversation(id)
+
+    override suspend fun deleteConversation(id: String): Response<ApiEnvelope<ConversationPayloadDto>> =
+        onDeleteConversation(id)
+
+    override suspend fun editMessage(
+        id: String,
+        msgId: String,
+        body: EditMessageRequest,
+    ): Response<ApiEnvelope<MessagePayloadDto>> = onEditMessage(id, msgId, body)
+
+    override suspend fun deleteMessage(
+        id: String,
+        msgId: String,
+    ): Response<ApiEnvelope<MessagePayloadDto>> = onDeleteMessage(id, msgId)
+
+    override suspend fun pinMessage(id: String, msgId: String): Response<ApiEnvelope<MessagePinDto>> =
+        onPinMessage(id, msgId)
+
+    override suspend fun unpinMessage(id: String, msgId: String): Response<ApiEnvelope<MessagePinDto>> =
+        onUnpinMessage(id, msgId)
+
+    override suspend fun addReaction(
+        id: String,
+        msgId: String,
+        body: MessageReactionRequest,
+    ): Response<ApiEnvelope<MessageReactionsDto>> = onAddReaction(id, msgId, body)
+
+    override suspend fun removeReaction(
+        id: String,
+        msgId: String,
+    ): Response<ApiEnvelope<MessageReactionsDto>> = onRemoveReaction(id, msgId)
+
+    override suspend fun getDrafts(): Response<ApiEnvelope<DraftListDto>> = onGetDrafts()
+
+    override suspend fun saveDraft(
+        id: String,
+        body: DraftRequest,
+    ): Response<ApiEnvelope<ConversationDraftDto>> = onSaveDraft(id, body)
+
+    override suspend fun ensureNotesConversation(): Response<ApiEnvelope<ConversationPayloadDto>> =
+        onEnsureNotesConversation()
+
+    override suspend fun getMemberCandidates(
+        query: String,
+        limit: Int,
+        offset: Int,
+        conversationId: String?,
+    ): Response<ApiEnvelope<MemberCandidatesDto>> = onGetMemberCandidates(query, limit, offset, conversationId)
+
+    override suspend fun getMemberKeys(ids: String): Response<ApiEnvelope<MemberKeysDto>> = onGetMemberKeys(ids)
+
+    override suspend fun createGroup(body: CreateGroupRequest): Response<ApiEnvelope<GroupPayloadDto>> =
+        onCreateGroup(body)
+
+    override suspend fun getGroup(id: String): Response<ApiEnvelope<GroupPayloadDto>> = onGetGroup(id)
+
+    override suspend fun updateGroup(
+        id: String,
+        body: UpdateGroupRequest,
+    ): Response<ApiEnvelope<GroupPayloadDto>> = onUpdateGroup(id, body)
+
+    override suspend fun inviteGroupMembers(
+        id: String,
+        body: InviteGroupMembersRequest,
+    ): Response<ApiEnvelope<GroupPayloadDto>> = onInviteGroupMembers(id, body)
+
+    override suspend fun removeGroupMember(
+        id: String,
+        userId: String,
+    ): Response<ApiEnvelope<GroupPayloadDto>> = onRemoveGroupMember(id, userId)
+
+    override suspend fun leaveGroup(id: String): Response<Unit> = onLeaveGroup(id)
+
+    override suspend fun getScheduledMessages(id: String): Response<ApiEnvelope<ScheduledMessagesDto>> =
+        onGetScheduledMessages(id)
+
+    override suspend fun scheduleMessage(
+        id: String,
+        body: ScheduleMessageRequest,
+    ): Response<ApiEnvelope<MessagePayloadDto>> = onScheduleMessage(id, body)
+
+    override suspend fun cancelScheduledMessage(id: String, msgId: String): Response<Unit> =
+        onCancelScheduledMessage(id, msgId)
+
+    override suspend fun transcribeVoiceMessage(
+        id: String,
+        msgId: String,
+        index: RequestBody,
+        file: MultipartBody.Part,
+    ): Response<ApiEnvelope<TranscriptsPayloadDto>> = onTranscribeVoiceMessage(id, msgId, index, file)
 }
 
 object ApiFixtures {
@@ -521,7 +712,7 @@ object ApiFixtures {
         banner: String? = "http://localhost:8090/f/banner.png",
         icon: String? = "http://localhost:8090/f/icon.png",
         genreSlug: String = "arcade",
-        developerName: String = "Acinorev Studio",
+        developerName: String = "Akinorev Studio",
         authorUsername: String = user.username,
         platforms: List<String> = listOf("mobile", "pc"),
         publishedAt: String? = "2026-11-10T12:00:00Z",
@@ -605,7 +796,7 @@ object ApiFixtures {
 
     fun searchDeveloperItem(
         id: String = "developer-1",
-        name: String = "Acinorev Studio",
+        name: String = "Akinorev Studio",
         handle: String = "acinorev",
     ): SearchItemDto = SearchItemDto(
         id = id,

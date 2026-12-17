@@ -5,6 +5,8 @@ import ru.fet1sov.akinorev.BuildConfig
 object PushConfig {
     const val ChannelId = "acinorev_notifications"
     const val ExtraOpenNotifications = "ru.fet1sov.akinorev.extra.OPEN_NOTIFICATIONS"
+    const val DataAvatar = "avatar"
+    const val DataAvatarUserId = "avatar_user_id"
 
     val isConfigured: Boolean
         get() = BuildConfig.FIREBASE_APP_ID.isNotBlank() &&

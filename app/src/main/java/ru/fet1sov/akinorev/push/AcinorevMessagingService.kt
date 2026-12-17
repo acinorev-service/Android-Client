@@ -14,6 +14,9 @@ class AcinorevMessagingService : FirebaseMessagingService() {
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
-        NotificationPresenter.show(this, message)
+        val application = applicationContext as? AcinorevApplication ?: return
+        application.applicationScope.launch {
+            NotificationPresenter.show(application, message)
+        }
     }
 }

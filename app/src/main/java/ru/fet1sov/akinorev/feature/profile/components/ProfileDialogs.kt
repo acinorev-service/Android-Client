@@ -216,15 +216,16 @@ private fun EditPostDialog(
             )
         }
 
+        PostLocaleSelector(
+            activeLocale = editor.activeLocale,
+            onLocaleChange = onLocaleChange,
+        )
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.End,
         ) {
-            PostLocaleSelector(
-                activeLocale = editor.activeLocale,
-                onLocaleChange = onLocaleChange,
-            )
-            Spacer(modifier = Modifier.weight(1f))
             DialogAction(
                 text = stringResource(R.string.community_posts_delete_cancel),
                 enabled = !editor.isSaving,

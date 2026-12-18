@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -72,6 +73,7 @@ import ru.fet1sov.akinorev.feature.profile.components.ProfileMessageState
 import ru.fet1sov.akinorev.feature.profile.components.postActionErrorText
 import ru.fet1sov.akinorev.feature.profile.components.profileActionErrorText
 import ru.fet1sov.akinorev.feature.profile.components.profileLoadErrorText
+import ru.fet1sov.akinorev.ui.components.ExternalLinkDialog
 import ru.fet1sov.akinorev.ui.components.LocalNameAnimationsEnabled
 import ru.fet1sov.akinorev.ui.components.rememberRefreshWithHaptic
 import ru.fet1sov.akinorev.ui.icons.AppIcon
@@ -96,6 +98,7 @@ fun ProfileScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
     var emojiPickerOpen by rememberSaveable { mutableStateOf(false) }
+    var externalLink by remember { mutableStateOf<String?>(null) }
 
     val avatarPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
@@ -200,6 +203,10 @@ fun ProfileScreen(
                 onOpenEmojiPicker = { emojiPickerOpen = true },
                 onEditUsernameChange = viewModel::onEditUsernameChange,
                 onEditBioChange = viewModel::onEditBioChange,
+                onEditLinkChange = viewModel::onEditLinkChange,
+                onAddLink = viewModel::addEditLink,
+                onRemoveLink = viewModel::removeEditLink,
+                onLinkClick = { link -> externalLink = link },
                 onEditNameColorChange = viewModel::onEditNameColorChange,
                 onEditNameAnimationChange = viewModel::onEditNameAnimationChange,
                 onSaveProfile = viewModel::saveProfile,
@@ -255,6 +262,20 @@ fun ProfileScreen(
                 onDismiss = { emojiPickerOpen = false },
             )
         }
+
+        externalLink?.let { link ->
+            ExternalLinkDialog(
+                url = link,
+                palette = palette,
+                onConfirm = {
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
+                    }
+                    externalLink = null
+                },
+                onDismiss = { externalLink = null },
+            )
+        }
     }
 }
 
@@ -282,6 +303,10 @@ private fun ProfileContent(
     onOpenEmojiPicker: () -> Unit,
     onEditUsernameChange: (String) -> Unit,
     onEditBioChange: (String) -> Unit,
+    onEditLinkChange: (Int, String) -> Unit,
+    onAddLink: () -> Unit,
+    onRemoveLink: (Int) -> Unit,
+    onLinkClick: (String) -> Unit,
     onEditNameColorChange: (String) -> Unit,
     onEditNameAnimationChange: (String) -> Unit,
     onSaveProfile: () -> Unit,
@@ -327,6 +352,10 @@ private fun ProfileContent(
                         onOpenEmojiPicker = onOpenEmojiPicker,
                         onEditUsernameChange = onEditUsernameChange,
                         onEditBioChange = onEditBioChange,
+                        onEditLinkChange = onEditLinkChange,
+                        onAddLink = onAddLink,
+                        onRemoveLink = onRemoveLink,
+                        onLinkClick = onLinkClick,
                         onEditNameColorChange = onEditNameColorChange,
                         onEditNameAnimationChange = onEditNameAnimationChange,
                         onSaveProfile = onSaveProfile,

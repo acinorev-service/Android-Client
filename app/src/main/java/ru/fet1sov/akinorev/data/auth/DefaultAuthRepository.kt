@@ -95,6 +95,7 @@ class DefaultAuthRepository(
         dhPubKey: String?,
         nameColor: String?,
         nameAnimation: String?,
+        links: List<String>?,
     ): AuthResult<AuthUser> =
         when (val result = client.execute {
             api.updateProfile(
@@ -105,6 +106,7 @@ class DefaultAuthRepository(
                     dhPubKey = dhPubKey,
                     nameColor = nameColor,
                     nameAnimation = nameAnimation,
+                    links = links,
                 ),
             )
         }) {

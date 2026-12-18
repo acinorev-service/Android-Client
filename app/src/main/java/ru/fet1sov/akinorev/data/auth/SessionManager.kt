@@ -84,4 +84,5 @@ private fun AuthUser.asStored(): StoredUser =
         nameAnimation = nameAnimation,
         locale = locale,
         createdAt = createdAt,
+        links = links,
     )

@@ -57,6 +57,7 @@ fun profileEditErrorText(error: ProfileEditError): String = when (error) {
     ProfileEditError.UsernameTooShort -> stringResource(R.string.community_profile_edit_error_username_too_short)
     ProfileEditError.UsernameTooLong -> stringResource(R.string.community_profile_edit_error_username_too_long)
     ProfileEditError.InvalidValue -> stringResource(R.string.community_profile_edit_error_invalid_value)
+    ProfileEditError.InvalidLink -> stringResource(R.string.community_profile_edit_error_invalid_link)
     ProfileEditError.AvatarUnsupported -> stringResource(R.string.community_profile_edit_error_avatar_unsupported)
     ProfileEditError.AvatarTooLarge -> stringResource(R.string.community_profile_edit_error_avatar_too_large)
     ProfileEditError.AvatarUnreadable -> stringResource(R.string.community_profile_edit_error_avatar_unreadable)

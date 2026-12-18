@@ -237,7 +237,12 @@
     <string name="search_error">Не удалось выполнить поиск</string>
     <string name="search_prompt">Введите запрос, чтобы найти игры, людей и студии</string>
 
-    <string name="community_profile_followers">Кенты</string>
+    <plurals name="community_profile_followers">
+        <item quantity="one">кент</item>
+        <item quantity="few">кента</item>
+        <item quantity="many">кентов</item>
+        <item quantity="other">кента</item>
+    </plurals>
     <string name="community_profile_follow">Отслеживать</string>
     <string name="community_profile_unfollow">Отписаться</string>
     <string name="community_profile_online">В сети</string>
@@ -248,7 +253,12 @@
     <string name="community_profile_edit">Редактировать профиль</string>
     <string name="community_profile_edit_username">Имя пользователя</string>
     <string name="community_profile_edit_bio">О себе</string>
+    <string name="community_profile_edit_bio_hint">Упоминайте профили через @username</string>
     <string name="community_profile_edit_bio_counter">%1$d/%2$d</string>
+    <string name="community_profile_edit_links">Ссылки</string>
+    <string name="community_profile_edit_add_link">Добавить ссылку</string>
+    <string name="community_profile_edit_link_placeholder">example.com</string>
+    <string name="community_profile_edit_remove_link">Удалить ссылку</string>
     <string name="community_profile_edit_save">Сохранить</string>
     <string name="community_profile_edit_cancel">Отмена</string>
     <string name="community_profile_edit_saving">Сохраняем…</string>
@@ -263,10 +273,11 @@
     <string name="community_profile_edit_error_username_taken">Это имя уже занято</string>
     <string name="community_profile_edit_error_username_limited">Имя можно менять только раз в 30 дней</string>
     <string name="community_profile_edit_error_subscription_required">Цвет и анимация имени доступны только подписчикам Crystal</string>
-    <string name="community_profile_edit_error_bio_too_long">Описание может содержать не более 30 символов</string>
+    <string name="community_profile_edit_error_bio_too_long">Описание может содержать не более 50 символов</string>
     <string name="community_profile_edit_error_username_too_short">Имя должно содержать минимум 3 символа</string>
     <string name="community_profile_edit_error_username_too_long">Имя может содержать не более 24 символов</string>
     <string name="community_profile_edit_error_invalid_value">В имени допустимы только латинские буквы и цифры</string>
+    <string name="community_profile_edit_error_invalid_link">Проверьте ссылки: адрес должен быть корректным</string>
     <string name="community_profile_edit_error_avatar_unsupported">Неподдерживаемый формат аватара</string>
     <string name="community_profile_edit_error_avatar_too_large">Аватар больше 10 МБ</string>
     <string name="community_profile_edit_error_avatar_unreadable">Не удалось прочитать аватар</string>

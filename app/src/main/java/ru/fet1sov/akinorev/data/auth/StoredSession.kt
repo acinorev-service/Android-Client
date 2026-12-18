@@ -35,6 +35,7 @@ data class StoredUser(
     val nameAnimation: String = "",
     val locale: String = "",
     val createdAt: String? = null,
+    val links: List<String> = emptyList(),
 )
 
 internal fun UserDto.asStored(): StoredUser =
@@ -52,6 +53,7 @@ internal fun UserDto.asStored(): StoredUser =
         nameAnimation = nameAnimation,
         locale = locale,
         createdAt = createdAt,
+        links = links.orEmpty(),
     )
 
 internal fun StoredUser.asDomain(): AuthUser =
@@ -69,6 +71,7 @@ internal fun StoredUser.asDomain(): AuthUser =
         nameAnimation = nameAnimation,
         locale = locale,
         createdAt = createdAt,
+        links = links,
     )
 
 internal fun UserDto.asDomain(): AuthUser = asStored().asDomain()

@@ -14,6 +14,7 @@ data class AuthUser(
     val nameAnimation: String,
     val locale: String,
     val createdAt: String?,
+    val links: List<String> = emptyList(),
 ) {
     val displayName: String
         get() = username.ifBlank { email.substringBefore('@') }

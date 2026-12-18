@@ -28,6 +28,7 @@ data class CommunityProfile(
     val nameColor: String,
     val nameAnimation: String,
     val badges: List<ProfileBadge>,
+    val links: List<String> = emptyList(),
 )
 
 @Immutable

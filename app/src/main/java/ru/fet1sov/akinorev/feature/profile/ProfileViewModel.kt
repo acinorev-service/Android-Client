@@ -229,6 +229,7 @@ class ProfileViewModel(
                     isActive = true,
                     username = profile.username,
                     bio = profile.bio,
+                    links = profile.links.take(MaxProfileLinks).ifEmpty { listOf("") },
                     nameColor = profile.nameColor.ifBlank { DefaultNameColor },
                     nameAnimation = profile.nameAnimation,
                 ),
@@ -247,6 +248,38 @@ class ProfileViewModel(
     fun onEditBioChange(value: String) {
         val limited = value.take(BioMaxLength)
         mutableUiState.update { it.copy(editing = it.editing.copy(bio = limited, error = null)) }
+    }
+
+    fun onEditLinkChange(index: Int, value: String) {
+        val state = mutableUiState.value
+        if (!state.editing.isActive || index !in state.editing.links.indices) return
+        val limited = value.take(LinkMaxLength)
+        mutableUiState.update { current ->
+            val links = current.editing.links.toMutableList()
+            links[index] = limited
+            current.copy(editing = current.editing.copy(links = links, error = null))
+        }
+    }
+
+    fun addEditLink() {
+        val state = mutableUiState.value
+        if (!state.editing.isActive || state.editing.links.size >= MaxProfileLinks) return
+        mutableUiState.update {
+            it.copy(editing = it.editing.copy(links = it.editing.links + "", error = null))
+        }
+    }
+
+    fun removeEditLink(index: Int) {
+        val state = mutableUiState.value
+        if (!state.editing.isActive || index !in state.editing.links.indices) return
+        val links = if (state.editing.links.size <= 1) {
+            listOf("")
+        } else {
+            state.editing.links.filterIndexed { position, _ -> position != index }
+        }
+        mutableUiState.update {
+            it.copy(editing = it.editing.copy(links = links, error = null))
+        }
     }
 
     fun onEditNameColorChange(value: String) {
@@ -298,6 +331,12 @@ class ProfileViewModel(
                 mutableUiState.update { it.copy(editing = it.editing.copy(error = ProfileEditError.BioTooLong)) }
                 return
             }
+        }
+
+        val links = collectEditLinks(edit.links)
+        if (links == null) {
+            mutableUiState.update { it.copy(editing = it.editing.copy(error = ProfileEditError.InvalidLink)) }
+            return
         }
 
         if (profile.isSubscribed) {
@@ -353,8 +392,10 @@ class ProfileViewModel(
             }
             val newUsername = username.takeIf { it != profile.username }
             val newBio = edit.bio.takeIf { it != profile.bio }
+            val currentLinks = profile.links.mapNotNull { normalizeProfileLink(it) }.filter { it.isNotBlank() }
+            val newLinks = links.takeIf { it != currentLinks }
 
-            if (avatarUrl == null && nameColor == null && nameAnimation == null && newUsername == null && newBio == null) {
+            if (avatarUrl == null && nameColor == null && nameAnimation == null && newUsername == null && newBio == null && newLinks == null) {
                 mutableUiState.update { it.copy(editing = ProfileEditUiState()) }
                 return@launch
             }
@@ -365,6 +406,7 @@ class ProfileViewModel(
                 avatar = avatarUrl,
                 nameColor = nameColor,
                 nameAnimation = nameAnimation,
+                links = newLinks,
             )) {
                 is AuthResult.Success -> {
                     val updated = result.value
@@ -380,6 +422,7 @@ class ProfileViewModel(
                                 avatarPath = updated.avatar.ifBlank { it.profile?.avatarPath.orEmpty() },
                                 nameColor = updated.nameColor,
                                 nameAnimation = updated.nameAnimation,
+                                links = updated.links,
                             ),
                             renamedTo = if (renamed) updated.username else null,
                         )
@@ -1266,6 +1309,29 @@ class ProfileViewModel(
         }
     }
 
+    private fun collectEditLinks(rawLinks: List<String>): List<String>? {
+        val links = mutableListOf<String>()
+        rawLinks.forEach { raw ->
+            if (raw.isBlank()) return@forEach
+            val normalized = normalizeProfileLink(raw) ?: return null
+            links += normalized
+        }
+        return links.takeIf { it.size <= MaxProfileLinks }
+    }
+
+    private fun normalizeProfileLink(raw: String): String? {
+        val value = raw.trim()
+        if (value.isEmpty()) return null
+        if (value.codePointCount(0, value.length) > LinkMaxLength) return null
+        val withScheme = if (SchemeRegex.containsMatchIn(value)) value else "https://$value"
+        return runCatching {
+            val uri = java.net.URI(withScheme)
+            val scheme = uri.scheme?.lowercase()
+            if ((scheme != "http" && scheme != "https") || uri.host.isNullOrBlank()) return null
+            uri.toString()
+        }.getOrNull()
+    }
+
     override fun onCleared() {
         val username = mutableUiState.value.profile?.username ?: currentUsername
         unsubscribePresence(username)
@@ -1273,7 +1339,9 @@ class ProfileViewModel(
     }
 
     companion object {
-        private const val BioMaxLength = 30
+        private const val BioMaxLength = 50
+        private const val MaxProfileLinks = 5
+        private const val LinkMaxLength = 300
         private const val PostMaxLength = 4000
         private const val ReportCommentMaxLength = 500
         private const val DefaultNameColor = "#ffffff"
@@ -1281,6 +1349,7 @@ class ProfileViewModel(
         private const val FollowersEventType = "followers_update"
         private val UsernameRegex = Regex("^[A-Za-z0-9]{3,24}$")
         private val HexColorRegex = Regex("^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
+        private val SchemeRegex = Regex("^[a-z][a-z0-9+.-]*://", RegexOption.IGNORE_CASE)
         private val NameAnimations = setOf("", "gradient", "rainbow")
 
         fun factory(username: String): ViewModelProvider.Factory = viewModelFactory {

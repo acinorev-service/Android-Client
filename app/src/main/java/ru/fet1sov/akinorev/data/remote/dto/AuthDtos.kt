@@ -36,6 +36,7 @@ data class UserDto(
     @SerialName("following_count") val followingCount: Int = 0,
     @SerialName("is_blocked") val isBlocked: Boolean = false,
     @SerialName("equipped_badges") val equippedBadges: List<EquippedBadgeDto>? = null,
+    val links: List<String>? = null,
 )
 
 @Serializable
@@ -136,4 +137,5 @@ data class UpdateProfileRequest(
     @SerialName("dh_pub_key") val dhPubKey: String? = null,
     @SerialName("name_color") val nameColor: String? = null,
     @SerialName("name_animation") val nameAnimation: String? = null,
+    val links: List<String>? = null,
 )

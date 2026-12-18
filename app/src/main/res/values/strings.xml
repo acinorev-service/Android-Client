@@ -236,7 +236,10 @@
     <string name="search_error">Search failed</string>
     <string name="search_prompt">Type a query to find games, people and studios</string>
 
-    <string name="community_profile_followers">Dudes</string>
+    <plurals name="community_profile_followers">
+        <item quantity="one">dude</item>
+        <item quantity="other">dudes</item>
+    </plurals>
     <string name="community_profile_follow">Follow</string>
     <string name="community_profile_unfollow">Unfollow</string>
     <string name="community_profile_online">Online</string>
@@ -247,7 +250,12 @@
     <string name="community_profile_edit">Edit profile</string>
     <string name="community_profile_edit_username">Username</string>
     <string name="community_profile_edit_bio">Bio</string>
+    <string name="community_profile_edit_bio_hint">Mention profiles with @username</string>
     <string name="community_profile_edit_bio_counter">%1$d/%2$d</string>
+    <string name="community_profile_edit_links">Links</string>
+    <string name="community_profile_edit_add_link">Add link</string>
+    <string name="community_profile_edit_link_placeholder">example.com</string>
+    <string name="community_profile_edit_remove_link">Remove link</string>
     <string name="community_profile_edit_save">Save</string>
     <string name="community_profile_edit_cancel">Cancel</string>
     <string name="community_profile_edit_saving">Saving…</string>
@@ -262,10 +270,11 @@
     <string name="community_profile_edit_error_username_taken">This username is already taken</string>
     <string name="community_profile_edit_error_username_limited">Username can only be changed once every 30 days</string>
     <string name="community_profile_edit_error_subscription_required">Name color and animation are available only to Crystal subscribers</string>
-    <string name="community_profile_edit_error_bio_too_long">Bio must be 30 characters or fewer</string>
+    <string name="community_profile_edit_error_bio_too_long">Bio must be 50 characters or fewer</string>
     <string name="community_profile_edit_error_username_too_short">Username must be at least 3 characters</string>
     <string name="community_profile_edit_error_username_too_long">Username must be 24 characters or fewer</string>
     <string name="community_profile_edit_error_invalid_value">Username may contain only latin letters and digits</string>
+    <string name="community_profile_edit_error_invalid_link">Check the links: each address must be valid</string>
     <string name="community_profile_edit_error_avatar_unsupported">Unsupported avatar format</string>
     <string name="community_profile_edit_error_avatar_too_large">Avatar is larger than 10 MB</string>
     <string name="community_profile_edit_error_avatar_unreadable">Could not read the avatar</string>

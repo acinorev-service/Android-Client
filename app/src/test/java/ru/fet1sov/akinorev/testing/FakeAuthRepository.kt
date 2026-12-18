@@ -23,6 +23,7 @@ class FakeAuthRepository(
     var lastUpdateAvatar: String? = null
     var lastUpdateNameColor: String? = null
     var lastUpdateNameAnimation: String? = null
+    var lastUpdateLinks: List<String>? = null
     var updateProfileResult: AuthResult<AuthUser>? = null
 
     override suspend fun restoreSession(): AuthResult<Unit> = AuthResult.Success(Unit)
@@ -47,6 +48,7 @@ class FakeAuthRepository(
         dhPubKey: String?,
         nameColor: String?,
         nameAnimation: String?,
+        links: List<String>?,
     ): AuthResult<AuthUser> {
         updateProfileCalls += 1
         lastUpdateUsername = username
@@ -54,6 +56,7 @@ class FakeAuthRepository(
         lastUpdateAvatar = avatar
         lastUpdateNameColor = nameColor
         lastUpdateNameAnimation = nameAnimation
+        lastUpdateLinks = links
 
         updateProfileResult?.let { return it }
 
@@ -65,6 +68,7 @@ class FakeAuthRepository(
             avatar = avatar ?: current.avatar,
             nameColor = nameColor ?: current.nameColor,
             nameAnimation = nameAnimation ?: current.nameAnimation,
+            links = links ?: current.links,
         )
         mutableSession.value = SessionState.Authorized(updated)
         return AuthResult.Success(updated)
@@ -89,6 +93,7 @@ fun authorizedUser(
     isSubscribed: Boolean = false,
     nameColor: String = "",
     nameAnimation: String = "",
+    links: List<String> = emptyList(),
 ): AuthUser = AuthUser(
     id = id,
     username = username,
@@ -103,6 +108,7 @@ fun authorizedUser(
     nameAnimation = nameAnimation,
     locale = "ru",
     createdAt = "2026-01-01T00:00:00Z",
+    links = links,
 )
 
 fun authorizedSession(user: AuthUser = authorizedUser()): SessionState =

@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -48,6 +49,10 @@ fun ProfileHeaderSection(
     onOpenEmojiPicker: () -> Unit,
     onEditUsernameChange: (String) -> Unit,
     onEditBioChange: (String) -> Unit,
+    onEditLinkChange: (Int, String) -> Unit,
+    onAddLink: () -> Unit,
+    onRemoveLink: (Int) -> Unit,
+    onLinkClick: (String) -> Unit,
     onEditNameColorChange: (String) -> Unit,
     onEditNameAnimationChange: (String) -> Unit,
     onSaveProfile: () -> Unit,
@@ -263,6 +268,107 @@ fun ProfileHeaderSection(
                     }
                 }
             }
+
+            Text(
+                text = stringResource(R.string.community_profile_edit_bio_hint),
+                color = palette.textMuted,
+                fontSize = 11.sp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 2.dp),
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = stringResource(R.string.community_profile_edit_links),
+                color = palette.textMuted,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            editing.links.forEachIndexed { index, link ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    OutlinedTextField(
+                        value = link,
+                        onValueChange = { value -> onEditLinkChange(index, value) },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        placeholder = {
+                            Text(
+                                text = stringResource(R.string.community_profile_edit_link_placeholder),
+                                color = palette.textMuted,
+                                fontSize = 14.sp,
+                            )
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = palette.textMuted,
+                            unfocusedBorderColor = palette.barBorder,
+                            focusedContainerColor = palette.bar,
+                            unfocusedContainerColor = palette.bar,
+                            cursorColor = palette.textPrimary,
+                            focusedTextColor = palette.textPrimary,
+                            unfocusedTextColor = palette.textPrimary,
+                        ),
+                    )
+
+                    if (editing.links.size > 1) {
+                        Surface(
+                            onClick = { onRemoveLink(index) },
+                            shape = CircleShape,
+                            color = palette.barBorder.copy(alpha = 0.25f),
+                        ) {
+                            Box(
+                                modifier = Modifier.size(36.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                AppIcon(
+                                    kind = AppIconKind.Close,
+                                    tint = palette.textPrimary,
+                                    contentDescription = stringResource(R.string.community_profile_edit_remove_link),
+                                    modifier = Modifier.size(15.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (editing.links.size < MaxProfileLinks) {
+                Surface(
+                    onClick = onAddLink,
+                    shape = RoundedCornerShape(50),
+                    color = palette.barBorder.copy(alpha = 0.25f),
+                    modifier = Modifier.padding(top = 6.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        AppIcon(
+                            kind = AppIconKind.Plus,
+                            tint = palette.textPrimary,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.community_profile_edit_add_link),
+                            color = palette.textPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                }
+            }
         } else if (profile.bio.isNotBlank()) {
             Box(
                 modifier = Modifier
@@ -281,6 +387,29 @@ fun ProfileHeaderSection(
                     modifier = Modifier.fillMaxWidth(),
                     emojiSize = 22.sp,
                 )
+            }
+        }
+
+        if (!editing.isActive && profile.links.isNotEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                profile.links.forEach { link ->
+                    Text(
+                        text = displayLink(link),
+                        color = palette.textPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        textDecoration = TextDecoration.Underline,
+                        modifier = Modifier
+                            .clickable { onLinkClick(link) }
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                    )
+                }
             }
         }
 
@@ -377,7 +506,7 @@ fun ProfileFollowers(
             lineHeight = 42.sp,
         )
         Text(
-            text = stringResource(R.string.community_profile_followers).uppercase(),
+            text = pluralStringResource(R.plurals.community_profile_followers, count, count).uppercase(),
             color = palette.textMuted,
             fontSize = 18.sp,
             fontWeight = FontWeight.Bold,
@@ -413,6 +542,9 @@ private fun editErrorText(error: ru.fet1sov.akinorev.feature.profile.ProfileEdit
     ru.fet1sov.akinorev.feature.profile.ProfileEditError.InvalidValue ->
         stringResource(R.string.community_profile_edit_error_invalid_value)
 
+    ru.fet1sov.akinorev.feature.profile.ProfileEditError.InvalidLink ->
+        stringResource(R.string.community_profile_edit_error_invalid_link)
+
     ru.fet1sov.akinorev.feature.profile.ProfileEditError.AvatarUnsupported ->
         stringResource(R.string.community_profile_edit_error_avatar_unsupported)
 
@@ -423,5 +555,9 @@ private fun editErrorText(error: ru.fet1sov.akinorev.feature.profile.ProfileEdit
         stringResource(R.string.community_profile_edit_error_avatar_unreadable)
 }
 
-private const val BioMaxLength = 30
+private const val BioMaxLength = 50
+private const val MaxProfileLinks = 5
 private val EditErrorColor = Color(0xFFE5484D)
+
+private fun displayLink(url: String): String =
+    url.replace(Regex("^https?://", RegexOption.IGNORE_CASE), "").trimEnd('/')

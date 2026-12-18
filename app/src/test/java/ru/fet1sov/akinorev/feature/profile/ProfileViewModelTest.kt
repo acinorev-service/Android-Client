@@ -217,6 +217,70 @@ class ProfileViewModelTest {
     }
 
     @Test
+    fun saveProfile_sendsNormalizedLinks() = runTest(mainDispatcher) {
+        community.profileResult = AuthResult.Success(fakeCommunityProfile(links = emptyList()))
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        community.profileResult = AuthResult.Success(
+            fakeCommunityProfile(links = listOf("https://example.com", "https://github.com/fet1sov")),
+        )
+
+        viewModel.startEditingProfile()
+        viewModel.onEditLinkChange(0, "example.com")
+        viewModel.addEditLink()
+        viewModel.onEditLinkChange(1, "https://github.com/fet1sov")
+        viewModel.saveProfile()
+        advanceUntilIdle()
+
+        assertEquals(1, auth.updateProfileCalls)
+        assertEquals(
+            listOf("https://example.com", "https://github.com/fet1sov"),
+            auth.lastUpdateLinks,
+        )
+        assertEquals(
+            listOf("https://example.com", "https://github.com/fet1sov"),
+            viewModel.uiState.value.profile?.links,
+        )
+    }
+
+    @Test
+    fun saveProfile_rejectsInvalidLink() = runTest(mainDispatcher) {
+        community.profileResult = AuthResult.Success(fakeCommunityProfile())
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.startEditingProfile()
+        viewModel.onEditLinkChange(0, "not a link")
+        viewModel.saveProfile()
+        advanceUntilIdle()
+
+        assertEquals(ProfileEditError.InvalidLink, viewModel.uiState.value.editing.error)
+        assertEquals(0, auth.updateProfileCalls)
+    }
+
+    @Test
+    fun removeEditLink_keepsSingleEmptyField() = runTest(mainDispatcher) {
+        community.profileResult = AuthResult.Success(
+            fakeCommunityProfile(links = listOf("https://example.com", "https://github.com/fet1sov")),
+        )
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.startEditingProfile()
+        assertEquals(2, viewModel.uiState.value.editing.links.size)
+
+        viewModel.removeEditLink(0)
+        assertEquals(listOf("https://github.com/fet1sov"), viewModel.uiState.value.editing.links)
+
+        viewModel.removeEditLink(0)
+        assertEquals(listOf(""), viewModel.uiState.value.editing.links)
+    }
+
+    @Test
     fun load_sortsScheduledPostsByPublicationDate() = runTest(mainDispatcher) {
         community.profileResult = AuthResult.Success(fakeCommunityProfile())
         community.postsResults[0] = AuthResult.Success(

@@ -239,6 +239,7 @@ fun fakeCommunityProfile(
     isSubscribed: Boolean = false,
     nameColor: String = "",
     nameAnimation: String = "",
+    links: List<String> = emptyList(),
 ): CommunityProfile = CommunityProfile(
     id = id,
     username = username,
@@ -254,6 +255,7 @@ fun fakeCommunityProfile(
     nameColor = nameColor,
     nameAnimation = nameAnimation,
     badges = emptyList<ProfileBadge>(),
+    links = links,
 )
 
 fun fakePostAuthor(

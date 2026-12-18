@@ -27,6 +27,7 @@ interface AuthRepository {
         dhPubKey: String? = null,
         nameColor: String? = null,
         nameAnimation: String? = null,
+        links: List<String>? = null,
     ): AuthResult<AuthUser>
 
     suspend fun fetchKeyCustody(): AuthResult<KeyCustody>

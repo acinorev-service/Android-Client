@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -59,25 +62,57 @@ fun InventoryScreen(
 
     LaunchedEffect(viewModel) { viewModel.refresh() }
 
+    val pagerState = rememberPagerState(initialPage = uiState.activeTab.ordinal) {
+        InventoryTab.entries.size
+    }
+
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage }
+            .collect { page ->
+                val tab = InventoryTab.entries.getOrNull(page) ?: return@collect
+                if (tab != viewModel.uiState.value.activeTab) {
+                    viewModel.selectTab(tab)
+                }
+            }
+    }
+
+    LaunchedEffect(uiState.activeTab) {
+        val target = uiState.activeTab.ordinal
+        if (pagerState.currentPage != target) {
+            pagerState.animateScrollToPage(target)
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .padding(bottom = NavigationBarContentPadding),
     ) {
         InventoryHeader(uiState = uiState, palette = palette)
 
         when {
-            uiState.isAuthPending -> InventorySkeletonGrid(palette = palette)
+            uiState.isAuthPending -> Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                InventorySkeletonGrid(palette = palette)
+            }
 
-            !uiState.isAuthenticated -> UnauthorizedAccess(
-                title = stringResource(R.string.acy_unauthorized_title),
-                description = stringResource(R.string.acy_unauthorized_description),
-                buttonLabel = stringResource(R.string.acy_unauthorized_login),
-                icon = AppIconKind.Inventory,
-                onAction = {},
-                hideButton = true,
-            )
+            !uiState.isAuthenticated -> Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                UnauthorizedAccess(
+                    title = stringResource(R.string.acy_unauthorized_title),
+                    description = stringResource(R.string.acy_unauthorized_description),
+                    buttonLabel = stringResource(R.string.acy_unauthorized_login),
+                    icon = AppIconKind.Inventory,
+                    onAction = {},
+                    hideButton = true,
+                )
+            }
 
             else -> {
                 FeedbackBanner(uiState = uiState, palette = palette)
@@ -86,13 +121,36 @@ fun InventoryScreen(
                     palette = palette,
                     onSelect = viewModel::selectTab,
                 )
-                when (uiState.activeTab) {
-                    InventoryTab.Equipped -> EquippedSlotsTab(uiState = uiState, palette = palette, viewModel = viewModel)
-                    InventoryTab.Badges -> BadgesTab(uiState = uiState, palette = palette, viewModel = viewModel)
-                    InventoryTab.Items -> ItemsTab(uiState = uiState, palette = palette)
+
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    pageSpacing = 0.dp,
+                ) { page ->
+                    PagerPage {
+                        when (InventoryTab.entries.getOrNull(page)) {
+                            InventoryTab.Equipped -> EquippedSlotsTab(uiState = uiState, palette = palette, viewModel = viewModel)
+                            InventoryTab.Badges -> BadgesTab(uiState = uiState, palette = palette, viewModel = viewModel)
+                            InventoryTab.Items -> ItemsTab(uiState = uiState, palette = palette)
+                            null -> Unit
+                        }
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PagerPage(content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState()),
+    ) {
+        content()
     }
 }
 

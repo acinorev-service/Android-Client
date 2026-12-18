@@ -74,6 +74,7 @@ class ProfileViewModel(
     init {
         observeSession()
         observeRealtime()
+        observeCreatedPosts()
         load(keepContent = false)
     }
 
@@ -105,7 +106,11 @@ class ProfileViewModel(
                     mutableUiState.update {
                         it.copy(
                             posts = it.posts + fresh,
-                            scheduledPosts = sortScheduledPosts(result.value.scheduledPosts),
+                            scheduledPosts = if (offset == 0 || result.value.scheduledPosts.isNotEmpty()) {
+                                sortScheduledPosts(result.value.scheduledPosts)
+                            } else {
+                                it.scheduledPosts
+                            },
                             isLoadingMore = false,
                             hasMorePosts = result.value.hasMore,
                         )
@@ -585,8 +590,13 @@ class ProfileViewModel(
             ?: return
         if (post.isRepost) return
 
-        val activeLocale = postLocaleTag(languageTagProvider())
+        val uiLocale = postLocaleTag(languageTagProvider())
         val content = PostLocales.associateWith { locale -> post.content[locale].orEmpty() }
+        val activeLocale = if (content[uiLocale].orEmpty().isNotBlank()) {
+            uiLocale
+        } else {
+            PostLocales.firstOrNull { content[it].orEmpty().isNotBlank() } ?: uiLocale
+        }
         val images = post.images.map { image ->
             ComposerImageUi(
                 id = UUID.randomUUID().toString(),
@@ -1036,6 +1046,29 @@ class ProfileViewModel(
                         loadRelation(profileUsername)
                     }
                     subscribePresence()
+                }
+            }
+        }
+    }
+
+    private fun observeCreatedPosts() {
+        viewModelScope.launch {
+            communityRepository.createdPosts.collect { post ->
+                val state = mutableUiState.value
+                if (!state.isSelf || state.isBlocked) return@collect
+
+                if (post.scheduledAtMillis != null) {
+                    if (state.scheduledPosts.none { it.id == post.id }) {
+                        mutableUiState.update {
+                            it.copy(scheduledPosts = sortScheduledPosts(it.scheduledPosts + post))
+                        }
+                        resolveEmojiUrls()
+                    }
+                } else if (state.posts.none { it.id == post.id }) {
+                    mutableUiState.update {
+                        it.copy(posts = sortPosts(listOf(post) + it.posts))
+                    }
+                    resolveEmojiUrls()
                 }
             }
         }

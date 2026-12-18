@@ -71,6 +71,7 @@ enum class AppIconKind {
     Pause,
     Music,
     Globe,
+    Inventory,
 }
 
 @Composable
@@ -154,6 +155,7 @@ private fun AppIconKind.toVector(): ImageVector? = when (this) {
     AppIconKind.Reply -> AppIcons.Reply
     AppIconKind.Battery -> AppIcons.Battery
     AppIconKind.Globe -> AppIcons.Globe
+    AppIconKind.Inventory -> AppIcons.Inventory
     AppIconKind.Home,
     AppIconKind.Logotype,
     -> null
@@ -654,6 +656,19 @@ object AppIcons {
         vector(
             viewport = 92f,
             VectorShape(GlobeBody),
+        )
+    }
+
+    val Inventory: ImageVector by lazy {
+        vector(
+            viewport = 24f,
+            VectorShape(
+                "M0 4.6A2.6 2.6 0 0 1 2.6 2h18.8A2.6 2.6 0 0 1 24 4.6v.8A2.6 2.6 0 0 1 21.4 8H21" +
+                    "v10.6c0 1.33-1.07 2.4-2.4 2.4H5.4C4.07 21 3 19.93 3 18.6V8h-.4A2.6 2.6 0 0 1 0 5.4v-.8Z" +
+                    "M2.6 4a.6.6 0 0 0-.6.6v.8a.6.6 0 0 0 .6.6h18.8a.6.6 0 0 0 .6-.6v-.8a.6.6 0 0 0-.6-.6H2.6Z" +
+                    "M8 10a1 1 0 1 0 0 2h8a1 1 0 1 0 0-2H8Z",
+                PathFillType.EvenOdd,
+            ),
         )
     }
 }

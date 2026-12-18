@@ -12,10 +12,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import ru.fet1sov.akinorev.R
 import ru.fet1sov.akinorev.feature.community.CommunityScreen
 import ru.fet1sov.akinorev.feature.emojis.EmojiCreateScreen
 import ru.fet1sov.akinorev.feature.emojis.EmojisScreen
@@ -34,12 +36,16 @@ import ru.fet1sov.akinorev.model.EmojiCreateDestination
 import ru.fet1sov.akinorev.model.EmojisDestination
 import ru.fet1sov.akinorev.model.GamesDestination
 import ru.fet1sov.akinorev.model.HomeDestination
+import ru.fet1sov.akinorev.model.InventoryDestination
+import ru.fet1sov.akinorev.model.LegalInfoDestination
 import ru.fet1sov.akinorev.model.MenuDestination
 import ru.fet1sov.akinorev.model.MessagesDestination
 import ru.fet1sov.akinorev.model.NotificationsDestination
 import ru.fet1sov.akinorev.model.PlayDestination
 import ru.fet1sov.akinorev.model.ProfileDestination
 import ru.fet1sov.akinorev.model.SettingsDestination
+import ru.fet1sov.akinorev.ui.components.SectionPlaceholder
+import ru.fet1sov.akinorev.ui.icons.AppIconKind
 import ru.fet1sov.akinorev.ui.system.LocalUiAnimationsEnabled
 
 private const val ChatEnterMillis = 280
@@ -174,6 +180,22 @@ fun AcinorevNavHost(
         }
         composable<SettingsDestination> {
             SettingsScreen()
+        }
+        composable<InventoryDestination> {
+            SectionPlaceholder(
+                title = stringResource(R.string.navigation_inventory),
+                path = InventoryDestination.path,
+                description = stringResource(R.string.nav_menu_description),
+                icon = AppIconKind.Inventory,
+            )
+        }
+        composable<LegalInfoDestination> {
+            SectionPlaceholder(
+                title = stringResource(R.string.legal_info_title),
+                path = LegalInfoDestination.path,
+                description = stringResource(R.string.legal_info_description),
+                icon = AppIconKind.File,
+            )
         }
         composable<ProfileDestination> { entry ->
             val destination = entry.toRoute<ProfileDestination>()

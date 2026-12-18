@@ -97,11 +97,51 @@ class MenuViewModelTest {
     }
 
     @Test
-    fun uiState_exposesMenuEntries() = runTest(mainDispatcher) {
+    fun guest_seesOnlyPublicEntriesWithoutCategoryHeaders() = runTest(mainDispatcher) {
         val viewModel = MenuViewModel(repository)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
         advanceUntilIdle()
 
-        assertEquals(MenuEntry.entries, viewModel.uiState.value.entries)
+        val state = viewModel.uiState.value
+        assertEquals(listOf(MenuEntry.LegalInfo, MenuEntry.Settings), state.visibleEntries)
+        assertTrue(state.groups.all { group -> group.category == null })
+        assertFalse(state.isAuthenticated)
+    }
+
+    @Test
+    fun authorized_groupsEntriesByCategory() = runTest(mainDispatcher) {
+        sessionManager.save(ApiFixtures.user.asDomain(), ApiFixtures.tokens.asDomain())
+        api.onGetProfile = { ApiFixtures.success(ProfilePayloadDto(user = ApiFixtures.user)) }
+
+        val viewModel = MenuViewModel(repository)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
+        advanceUntilIdle()
+
+        val groups = viewModel.uiState.value.groups
+        assertEquals(
+            listOf(
+                MenuCategory.Main,
+                MenuCategory.Entertainment,
+                MenuCategory.Creation,
+                null,
+            ),
+            groups.map { it.category },
+        )
+        assertEquals(
+            listOf(MenuEntry.Notifications, MenuEntry.Messages, MenuEntry.Community),
+            groups.first { it.category == MenuCategory.Main }.entries,
+        )
+        assertEquals(
+            listOf(MenuEntry.Games, MenuEntry.Inventory),
+            groups.first { it.category == MenuCategory.Entertainment }.entries,
+        )
+        assertEquals(
+            listOf(MenuEntry.Emojis),
+            groups.first { it.category == MenuCategory.Creation }.entries,
+        )
+        assertEquals(
+            listOf(MenuEntry.LegalInfo, MenuEntry.Settings),
+            groups.last().entries,
+        )
     }
 }

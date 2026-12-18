@@ -57,6 +57,12 @@
     <string name="nav_community">Сообщество</string>
     <string name="nav_emojis">Смайлики</string>
     <string name="nav_settings">Настройки</string>
+    <string name="navigation_inventory">Инвентарь</string>
+    <string name="legal_info_title">Доп. информация</string>
+    <string name="legal_info_description">Юридическая информация, документы и условия использования платформы.</string>
+    <string name="navigation_categories_main">Основное</string>
+    <string name="navigation_categories_entertainment">Развлечения</string>
+    <string name="navigation_categories_creation">Творчество</string>
 
     <string name="section_notifications_description">Новые подписчики, лайки, комментарии и объявления сообщества.</string>
     <string name="section_community_description">Сообщества, чаты и люди, на которых вы подписаны, в одном месте.</string>

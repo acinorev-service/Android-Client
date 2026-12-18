@@ -8,6 +8,8 @@ import ru.fet1sov.akinorev.model.CommunityDestination
 import ru.fet1sov.akinorev.model.EmojiCreateDestination
 import ru.fet1sov.akinorev.model.EmojisDestination
 import ru.fet1sov.akinorev.model.GamesDestination
+import ru.fet1sov.akinorev.model.InventoryDestination
+import ru.fet1sov.akinorev.model.LegalInfoDestination
 import ru.fet1sov.akinorev.model.MessagesDestination
 import ru.fet1sov.akinorev.model.NotificationsDestination
 import ru.fet1sov.akinorev.model.ProfileDestination
@@ -23,7 +25,9 @@ class MenuNavigationActions(
             MenuEntry.Games -> navigationActions.navigateToTopLevelDestination(GamesDestination)
             MenuEntry.Notifications -> navController.navigate(NotificationsDestination)
             MenuEntry.Community -> navController.navigate(CommunityDestination)
+            MenuEntry.Inventory -> navController.navigate(InventoryDestination)
             MenuEntry.Emojis -> navController.navigate(EmojisDestination)
+            MenuEntry.LegalInfo -> navController.navigate(LegalInfoDestination)
             MenuEntry.Settings -> navController.navigate(SettingsDestination)
         }
     }

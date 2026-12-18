@@ -18,14 +18,25 @@ import ru.fet1sov.akinorev.model.UserProfileSummary
 import ru.fet1sov.akinorev.model.toProfileSummary
 import ru.fet1sov.akinorev.ui.format.formatSubscriptionExpiry
 
+data class MenuGroupUi(
+    val category: MenuCategory?,
+    val entries: List<MenuEntry>,
+)
+
 data class MenuUiState(
     val isAuthPending: Boolean = true,
     val profile: UserProfileSummary? = null,
     val isLoggingOut: Boolean = false,
-    val entries: List<MenuEntry> = MenuEntry.entries,
+    val groups: List<MenuGroupUi> = emptyList(),
 ) {
+    val isAuthenticated: Boolean
+        get() = profile != null
+
     val subscriptionExpiry: String
         get() = formatSubscriptionExpiry(profile?.subscriptionExpiresAt)
+
+    val visibleEntries: List<MenuEntry>
+        get() = groups.flatMap(MenuGroupUi::entries)
 }
 
 class MenuViewModel(
@@ -34,15 +45,17 @@ class MenuViewModel(
     private val loggingOut = MutableStateFlow(false)
 
     val uiState: StateFlow<MenuUiState> = combine(repository.session, loggingOut) { state, isLoggingOut ->
+        val authenticated = state is SessionState.Authorized
         MenuUiState(
             isAuthPending = state is SessionState.Loading,
             profile = (state as? SessionState.Authorized)?.user?.toProfileSummary(),
             isLoggingOut = isLoggingOut,
+            groups = buildMenuGroups(authenticated),
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(UI_STATE_SUBSCRIPTION_TIMEOUT_MILLIS),
-        initialValue = MenuUiState(),
+        initialValue = MenuUiState(groups = buildMenuGroups(authenticated = false)),
     )
 
     init {
@@ -72,4 +85,13 @@ class MenuViewModel(
             }
         }
     }
+}
+
+internal fun buildMenuGroups(authenticated: Boolean): List<MenuGroupUi> {
+    val visible = MenuEntry.entries.filter { entry -> !entry.requiresAuth || authenticated }
+    val grouped = LinkedHashMap<MenuCategory?, MutableList<MenuEntry>>()
+    visible.forEach { entry ->
+        grouped.getOrPut(entry.category) { mutableListOf() }.add(entry)
+    }
+    return grouped.map { (category, entries) -> MenuGroupUi(category = category, entries = entries) }
 }

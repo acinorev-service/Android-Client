@@ -1,6 +1,7 @@
 package ru.fet1sov.akinorev.feature.menu
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -77,24 +78,39 @@ fun MenuScreen(
                 MenuRowSkeleton(modifier = Modifier.padding(top = if (index == 0) 0.dp else 8.dp))
             }
         } else {
-            SubscriptionCard(
-                isSubscribed = uiState.profile?.isSubscribed == true,
-                expiry = uiState.subscriptionExpiry,
-                onClick = if (uiState.profile?.isSubscribed == true) {
-                    null
-                } else {
-                    { isSubscriptionSheetVisible = true }
-                },
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            uiState.entries.forEach { entry ->
-                MenuRow(
-                    entry = entry,
-                    palette = palette,
-                    onClick = { onOpenEntry(entry) },
+            if (uiState.isAuthenticated) {
+                SubscriptionCard(
+                    isSubscribed = uiState.profile?.isSubscribed == true,
+                    expiry = uiState.subscriptionExpiry,
+                    onClick = if (uiState.profile?.isSubscribed == true) {
+                        null
+                    } else {
+                        { isSubscriptionSheetVisible = true }
+                    },
                 )
+            }
+
+            uiState.groups.forEach { group ->
+                if (group.category != null) {
+                    Text(
+                        text = stringResource(group.category.titleRes).uppercase(),
+                        color = palette.textPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = 1.2.sp,
+                        modifier = Modifier.padding(top = 26.dp, bottom = 6.dp, start = 10.dp),
+                    )
+                } else if (uiState.isAuthenticated) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
+
+                group.entries.forEach { entry ->
+                    MenuRow(
+                        entry = entry,
+                        palette = palette,
+                        onClick = { onOpenEntry(entry) },
+                    )
+                }
             }
 
             if (uiState.profile != null) {
@@ -197,11 +213,13 @@ private fun LogoutRow(
                 )
                 Spacer(modifier = Modifier.width(16.dp))
             } else {
-                AppIcon(
-                    kind = AppIconKind.Logout,
-                    tint = ErrorRed,
-                    modifier = Modifier.size(28.dp),
-                )
+                Box(modifier = Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                    AppIcon(
+                        kind = AppIconKind.Logout,
+                        tint = ErrorRed,
+                        modifier = Modifier.size(28.dp),
+                    )
+                }
                 Spacer(modifier = Modifier.width(8.dp))
             }
             Text(

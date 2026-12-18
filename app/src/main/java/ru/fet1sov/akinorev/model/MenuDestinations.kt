@@ -28,6 +28,16 @@ data object SettingsDestination {
 }
 
 @Serializable
+data object InventoryDestination {
+    val path: String = "/inv"
+}
+
+@Serializable
+data object LegalInfoDestination {
+    val path: String = "/legal"
+}
+
+@Serializable
 data class ProfileDestination(
     val username: String,
 ) {

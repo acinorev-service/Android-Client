@@ -57,6 +57,12 @@
     <string name="nav_community">Community</string>
     <string name="nav_emojis">Emojis</string>
     <string name="nav_settings">Settings</string>
+    <string name="navigation_inventory">Inventory</string>
+    <string name="legal_info_title">Additional information</string>
+    <string name="legal_info_description">Legal information, documents and terms of using the platform.</string>
+    <string name="navigation_categories_main">Main</string>
+    <string name="navigation_categories_entertainment">Entertainment</string>
+    <string name="navigation_categories_creation">Creation</string>
 
     <string name="section_notifications_description">New followers, likes, comments and announcements from the community.</string>
     <string name="section_community_description">Communities, chats and the people you follow, all in one place.</string>

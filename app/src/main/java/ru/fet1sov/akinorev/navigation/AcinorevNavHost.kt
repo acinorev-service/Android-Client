@@ -183,7 +183,7 @@ fun AcinorevNavHost(
             SettingsScreen()
         }
         composable<InventoryDestination> {
-            InventoryScreen()
+            InventoryScreen(onBack = { navController.popBackStack() })
         }
         composable<LegalInfoDestination> {
             SectionPlaceholder(

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -54,6 +55,7 @@ import ru.fet1sov.akinorev.ui.navigation.navigationPalette
 
 @Composable
 fun InventoryScreen(
+    onBack: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: InventoryViewModel = viewModel(factory = InventoryViewModel.Factory),
 ) {
@@ -88,7 +90,7 @@ fun InventoryScreen(
             .fillMaxSize()
             .padding(bottom = NavigationBarContentPadding),
     ) {
-        InventoryHeader(uiState = uiState, palette = palette)
+        InventoryHeader(palette = palette, onBack = onBack)
 
         when {
             uiState.isAuthPending -> Column(
@@ -155,20 +157,45 @@ private fun PagerPage(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun InventoryHeader(uiState: InventoryUiState, palette: NavigationPalette) {
+private fun InventoryHeader(
+    palette: NavigationPalette,
+    onBack: () -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(
-            text = stringResource(R.string.acy_subtitle).uppercase(),
-            color = palette.textPrimary,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Black,
-            lineHeight = 26.sp,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Surface(
+                onClick = onBack,
+                shape = CircleShape,
+                color = palette.barBorder.copy(alpha = 0.35f),
+            ) {
+                Box(
+                    modifier = Modifier.size(36.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AppIcon(
+                        kind = AppIconKind.ArrowLeft,
+                        tint = palette.textPrimary,
+                        contentDescription = stringResource(R.string.acy_back),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Text(
+                text = stringResource(R.string.acy_subtitle).uppercase(),
+                color = palette.textPrimary,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Black,
+                lineHeight = 26.sp,
+            )
+        }
         Text(
             text = stringResource(R.string.acy_description),
             color = palette.textMuted,

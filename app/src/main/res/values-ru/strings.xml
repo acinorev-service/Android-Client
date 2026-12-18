@@ -251,6 +251,7 @@
 
     <string name="acy_title">Akinorev</string>
     <string name="acy_subtitle">Инвентарь</string>
+    <string name="acy_back">Назад</string>
     <string name="acy_description">Коллекционируй предметы и надевай значки, чтобы показать их в своём профиле</string>
     <string name="acy_empty">Пока пусто</string>
     <string name="acy_tabs_equipped">Надетое</string>

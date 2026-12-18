@@ -248,6 +248,7 @@
 
     <string name="acy_title">Akinorev</string>
     <string name="acy_subtitle">Inventory</string>
+    <string name="acy_back">Back</string>
     <string name="acy_description">Collect items and equip badges to show them off in your profile</string>
     <string name="acy_empty">Nothing here yet</string>
     <string name="acy_tabs_equipped">Equipped</string>

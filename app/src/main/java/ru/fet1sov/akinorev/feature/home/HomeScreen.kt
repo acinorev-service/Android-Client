@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,6 +48,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,6 +68,11 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ru.fet1sov.akinorev.R
+import ru.fet1sov.akinorev.feature.home.components.HomeAdCard
+import ru.fet1sov.akinorev.feature.home.components.HomeFreshPostsSection
+import ru.fet1sov.akinorev.feature.home.components.HomeHeroBanner
+import ru.fet1sov.akinorev.feature.home.components.HomePeopleSection
+import ru.fet1sov.akinorev.feature.home.components.HomeQuickSearch
 import ru.fet1sov.akinorev.feature.search.SearchUiState
 import ru.fet1sov.akinorev.feature.search.SearchViewModel
 import ru.fet1sov.akinorev.model.SearchCategory
@@ -106,6 +113,7 @@ import androidx.compose.foundation.border
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.ui.res.pluralStringResource
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import ru.fet1sov.akinorev.ui.system.LocalUiAnimationsEnabled
 import androidx.compose.animation.core.animateFloat
 
@@ -113,6 +121,7 @@ import androidx.compose.animation.core.animateFloat
 fun HomeScreen(
     onPlay: (String, String) -> Unit,
     onOpenUser: (String) -> Unit,
+    onOpenCommunity: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
     searchViewModel: SearchViewModel = viewModel(factory = SearchViewModel.Factory),
@@ -126,6 +135,15 @@ fun HomeScreen(
     val closeSearch = {
         searchViewModel.clear()
         viewModel.closeSearch()
+    }
+    val openFullSearch = {
+        if (searchState.query.isNotBlank()) {
+            searchViewModel.submit()
+            viewModel.openSearch()
+        }
+    }
+    val cancelQuickSearch = {
+        searchViewModel.clear()
     }
 
     AnimatedContent(
@@ -161,8 +179,13 @@ fun HomeScreen(
         } else {
             CatalogPane(
                 uiState = uiState,
+                searchState = searchState,
                 palette = palette,
-                onOpenSearch = viewModel::openSearch,
+                onQueryChange = searchViewModel::onQueryChange,
+                onSubmitSearch = openFullSearch,
+                onCancelSearch = cancelQuickSearch,
+                onOpenCommunity = onOpenCommunity,
+                onOpenUser = onOpenUser,
                 onGenreClick = viewModel::toggleGenre,
                 onRetry = viewModel::retry,
                 onClearFilters = viewModel::clearFilters,
@@ -178,8 +201,13 @@ fun HomeScreen(
 @Composable
 private fun CatalogPane(
     uiState: HomeUiState,
+    searchState: SearchUiState,
     palette: NavigationPalette,
-    onOpenSearch: () -> Unit,
+    onQueryChange: (String) -> Unit,
+    onSubmitSearch: () -> Unit,
+    onCancelSearch: () -> Unit,
+    onOpenCommunity: () -> Unit,
+    onOpenUser: (String) -> Unit,
     onGenreClick: (String) -> Unit,
     onRetry: () -> Unit,
     onClearFilters: () -> Unit,
@@ -188,6 +216,11 @@ private fun CatalogPane(
     onPlay: (String, String) -> Unit,
 ) {
     val refreshWithHaptic = rememberRefreshWithHaptic(onRefresh)
+    val gridState = rememberLazyGridState()
+    val scope = rememberCoroutineScope()
+    val catalogHeaderIndex = CatalogHeaderBaseIndex +
+        (if (uiState.showFreshPosts) 1 else 0) +
+        (if (uiState.showSuggestions) 1 else 0)
 
     PullToRefreshBox(
         isRefreshing = uiState.isRefreshing,
@@ -196,23 +229,90 @@ private fun CatalogPane(
     ) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
+            state = gridState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 16.dp, bottom = NavigationBarContentPadding),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 16.dp, bottom = NavigationBarContentPadding),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-        item(key = HeaderKey, span = { GridItemSpan(maxLineSpan) }) {
-            Column(modifier = Modifier.fillMaxWidth()) {
+        item(key = SearchKey, span = { GridItemSpan(maxLineSpan) }) {
+            HomeQuickSearch(
+                query = searchState.query,
+                searchState = searchState,
+                palette = palette,
+                onQueryChange = onQueryChange,
+                onSubmit = onSubmitSearch,
+                onCancel = onCancelSearch,
+                onPlay = onPlay,
+                onOpenUser = onOpenUser,
+            )
+        }
+
+        item(key = HeroKey, span = { GridItemSpan(maxLineSpan) }) {
+            HomeHeroBanner(
+                user = uiState.currentUser,
+                onlineCount = uiState.onlineCount,
+                palette = palette,
+                onGamesClick = {
+                    scope.launch { gridState.animateScrollToItem(catalogHeaderIndex) }
+                },
+                modifier = Modifier.padding(top = 10.dp),
+            )
+        }
+
+        item(key = AdKey, span = { GridItemSpan(maxLineSpan) }) {
+            HomeAdCard(
+                palette = palette,
+                modifier = Modifier.padding(top = 10.dp),
+            )
+        }
+
+        if (uiState.showFreshPosts) {
+            item(key = FreshPostsKey, span = { GridItemSpan(maxLineSpan) }) {
+                HomeFreshPostsSection(
+                    posts = uiState.freshPosts,
+                    isLoading = uiState.isFreshPostsLoading,
+                    hasError = uiState.hasFreshPostsError,
+                    emojiUrls = uiState.emojiUrls,
+                    palette = palette,
+                    onOpenCommunity = onOpenCommunity,
+                    onOpenUser = onOpenUser,
+                    modifier = Modifier.padding(top = 14.dp),
+                )
+            }
+        }
+
+        if (uiState.showSuggestions) {
+            item(key = SuggestionsKey, span = { GridItemSpan(maxLineSpan) }) {
+                HomePeopleSection(
+                    users = uiState.suggestedUsers,
+                    isLoading = uiState.isSuggestionsLoading,
+                    palette = palette,
+                    onOpenUser = onOpenUser,
+                    modifier = Modifier.padding(top = 14.dp),
+                )
+            }
+        }
+
+        item(key = CatalogHeaderKey, span = { GridItemSpan(maxLineSpan) }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 16.dp, start = 4.dp, end = 4.dp),
+            ) {
                 Text(
                     text = stringResource(R.string.home_title),
                     color = palette.textPrimary,
-                    fontSize = 26.sp,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.Black,
+                    letterSpacing = (-0.2).sp,
                 )
-                Spacer(modifier = Modifier.height(10.dp))
-                SearchEntry(
-                    palette = palette,
-                    onClick = onOpenSearch,
+                Text(
+                    text = stringResource(R.string.home_catalog_subtitle),
+                    color = palette.textMuted,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(top = 2.dp),
                 )
             }
         }
@@ -702,37 +802,6 @@ private fun resultKey(result: SearchResult): String = when (result) {
 }
 
 @Composable
-private fun SearchEntry(
-    palette: NavigationPalette,
-    onClick: () -> Unit,
-) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = palette.bar,
-        border = BorderStroke(1.dp, palette.barBorder.copy(alpha = 0.6f)),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AppIcon(
-                kind = AppIconKind.Search,
-                tint = palette.textMuted,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                text = stringResource(R.string.home_search_placeholder),
-                color = palette.textMuted,
-                fontSize = 14.sp,
-            )
-        }
-    }
-}
-
-@Composable
 private fun SearchIconButton(
     icon: AppIconKind,
     palette: NavigationPalette,
@@ -1201,7 +1270,13 @@ private fun CatalogMessage(
 private const val SkeletonCards = 6
 private const val SkeletonRows = 4
 private const val SearchAnimationMillis = 260
-private const val HeaderKey = "home-header"
+private const val SearchKey = "home-search"
+private const val HeroKey = "home-hero"
+private const val AdKey = "home-ad"
+private const val FreshPostsKey = "home-fresh-posts"
+private const val SuggestionsKey = "home-suggestions"
+private const val CatalogHeaderKey = "home-catalog-header"
+private const val CatalogHeaderBaseIndex = 3
 private const val GenresKey = "home-genres"
 private const val ErrorKey = "home-error"
 private const val EmptyKey = "home-empty"

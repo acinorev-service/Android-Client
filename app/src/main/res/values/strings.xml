@@ -199,13 +199,46 @@
     <string name="emojis_unauthorized_title">Sign in to see emojis</string>
     <string name="emojis_unauthorized_description">Your emojis will show up here after you sign in.</string>
 
-    <string name="home_title">Game catalog</string>
+    <string name="home_title">Store games</string>
+    <string name="home_catalog_subtitle">All platform games — pick a genre and play</string>
     <string name="home_search_placeholder">Search games, people and studios</string>
     <string name="home_all_genres">All genres</string>
     <string name="home_unavailable">Failed to load the catalog</string>
     <string name="home_empty">No games found</string>
     <string name="home_empty_hint">Try another query or pick a different genre</string>
     <string name="home_retry">Retry</string>
+    <string name="home_hero_auth_badge">Welcome back</string>
+    <string name="home_hero_guest_badge">Game platform</string>
+    <string name="home_hero_greeting_morning">Good morning</string>
+    <string name="home_hero_greeting_day">Good afternoon</string>
+    <string name="home_hero_greeting_evening">Good evening</string>
+    <string name="home_hero_greeting_night">Good night</string>
+    <string name="home_hero_welcome_suffix">!</string>
+    <string name="home_hero_subtitle_auth">Fresh posts and new people are already waiting for you below.</string>
+    <string name="home_hero_games_link">Browse the games list</string>
+    <string name="seodata_current_users">Currently playing</string>
+    <string name="home_posts_title">Fresh posts</string>
+    <string name="home_posts_subtitle">What\'s new from players</string>
+    <string name="home_posts_all">All posts</string>
+    <string name="home_posts_media_only">Post with an attachment</string>
+    <string name="home_posts_error">Failed to load fresh posts</string>
+    <string name="home_posts_minutes">%1$d min ago</string>
+    <string name="home_posts_hours">%1$d h ago</string>
+    <string name="home_posts_days">%1$d d ago</string>
+    <string name="home_people_title">People you may know</string>
+    <string name="home_people_subtitle">Based on your mutual connections and interests</string>
+    <string name="home_people_chat">You chat</string>
+    <plurals name="home_people_mutual">
+        <item quantity="one">%d mutual connection</item>
+        <item quantity="other">%d mutual connections</item>
+    </plurals>
+    <string name="home_people_error">Failed to load suggestions</string>
+    <string name="ad_title">Your ad could be</string>
+    <string name="ad_accent">right here</string>
+    <string name="ad_subtitle">Здесь может быть ваша реклама</string>
+    <string name="search_placeholder_full">Search games, users, everything…</string>
+    <string name="search_show_more_results">Show more results</string>
+    <string name="search_cancel">Cancel</string>
 
     <string name="play_title">Game</string>
     <string name="play_invite">Invite</string>

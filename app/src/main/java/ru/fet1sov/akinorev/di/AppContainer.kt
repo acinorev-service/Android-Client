@@ -54,6 +54,8 @@ import ru.fet1sov.akinorev.data.search.DefaultSearchRepository
 import ru.fet1sov.akinorev.data.search.SearchRepository
 import ru.fet1sov.akinorev.data.settings.AppSettingsRepository
 import ru.fet1sov.akinorev.data.settings.SharedPreferencesAppSettingsRepository
+import ru.fet1sov.akinorev.data.social.DefaultSuggestedUsersRepository
+import ru.fet1sov.akinorev.data.social.SuggestedUsersRepository
 
 interface AppContainer {
     val navigationRepository: NavigationRepository
@@ -68,6 +70,7 @@ interface AppContainer {
     val gameUrlResolver: GameUrlResolver
     val searchRepository: SearchRepository
     val communityRepository: CommunityRepository
+    val suggestedUsersRepository: SuggestedUsersRepository
     val imageFileSource: ImageFileSource
     val chatFileSource: ChatFileSource
     val appSettingsRepository: AppSettingsRepository
@@ -199,6 +202,13 @@ class DefaultAppContainer(
             cdnApi = networkModule.cdnApi,
             client = apiClient,
             imageFileSource = imageFileSource,
+        )
+    }
+
+    override val suggestedUsersRepository: SuggestedUsersRepository by lazy {
+        DefaultSuggestedUsersRepository(
+            api = networkModule.api,
+            client = apiClient,
         )
     }
 

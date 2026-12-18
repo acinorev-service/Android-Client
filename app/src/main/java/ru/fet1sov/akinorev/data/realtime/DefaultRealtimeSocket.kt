@@ -46,6 +46,9 @@ class DefaultRealtimeSocket(
     private val mutableConnected = MutableStateFlow(false)
     override val isConnected: StateFlow<Boolean> = mutableConnected.asStateFlow()
 
+    private val mutableOnlineCount = MutableStateFlow(0)
+    override val onlineCount: StateFlow<Int> = mutableOnlineCount.asStateFlow()
+
     private val mutableEvents = MutableSharedFlow<RealtimeEvent>(
         replay = 0,
         extraBufferCapacity = EventBufferCapacity,
@@ -168,8 +171,14 @@ class DefaultRealtimeSocket(
             val message = runCatching { Json.parseToJsonElement(text) }.getOrNull() as? JsonObject ?: return
             val type = message["type"]?.jsonPrimitive?.contentOrNull
                 ?.takeIf { it.isNotBlank() } ?: return
+            val payload = message["payload"]
+            if (type == OnlineCountEventType) {
+                parseOnlineCountEvent(payload)?.let { event ->
+                    mutableOnlineCount.value = event.count
+                }
+            }
             mutableEvents.tryEmit(
-                RealtimeEvent(type = type, payload = message["payload"]),
+                RealtimeEvent(type = type, payload = payload),
             )
         }
 
@@ -188,6 +197,7 @@ class DefaultRealtimeSocket(
 
     private companion object {
         const val NormalClosure = 1000
+        const val OnlineCountEventType = "online_count"
         const val EventBufferCapacity = 32
         const val UserAgent = "Akinorev-Android/${BuildConfig.VERSION_NAME} (Android)"
 

@@ -12,6 +12,9 @@ class FakeRealtimeSocket : RealtimeSocket {
     val connected = MutableStateFlow(false)
     override val isConnected: StateFlow<Boolean> = connected
 
+    val onlineCountValue = MutableStateFlow(0)
+    override val onlineCount: StateFlow<Int> = onlineCountValue
+
     private val mutableEvents = MutableSharedFlow<RealtimeEvent>(extraBufferCapacity = 32)
     override val events: SharedFlow<RealtimeEvent> = mutableEvents
 

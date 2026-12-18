@@ -259,6 +259,7 @@ class NotificationsViewModelTest {
         private val mutableEvents = MutableSharedFlow<RealtimeEvent>(extraBufferCapacity = 8)
         override val events: SharedFlow<RealtimeEvent> = mutableEvents
         override val isConnected: StateFlow<Boolean> = MutableStateFlow(false)
+        override val onlineCount: StateFlow<Int> = MutableStateFlow(0)
 
         fun emit(event: RealtimeEvent) {
             mutableEvents.tryEmit(event)

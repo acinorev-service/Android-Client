@@ -12,11 +12,24 @@ import org.junit.Rule
 import org.junit.Test
 import ru.fet1sov.akinorev.MainDispatcherRule
 import ru.fet1sov.akinorev.data.auth.SessionManager
+import ru.fet1sov.akinorev.data.auth.SessionState
 import ru.fet1sov.akinorev.data.catalog.DefaultCatalogRepository
 import ru.fet1sov.akinorev.data.remote.ApiClient
+import ru.fet1sov.akinorev.data.remote.AuthResult
+import ru.fet1sov.akinorev.model.CommunityFeedMode
+import ru.fet1sov.akinorev.model.PostsPage
 import ru.fet1sov.akinorev.testing.ApiFixtures
 import ru.fet1sov.akinorev.testing.FakeAcinorevApi
+import ru.fet1sov.akinorev.testing.FakeAuthRepository
+import ru.fet1sov.akinorev.testing.FakeCommunityRepository
+import ru.fet1sov.akinorev.testing.FakeEmojisRepository
+import ru.fet1sov.akinorev.testing.FakeRealtimeSocket
+import ru.fet1sov.akinorev.testing.FakeSuggestedUsersRepository
 import ru.fet1sov.akinorev.testing.InMemorySessionStorage
+import ru.fet1sov.akinorev.testing.authorizedSession
+import ru.fet1sov.akinorev.testing.authorizedUser
+import ru.fet1sov.akinorev.testing.fakeCommunityPost
+import ru.fet1sov.akinorev.testing.fakeSuggestedUser
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
@@ -24,11 +37,23 @@ class HomeViewModelTest {
     private val api = FakeAcinorevApi()
     private val client = ApiClient(api, SessionManager(InMemorySessionStorage()))
     private val catalogRepository = DefaultCatalogRepository(api, client)
+    private val community = FakeCommunityRepository()
+    private val suggestions = FakeSuggestedUsersRepository()
+    private val emojis = FakeEmojisRepository()
+    private val realtime = FakeRealtimeSocket()
+    private var auth = FakeAuthRepository(authorizedSession(authorizedUser()))
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule(mainDispatcher)
 
-    private fun viewModel() = HomeViewModel(catalogRepository)
+    private fun viewModel() = HomeViewModel(
+        catalogRepository = catalogRepository,
+        communityRepository = community,
+        suggestedUsersRepository = suggestions,
+        authRepository = auth,
+        emojisRepository = emojis,
+        realtimeSocket = realtime,
+    )
 
     private fun page(start: Int, count: Int, total: Int) = ApiFixtures.catalogPayload(
         games = (start until start + count).map { index ->
@@ -204,5 +229,62 @@ class HomeViewModelTest {
 
         assertTrue(viewModel.uiState.value.isSearchOpen)
         assertEquals(1, calls)
+    }
+
+    @Test
+    fun authenticated_loadsFreshPostsAndSuggestions() = runTest(mainDispatcher) {
+        api.onGetGames = { _, _, _, _, _ -> ApiFixtures.success(page(start = 0, count = 6, total = 6)) }
+        api.onGetGenres = { ApiFixtures.success(ApiFixtures.catalogGenres()) }
+        community.feedResults[0] = AuthResult.Success(
+            PostsPage(posts = listOf(fakeCommunityPost(id = "fresh-1")), hasMore = true),
+        )
+        suggestions.result = AuthResult.Success(listOf(fakeSuggestedUser(username = "friend")))
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals("fet1sov", state.currentUser?.username)
+        assertEquals(listOf("fresh-1"), state.freshPosts.map { it.id })
+        assertEquals(listOf("friend"), state.suggestedUsers.map { it.username })
+        assertTrue(state.showFreshPosts)
+        assertTrue(state.showSuggestions)
+        assertEquals(
+            listOf(Triple(CommunityFeedMode.New, HomeViewModel.FreshPostsLimit, 0)),
+            community.feedRequests,
+        )
+        assertEquals(listOf(HomeViewModel.SuggestionsLimit), suggestions.requests)
+        assertTrue(realtime.connectCalls > 0)
+    }
+
+    @Test
+    fun guest_skipsPersonalSections() = runTest(mainDispatcher) {
+        api.onGetGames = { _, _, _, _, _ -> ApiFixtures.success(page(start = 0, count = 6, total = 6)) }
+        api.onGetGenres = { ApiFixtures.success(ApiFixtures.catalogGenres()) }
+        auth = FakeAuthRepository(SessionState.Guest)
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertNull(state.currentUser)
+        assertTrue(state.freshPosts.isEmpty())
+        assertTrue(state.suggestedUsers.isEmpty())
+        assertFalse(state.showFreshPosts)
+        assertFalse(state.showSuggestions)
+        assertTrue(community.feedRequests.isEmpty())
+        assertTrue(suggestions.requests.isEmpty())
+    }
+
+    @Test
+    fun onlineCount_updatesFromRealtime() = runTest(mainDispatcher) {
+        api.onGetGames = { _, _, _, _, _ -> ApiFixtures.success(page(start = 0, count = 6, total = 6)) }
+        api.onGetGenres = { ApiFixtures.success(ApiFixtures.catalogGenres()) }
+        realtime.onlineCountValue.value = 42
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        assertEquals(42, viewModel.uiState.value.onlineCount)
     }
 }

@@ -87,6 +87,11 @@ fun AcinorevNavHost(
                 onOpenUser = { username ->
                     navController.navigate(ProfileDestination(username = username))
                 },
+                onOpenCommunity = {
+                    navController.navigate(CommunityDestination) {
+                        launchSingleTop = true
+                    }
+                },
             )
         }
         composable<MessagesDestination> {

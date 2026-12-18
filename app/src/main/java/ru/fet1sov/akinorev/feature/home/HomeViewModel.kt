@@ -12,11 +12,22 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ru.fet1sov.akinorev.AcinorevApplication
+import ru.fet1sov.akinorev.data.auth.AuthRepository
+import ru.fet1sov.akinorev.data.auth.SessionState
 import ru.fet1sov.akinorev.data.catalog.CatalogRepository
+import ru.fet1sov.akinorev.data.community.CommunityRepository
+import ru.fet1sov.akinorev.data.emojis.EmojisRepository
+import ru.fet1sov.akinorev.data.realtime.RealtimeSocket
 import ru.fet1sov.akinorev.data.remote.AuthResult
+import ru.fet1sov.akinorev.data.social.SuggestedUsersRepository
+import ru.fet1sov.akinorev.model.AuthUser
 import ru.fet1sov.akinorev.model.CatalogGame
 import ru.fet1sov.akinorev.model.CatalogGenre
+import ru.fet1sov.akinorev.model.CommunityFeedMode
+import ru.fet1sov.akinorev.model.CommunityPost
 import ru.fet1sov.akinorev.model.PlatformMobile
+import ru.fet1sov.akinorev.model.SuggestedUser
+import ru.fet1sov.akinorev.model.collectEmojiNames
 
 data class GameCardUi(
     val id: String,
@@ -29,6 +40,15 @@ data class GameCardUi(
     val releaseAtMillis: Long? = null,
 )
 
+data class HomeUserUi(
+    val id: String,
+    val username: String,
+    val avatarPath: String,
+    val isSubscribed: Boolean,
+    val nameColor: String,
+    val nameAnimation: String,
+)
+
 data class HomeUiState(
     val isLoading: Boolean = false,
     val isRefreshing: Boolean = false,
@@ -39,13 +59,36 @@ data class HomeUiState(
     val selectedGenre: String = "",
     val isSearchOpen: Boolean = false,
     val hasMore: Boolean = false,
+    val currentUser: HomeUserUi? = null,
+    val onlineCount: Int = 0,
+    val freshPosts: List<CommunityPost> = emptyList(),
+    val isFreshPostsLoading: Boolean = false,
+    val hasFreshPostsError: Boolean = false,
+    val suggestedUsers: List<SuggestedUser> = emptyList(),
+    val isSuggestionsLoading: Boolean = false,
+    val hasSuggestionsError: Boolean = false,
+    val emojiUrls: Map<String, String> = emptyMap(),
 ) {
     val isFilteredEmpty: Boolean
         get() = !isLoading && !isUnavailable && games.isEmpty()
+
+    val isAuthenticated: Boolean
+        get() = currentUser != null
+
+    val showFreshPosts: Boolean
+        get() = isAuthenticated && (isFreshPostsLoading || hasFreshPostsError || freshPosts.isNotEmpty())
+
+    val showSuggestions: Boolean
+        get() = isAuthenticated && (isSuggestionsLoading || suggestedUsers.isNotEmpty())
 }
 
 class HomeViewModel(
     private val catalogRepository: CatalogRepository,
+    private val communityRepository: CommunityRepository,
+    private val suggestedUsersRepository: SuggestedUsersRepository,
+    private val authRepository: AuthRepository,
+    private val emojisRepository: EmojisRepository,
+    private val realtimeSocket: RealtimeSocket,
 ) : ViewModel() {
     private val mutableUiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = mutableUiState.asStateFlow()
@@ -59,12 +102,18 @@ class HomeViewModel(
     init {
         loadGenres()
         loadPage(reset = true)
+        observeSession()
+        observeOnlineCount()
     }
 
     fun refresh() {
         val state = mutableUiState.value
         if (state.isLoading || state.isRefreshing) return
         loadPage(reset = true, force = true, keepContent = true)
+        if (state.isAuthenticated) {
+            loadFreshPosts()
+            loadSuggestions()
+        }
     }
 
     fun retry() = refresh()
@@ -98,6 +147,108 @@ class HomeViewModel(
         if (mutableUiState.value.selectedGenre.isEmpty()) return
         mutableUiState.update { it.copy(selectedGenre = "") }
         loadPage(reset = true, force = true)
+    }
+
+    private fun observeSession() {
+        viewModelScope.launch {
+            authRepository.session.collect { session ->
+                val user = (session as? SessionState.Authorized)?.user
+                val nextUser = user?.toHomeUserUi()
+                val hadUser = mutableUiState.value.currentUser != null
+                mutableUiState.update { it.copy(currentUser = nextUser) }
+                if (nextUser == null) {
+                    mutableUiState.update {
+                        it.copy(
+                            freshPosts = emptyList(),
+                            isFreshPostsLoading = false,
+                            hasFreshPostsError = false,
+                            suggestedUsers = emptyList(),
+                            isSuggestionsLoading = false,
+                            hasSuggestionsError = false,
+                        )
+                    }
+                } else if (!hadUser) {
+                    realtimeSocket.connect()
+                    loadFreshPosts()
+                    loadSuggestions()
+                }
+            }
+        }
+    }
+
+    private fun observeOnlineCount() {
+        viewModelScope.launch {
+            realtimeSocket.onlineCount.collect { count ->
+                mutableUiState.update { it.copy(onlineCount = count) }
+            }
+        }
+    }
+
+    private fun loadFreshPosts() {
+        viewModelScope.launch {
+            if (mutableUiState.value.currentUser == null) return@launch
+            mutableUiState.update { it.copy(isFreshPostsLoading = true, hasFreshPostsError = false) }
+            when (val result = communityRepository.fetchFeed(CommunityFeedMode.New, FreshPostsLimit, 0)) {
+                is AuthResult.Success -> {
+                    val posts = result.value.posts
+                    mutableUiState.update {
+                        it.copy(
+                            freshPosts = posts,
+                            isFreshPostsLoading = false,
+                            hasFreshPostsError = false,
+                        )
+                    }
+                    resolveEmojiUrls(posts)
+                }
+
+                is AuthResult.Failure -> mutableUiState.update {
+                    it.copy(
+                        freshPosts = emptyList(),
+                        isFreshPostsLoading = false,
+                        hasFreshPostsError = true,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun loadSuggestions() {
+        viewModelScope.launch {
+            if (mutableUiState.value.currentUser == null) return@launch
+            mutableUiState.update { it.copy(isSuggestionsLoading = true, hasSuggestionsError = false) }
+            when (val result = suggestedUsersRepository.fetchSuggestions(SuggestionsLimit)) {
+                is AuthResult.Success -> mutableUiState.update {
+                    it.copy(
+                        suggestedUsers = result.value,
+                        isSuggestionsLoading = false,
+                        hasSuggestionsError = false,
+                    )
+                }
+
+                is AuthResult.Failure -> mutableUiState.update {
+                    it.copy(
+                        suggestedUsers = emptyList(),
+                        isSuggestionsLoading = false,
+                        hasSuggestionsError = true,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun resolveEmojiUrls(posts: List<CommunityPost>) {
+        val names = posts.flatMap { post ->
+            post.target.content.values.flatMap(::collectEmojiNames) +
+                post.target.repostContent.values.flatMap(::collectEmojiNames)
+        }.distinct()
+        if (names.isEmpty()) return
+
+        viewModelScope.launch {
+            val resolved = emojisRepository.resolveUrls(names)
+            if (resolved.isNotEmpty()) {
+                mutableUiState.update { it.copy(emojiUrls = it.emojiUrls + resolved) }
+            }
+        }
     }
 
     private fun loadGenres() {
@@ -203,11 +354,20 @@ class HomeViewModel(
 
     companion object {
         const val PageSize = 6
+        const val FreshPostsLimit = 8
+        const val SuggestionsLimit = 10
 
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val application = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as AcinorevApplication
-                HomeViewModel(catalogRepository = application.container.catalogRepository)
+                HomeViewModel(
+                    catalogRepository = application.container.catalogRepository,
+                    communityRepository = application.container.communityRepository,
+                    suggestedUsersRepository = application.container.suggestedUsersRepository,
+                    authRepository = application.container.authRepository,
+                    emojisRepository = application.container.emojisRepository,
+                    realtimeSocket = application.container.realtimeSocket,
+                )
             }
         }
     }
@@ -222,6 +382,15 @@ internal fun CatalogGame.toCardUi(): GameCardUi = GameCardUi(
     genreTitle = genreTitle,
     authorUsername = authorUsername,
     releaseAtMillis = releaseAtMillis,
+)
+
+internal fun AuthUser.toHomeUserUi(): HomeUserUi = HomeUserUi(
+    id = id,
+    username = displayName,
+    avatarPath = avatar,
+    isSubscribed = isSubscribed,
+    nameColor = nameColor,
+    nameAnimation = nameAnimation,
 )
 
 internal val FallbackGenres = listOf("rpg", "shooter", "sandbox", "roleplay", "arcade", "racing", "horror")

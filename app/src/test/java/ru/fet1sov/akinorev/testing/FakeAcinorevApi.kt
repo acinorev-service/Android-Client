@@ -71,6 +71,7 @@ import ru.fet1sov.akinorev.data.remote.dto.UpdateLocaleRequest
 import ru.fet1sov.akinorev.data.remote.dto.UpdateNotificationPreferencesRequest
 import ru.fet1sov.akinorev.data.remote.dto.UpdateProfileRequest
 import ru.fet1sov.akinorev.data.remote.dto.UserDto
+import ru.fet1sov.akinorev.data.remote.dto.UserSuggestionsPayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.ConversationDraftDto
 import ru.fet1sov.akinorev.data.remote.dto.ConversationListDto
 import ru.fet1sov.akinorev.data.remote.dto.ConversationPayloadDto
@@ -107,6 +108,7 @@ class FakeAcinorevApi : AcinorevApi {
     var onDepositKeyCustody: suspend (DepositKeyRequest) -> Response<ApiEnvelope<KeyCustodyDto>> = { error(404) }
     var onGetProfile: suspend () -> Response<ApiEnvelope<ProfilePayloadDto>> = { error(404) }
     var onGetUser: suspend (String) -> Response<ApiEnvelope<PublicUserPayloadDto>> = { error(404) }
+    var onGetSuggestedUsers: suspend (Int) -> Response<ApiEnvelope<UserSuggestionsPayloadDto>> = { error(404) }
     var onGetEmojiByName: suspend (String) -> Response<ApiEnvelope<EmojiPayloadDto>> = { error(404) }
     var onUpdateProfile: suspend (UpdateProfileRequest) -> Response<ApiEnvelope<ProfilePayloadDto>> = { error(404) }
     var onUpdateLocale: suspend (UpdateLocaleRequest) -> Response<ApiEnvelope<LocaleDto>> = { error(404) }
@@ -272,6 +274,9 @@ class FakeAcinorevApi : AcinorevApi {
 
     override suspend fun getUser(username: String): Response<ApiEnvelope<PublicUserPayloadDto>> =
         onGetUser(username)
+
+    override suspend fun getSuggestedUsers(limit: Int): Response<ApiEnvelope<UserSuggestionsPayloadDto>> =
+        onGetSuggestedUsers(limit)
 
     override suspend fun getEmojiByName(name: String): Response<ApiEnvelope<EmojiPayloadDto>> =
         onGetEmojiByName(name)

@@ -6,6 +6,8 @@ import kotlinx.coroutines.flow.StateFlow
 interface RealtimeSocket {
     val isConnected: StateFlow<Boolean>
 
+    val onlineCount: StateFlow<Int>
+
     val events: SharedFlow<RealtimeEvent>
 
     fun connect()

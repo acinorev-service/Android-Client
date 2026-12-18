@@ -87,6 +87,7 @@ import ru.fet1sov.akinorev.data.remote.dto.UnregisterPushDeviceRequest
 import ru.fet1sov.akinorev.data.remote.dto.UpdateLocaleRequest
 import ru.fet1sov.akinorev.data.remote.dto.UpdateNotificationPreferencesRequest
 import ru.fet1sov.akinorev.data.remote.dto.UpdateProfileRequest
+import ru.fet1sov.akinorev.data.remote.dto.UserSuggestionsPayloadDto
 
 interface AcinorevApi {
     @POST("auth/register")
@@ -111,6 +112,11 @@ interface AcinorevApi {
     suspend fun getUser(
         @Path("username") username: String,
     ): Response<ApiEnvelope<PublicUserPayloadDto>>
+
+    @GET("user/suggestions")
+    suspend fun getSuggestedUsers(
+        @Query("limit") limit: Int,
+    ): Response<ApiEnvelope<UserSuggestionsPayloadDto>>
 
     @GET("user/{username}/posts")
     suspend fun getPosts(

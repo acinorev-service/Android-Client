@@ -22,6 +22,10 @@ data class FollowersEvent(
     val count: Int,
 )
 
+data class OnlineCountEvent(
+    val count: Int,
+)
+
 fun parsePresenceEvent(payload: JsonElement?): PresenceEvent? {
     val objectBody = payload as? JsonObject ?: return null
     val username = objectBody.string("username") ?: return null
@@ -43,6 +47,12 @@ fun parseFollowersEvent(payload: JsonElement?): FollowersEvent? {
     val username = objectBody.string("username") ?: return null
     val count = objectBody["count"]?.jsonPrimitive?.intOrNull ?: return null
     return FollowersEvent(username = username, count = count)
+}
+
+fun parseOnlineCountEvent(payload: JsonElement?): OnlineCountEvent? {
+    val objectBody = payload as? JsonObject ?: return null
+    val count = objectBody["count"]?.jsonPrimitive?.intOrNull ?: return null
+    return OnlineCountEvent(count = count.coerceAtLeast(0))
 }
 
 private fun JsonObject.string(key: String): String? =

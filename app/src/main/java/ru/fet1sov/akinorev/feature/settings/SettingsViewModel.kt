@@ -16,6 +16,7 @@ import ru.fet1sov.akinorev.data.auth.SessionState
 import ru.fet1sov.akinorev.data.notifications.NotificationPreferencesRepository
 import ru.fet1sov.akinorev.data.remote.AuthResult
 import ru.fet1sov.akinorev.data.settings.AppSettingsRepository
+import ru.fet1sov.akinorev.model.AppCurrency
 import ru.fet1sov.akinorev.model.AppLanguage
 import ru.fet1sov.akinorev.model.AppTheme
 import ru.fet1sov.akinorev.model.NotificationPreferenceKey
@@ -41,8 +42,13 @@ data class SettingsUiState(
     val theme: AppTheme = AppTheme.System,
     val language: AppLanguage = AppLanguage.System,
     val animationsEnabled: Boolean = true,
+    val notificationSoundEnabled: Boolean = true,
     val isAuthPending: Boolean = true,
     val isAuthenticated: Boolean = false,
+    val currency: AppCurrency = AppCurrency.Rub,
+    val showOnline: Boolean = true,
+    val autoAcceptMessageRequests: Boolean = false,
+    val allowGroupInvites: Boolean = true,
     val notifications: NotificationPreferences = NotificationPreferences.Default,
     val isNotificationsLoading: Boolean = false,
     val savingPreference: NotificationPreferenceKey? = null,
@@ -66,6 +72,7 @@ class SettingsViewModel(
                 theme = settings.theme,
                 language = settings.language,
                 animationsEnabled = settings.animationsEnabled,
+                notificationSoundEnabled = settings.notificationSoundEnabled,
             )
         }
 
@@ -76,6 +83,7 @@ class SettingsViewModel(
                         theme = value.theme,
                         language = value.language,
                         animationsEnabled = value.animationsEnabled,
+                        notificationSoundEnabled = value.notificationSoundEnabled,
                     )
                 }
             }
@@ -83,10 +91,15 @@ class SettingsViewModel(
 
         viewModelScope.launch {
             authRepository.session.collect { state ->
+                val user = (state as? SessionState.Authorized)?.user
                 mutableUiState.update {
                     it.copy(
                         isAuthPending = state is SessionState.Loading,
                         isAuthenticated = state is SessionState.Authorized,
+                        currency = user?.currency?.let(AppCurrency::fromCode) ?: it.currency,
+                        showOnline = user?.showOnline ?: it.showOnline,
+                        autoAcceptMessageRequests = user?.autoAcceptMessageRequests ?: it.autoAcceptMessageRequests,
+                        allowGroupInvites = user?.allowGroupInvites ?: it.allowGroupInvites,
                     )
                 }
                 if (state is SessionState.Authorized && !notificationsLoaded) {
@@ -124,6 +137,70 @@ class SettingsViewModel(
 
     fun setAnimationsEnabled(enabled: Boolean) {
         appSettingsRepository.setAnimationsEnabled(enabled)
+    }
+
+    fun setNotificationSoundEnabled(enabled: Boolean) {
+        appSettingsRepository.setNotificationSoundEnabled(enabled)
+    }
+
+    fun setCurrency(currency: AppCurrency) {
+        if (mutableUiState.value.currency == currency) return
+        val previous = mutableUiState.value.currency
+        mutableUiState.update { it.copy(currency = currency) }
+        viewModelScope.launch {
+            when (val result = authRepository.updateProfileSettings(currency = currency.code)) {
+                is AuthResult.Success -> Unit
+                is AuthResult.Failure -> mutableUiState.update { it.copy(currency = previous) }
+            }
+        }
+    }
+
+    fun setShowOnline(enabled: Boolean) {
+        updatePrivacy(showOnline = enabled)
+    }
+
+    fun setAutoAcceptRequests(enabled: Boolean) {
+        updatePrivacy(autoAcceptMessageRequests = enabled)
+    }
+
+    fun setAllowGroupInvites(enabled: Boolean) {
+        updatePrivacy(allowGroupInvites = enabled)
+    }
+
+    private fun updatePrivacy(
+        showOnline: Boolean? = null,
+        autoAcceptMessageRequests: Boolean? = null,
+        allowGroupInvites: Boolean? = null,
+    ) {
+        val current = mutableUiState.value
+        val nextShow = showOnline ?: current.showOnline
+        val nextAuto = autoAcceptMessageRequests ?: current.autoAcceptMessageRequests
+        val nextGroups = allowGroupInvites ?: current.allowGroupInvites
+        if (showOnline == null && autoAcceptMessageRequests == null && allowGroupInvites == null) return
+        if (nextShow == current.showOnline && nextAuto == current.autoAcceptMessageRequests &&
+            nextGroups == current.allowGroupInvites
+        ) return
+
+        mutableUiState.update {
+            it.copy(
+                showOnline = nextShow,
+                autoAcceptMessageRequests = nextAuto,
+                allowGroupInvites = nextGroups,
+            )
+        }
+
+        viewModelScope.launch {
+            when (val result = authRepository.updateProfileSettings(
+                showOnline = showOnline,
+                autoAcceptMessageRequests = autoAcceptMessageRequests,
+                allowGroupInvites = allowGroupInvites,
+            )) {
+                is AuthResult.Success -> Unit
+                is AuthResult.Failure -> mutableUiState.update {
+                    it.copy(showOnline = current.showOnline, autoAcceptMessageRequests = current.autoAcceptMessageRequests, allowGroupInvites = current.allowGroupInvites)
+                }
+            }
+        }
     }
 
     fun setNotificationPreference(key: NotificationPreferenceKey, enabled: Boolean) {

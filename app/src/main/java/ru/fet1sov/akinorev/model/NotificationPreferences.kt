@@ -5,6 +5,9 @@ enum class NotificationPreferenceKey {
     Block,
     Post,
     Like,
+    Comment,
+    Reply,
+    Mention,
     Broadcast,
 }
 
@@ -13,6 +16,9 @@ data class NotificationPreferences(
     val block: Boolean = true,
     val post: Boolean = true,
     val like: Boolean = true,
+    val comment: Boolean = true,
+    val reply: Boolean = true,
+    val mention: Boolean = true,
     val broadcast: Boolean = true,
 ) {
     operator fun get(key: NotificationPreferenceKey): Boolean = when (key) {
@@ -20,6 +26,9 @@ data class NotificationPreferences(
         NotificationPreferenceKey.Block -> block
         NotificationPreferenceKey.Post -> post
         NotificationPreferenceKey.Like -> like
+        NotificationPreferenceKey.Comment -> comment
+        NotificationPreferenceKey.Reply -> reply
+        NotificationPreferenceKey.Mention -> mention
         NotificationPreferenceKey.Broadcast -> broadcast
     }
 
@@ -28,6 +37,9 @@ data class NotificationPreferences(
         NotificationPreferenceKey.Block -> copy(block = enabled)
         NotificationPreferenceKey.Post -> copy(post = enabled)
         NotificationPreferenceKey.Like -> copy(like = enabled)
+        NotificationPreferenceKey.Comment -> copy(comment = enabled)
+        NotificationPreferenceKey.Reply -> copy(reply = enabled)
+        NotificationPreferenceKey.Mention -> copy(mention = enabled)
         NotificationPreferenceKey.Broadcast -> copy(broadcast = enabled)
     }
 

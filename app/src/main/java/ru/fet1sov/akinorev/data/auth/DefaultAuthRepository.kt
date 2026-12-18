@@ -123,6 +123,35 @@ class DefaultAuthRepository(
             is AuthResult.Failure -> result
         }
 
+    override suspend fun updateProfileSettings(
+        currency: String?,
+        showOnline: Boolean?,
+        autoAcceptMessageRequests: Boolean?,
+        allowGroupInvites: Boolean?,
+    ): AuthResult<AuthUser> =
+        when (val result = client.execute {
+            api.updateProfile(
+                UpdateProfileRequest(
+                    currency = currency,
+                    showOnline = showOnline,
+                    autoAcceptMessageRequests = autoAcceptMessageRequests,
+                    allowGroupInvites = allowGroupInvites,
+                ),
+            )
+        }) {
+            is AuthResult.Success -> {
+                val user = result.value.user?.asDomain()
+                if (user == null) {
+                    AuthResult.Failure(AuthError.Unexpected)
+                } else {
+                    sessionManager.saveUser(user)
+                    AuthResult.Success(user)
+                }
+            }
+
+            is AuthResult.Failure -> result
+        }
+
     override suspend fun fetchKeyCustody(): AuthResult<KeyCustody> =
         when (val result = client.execute { api.getKeyCustody() }) {
             is AuthResult.Success -> AuthResult.Success(result.value.toDomain(deposited = true))

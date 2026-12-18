@@ -13,4 +13,6 @@ interface AppSettingsRepository {
     fun setLanguage(language: AppLanguage)
 
     fun setAnimationsEnabled(enabled: Boolean)
+
+    fun setNotificationSoundEnabled(enabled: Boolean)
 }

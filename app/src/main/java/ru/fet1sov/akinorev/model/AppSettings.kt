@@ -36,4 +36,5 @@ data class AppSettings(
     val theme: AppTheme = AppTheme.System,
     val language: AppLanguage = AppLanguage.System,
     val animationsEnabled: Boolean = true,
+    val notificationSoundEnabled: Boolean = true,
 )

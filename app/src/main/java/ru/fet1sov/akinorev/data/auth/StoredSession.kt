@@ -36,6 +36,10 @@ data class StoredUser(
     val locale: String = "",
     val createdAt: String? = null,
     val links: List<String> = emptyList(),
+    val currency: String = "",
+    val showOnline: Boolean = true,
+    val autoAcceptMessageRequests: Boolean = false,
+    val allowGroupInvites: Boolean = true,
 )
 
 internal fun UserDto.asStored(): StoredUser =
@@ -54,6 +58,10 @@ internal fun UserDto.asStored(): StoredUser =
         locale = locale,
         createdAt = createdAt,
         links = links.orEmpty(),
+        currency = currency.orEmpty(),
+        showOnline = showOnline ?: true,
+        autoAcceptMessageRequests = autoAcceptMessageRequests ?: false,
+        allowGroupInvites = allowGroupInvites ?: true,
     )
 
 internal fun StoredUser.asDomain(): AuthUser =
@@ -72,6 +80,10 @@ internal fun StoredUser.asDomain(): AuthUser =
         locale = locale,
         createdAt = createdAt,
         links = links,
+        currency = currency,
+        showOnline = showOnline,
+        autoAcceptMessageRequests = autoAcceptMessageRequests,
+        allowGroupInvites = allowGroupInvites,
     )
 
 internal fun UserDto.asDomain(): AuthUser = asStored().asDomain()

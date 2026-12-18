@@ -33,10 +33,16 @@ class SharedPreferencesAppSettingsRepository(
         mutableSettings.update { it.copy(animationsEnabled = enabled) }
     }
 
+    override fun setNotificationSoundEnabled(enabled: Boolean) {
+        preferences.edit().putBoolean(NotificationSoundKey, enabled).apply()
+        mutableSettings.update { it.copy(notificationSoundEnabled = enabled) }
+    }
+
     private fun read(): AppSettings = AppSettings(
         theme = AppTheme.fromStorage(preferences.getString(ThemeKey, null)),
         language = AppLanguage.fromStorage(preferences.getString(LanguageKey, null)),
         animationsEnabled = preferences.getBoolean(AnimationsKey, true),
+        notificationSoundEnabled = preferences.getBoolean(NotificationSoundKey, true),
     )
 
     companion object {
@@ -44,5 +50,6 @@ class SharedPreferencesAppSettingsRepository(
         private const val ThemeKey = "app_theme"
         private const val LanguageKey = "app_language"
         private const val AnimationsKey = "app_animations"
+        private const val NotificationSoundKey = "app_notification_sound"
     }
 }

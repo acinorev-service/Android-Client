@@ -30,6 +30,13 @@ interface AuthRepository {
         links: List<String>? = null,
     ): AuthResult<AuthUser>
 
+    suspend fun updateProfileSettings(
+        currency: String? = null,
+        showOnline: Boolean? = null,
+        autoAcceptMessageRequests: Boolean? = null,
+        allowGroupInvites: Boolean? = null,
+    ): AuthResult<AuthUser>
+
     suspend fun fetchKeyCustody(): AuthResult<KeyCustody>
 
     suspend fun depositKeyCustody(privateKey: String, dhPubKey: String): AuthResult<KeyCustody>

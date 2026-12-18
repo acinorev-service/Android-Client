@@ -38,6 +38,9 @@ class DefaultNotificationPreferencesRepository(
         NotificationPreferenceKey.Block -> UpdateNotificationPreferencesRequest(block = enabled)
         NotificationPreferenceKey.Post -> UpdateNotificationPreferencesRequest(post = enabled)
         NotificationPreferenceKey.Like -> UpdateNotificationPreferencesRequest(like = enabled)
+        NotificationPreferenceKey.Comment -> UpdateNotificationPreferencesRequest(comment = enabled)
+        NotificationPreferenceKey.Reply -> UpdateNotificationPreferencesRequest(reply = enabled)
+        NotificationPreferenceKey.Mention -> UpdateNotificationPreferencesRequest(mention = enabled)
         NotificationPreferenceKey.Broadcast -> UpdateNotificationPreferencesRequest(broadcast = enabled)
     }
 }
@@ -49,6 +52,9 @@ internal fun NotificationPreferencesPayloadDto?.toDomain(): NotificationPreferen
         block = dto.block ?: true,
         post = dto.post ?: true,
         like = dto.like ?: true,
+        comment = dto.comment ?: true,
+        reply = dto.reply ?: true,
+        mention = dto.mention ?: true,
         broadcast = dto.broadcast ?: true,
     )
 }

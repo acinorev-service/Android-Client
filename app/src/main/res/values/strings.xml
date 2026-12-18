@@ -95,12 +95,33 @@
     <string name="settings_animations_description">Smooth transitions and interface effects</string>
     <string name="settings_animations_enabled">Interface animations</string>
 
+    <string name="settings_currency_title">Currency</string>
+    <string name="settings_currency_description">Currency used for the balance and top-up amounts</string>
+    <string name="currency_rub">Russian ruble</string>
+    <string name="currency_usd">US dollar</string>
+    <string name="currency_eur">Euro</string>
+    <string name="currency_byn">Belarusian ruble</string>
+    <string name="currency_kzt">Kazakhstani tenge</string>
+
+    <string name="settings_notifications_sound_title">Message notification sound</string>
+    <string name="settings_notifications_sound_description">Play a sound when a new message arrives while the chat is closed</string>
+
+    <string name="settings_account_show_online">Show my online status publicly on my profile</string>
+    <string name="settings_account_show_online_hint">Other users will see when you are online and your last activity time</string>
+    <string name="settings_account_auto_accept">Automatically accept requests from users</string>
+    <string name="settings_account_auto_accept_hint">Message requests will be accepted right away without your confirmation</string>
+    <string name="settings_account_allow_groups">Allow adding me to groups</string>
+    <string name="settings_account_allow_groups_hint">Other users can invite you to groups</string>
+
     <string name="settings_notifications_types_title">Notification types</string>
     <string name="settings_notifications_types_description">Disabled notifications are not created and are not delivered as push messages</string>
     <string name="settings_notifications_type_follow">New followers</string>
     <string name="settings_notifications_type_block">Blocks</string>
     <string name="settings_notifications_type_post">New posts</string>
     <string name="settings_notifications_type_like">Post likes</string>
+    <string name="settings_notifications_type_comment">Comments on your posts</string>
+    <string name="settings_notifications_type_reply">Replies to your comments</string>
+    <string name="settings_notifications_type_mention">Mentions in posts and comments</string>
     <string name="settings_notifications_type_broadcast">Admin announcements</string>
     <string name="settings_notifications_load_failed">Could not load notification settings</string>
     <string name="settings_notifications_save_failed">Could not save the setting. Try again.</string>

@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import ru.fet1sov.akinorev.R
+import ru.fet1sov.akinorev.model.AppCurrency
 import ru.fet1sov.akinorev.model.AppLanguage
 import ru.fet1sov.akinorev.model.AppTheme
 import ru.fet1sov.akinorev.model.NotificationPreferenceKey
@@ -132,6 +133,7 @@ fun SettingsScreen(
                                 context.findActivity()?.recreate()
                             }
                         },
+                        onCurrencySelected = viewModel::setCurrency,
                         onAnimationsChanged = viewModel::setAnimationsEnabled,
                     )
 
@@ -139,11 +141,16 @@ fun SettingsScreen(
                         uiState = uiState,
                         palette = palette,
                         onPreferenceChange = viewModel::setNotificationPreference,
+                        onSoundChanged = viewModel::setNotificationSoundEnabled,
                         onRetry = viewModel::retryNotificationPreferences,
                     )
 
                     SettingsTab.Account -> AccountSection(
+                        uiState = uiState,
                         palette = palette,
+                        onShowOnlineChanged = viewModel::setShowOnline,
+                        onAutoAcceptChanged = viewModel::setAutoAcceptRequests,
+                        onAllowGroupsChanged = viewModel::setAllowGroupInvites,
                         onLogout = viewModel::logout,
                     )
                 }
@@ -159,6 +166,7 @@ private fun AppearanceSection(
     uiState: SettingsUiState,
     onThemeSelected: (AppTheme) -> Unit,
     onLanguageSelected: (AppLanguage) -> Unit,
+    onCurrencySelected: (AppCurrency) -> Unit,
     onAnimationsChanged: (Boolean) -> Unit,
 ) {
     SettingsTitle(stringResource(R.string.settings_themes_title))
@@ -183,6 +191,19 @@ private fun AppearanceSection(
         },
         selected = uiState.language,
         onSelect = onLanguageSelected,
+    )
+
+    Spacer(modifier = Modifier.height(24.dp))
+
+    SettingsTitle(stringResource(R.string.settings_currency_title))
+    SettingsDescription(stringResource(R.string.settings_currency_description))
+
+    SettingsChoiceRow(
+        options = AppCurrency.entries.map { currency ->
+            ChoiceOption(currency, "${stringResource(currency.nameRes)} (${currency.symbol})")
+        },
+        selected = uiState.currency,
+        onSelect = onCurrencySelected,
     )
 
     Spacer(modifier = Modifier.height(24.dp))
@@ -221,6 +242,7 @@ private fun NotificationsSection(
     uiState: SettingsUiState,
     palette: NavigationPalette,
     onPreferenceChange: (NotificationPreferenceKey, Boolean) -> Unit,
+    onSoundChanged: (Boolean) -> Unit,
     onRetry: () -> Unit,
 ) {
     if (uiState.isAuthPending) {
@@ -233,6 +255,36 @@ private fun NotificationsSection(
     }
 
     if (!uiState.isAuthenticated) return
+
+    SettingsTitle(stringResource(R.string.settings_notifications_sound_title))
+    SettingsDescription(stringResource(R.string.settings_notifications_sound_description))
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Switch(
+            checked = uiState.notificationSoundEnabled,
+            onCheckedChange = onSoundChanged,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = palette.accent,
+                uncheckedThumbColor = Color.White,
+                uncheckedTrackColor = palette.barBorder,
+            ),
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+            text = stringResource(R.string.settings_animations_enabled),
+            color = palette.textPrimary,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+
+    Spacer(modifier = Modifier.height(24.dp))
 
     SettingsTitle(stringResource(R.string.settings_notifications_types_title))
     SettingsDescription(stringResource(R.string.settings_notifications_types_description))
@@ -311,9 +363,39 @@ private fun NotificationsSection(
 
 @Composable
 private fun AccountSection(
+    uiState: SettingsUiState,
     palette: NavigationPalette,
+    onShowOnlineChanged: (Boolean) -> Unit,
+    onAutoAcceptChanged: (Boolean) -> Unit,
+    onAllowGroupsChanged: (Boolean) -> Unit,
     onLogout: () -> Unit,
 ) {
+    SettingsToggleRow(
+        checked = uiState.showOnline,
+        title = stringResource(R.string.settings_account_show_online),
+        hint = stringResource(R.string.settings_account_show_online_hint),
+        palette = palette,
+        onCheckedChange = onShowOnlineChanged,
+    )
+
+    SettingsToggleRow(
+        checked = uiState.autoAcceptMessageRequests,
+        title = stringResource(R.string.settings_account_auto_accept),
+        hint = stringResource(R.string.settings_account_auto_accept_hint),
+        palette = palette,
+        onCheckedChange = onAutoAcceptChanged,
+    )
+
+    SettingsToggleRow(
+        checked = uiState.allowGroupInvites,
+        title = stringResource(R.string.settings_account_allow_groups),
+        hint = stringResource(R.string.settings_account_allow_groups_hint),
+        palette = palette,
+        onCheckedChange = onAllowGroupsChanged,
+    )
+
+    Spacer(modifier = Modifier.height(24.dp))
+
     SettingsTitle(stringResource(R.string.settings_account_title))
     SettingsDescription(stringResource(R.string.settings_account_description))
 
@@ -343,6 +425,47 @@ private fun AccountSection(
             )
         }
     }
+}
+
+@Composable
+private fun SettingsToggleRow(
+    checked: Boolean,
+    title: String,
+    hint: String,
+    palette: NavigationPalette,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = palette.accent,
+                uncheckedThumbColor = Color.White,
+                uncheckedTrackColor = palette.barBorder,
+            ),
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+            text = title,
+            color = palette.textPrimary,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+    Text(
+        text = hint,
+        color = palette.textMuted,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        modifier = Modifier.padding(start = 68.dp),
+    )
 }
 
 @Composable
@@ -411,6 +534,9 @@ private val NotificationPreferenceLabels: List<Pair<NotificationPreferenceKey, I
     NotificationPreferenceKey.Block to R.string.settings_notifications_type_block,
     NotificationPreferenceKey.Post to R.string.settings_notifications_type_post,
     NotificationPreferenceKey.Like to R.string.settings_notifications_type_like,
+    NotificationPreferenceKey.Comment to R.string.settings_notifications_type_comment,
+    NotificationPreferenceKey.Reply to R.string.settings_notifications_type_reply,
+    NotificationPreferenceKey.Mention to R.string.settings_notifications_type_mention,
     NotificationPreferenceKey.Broadcast to R.string.settings_notifications_type_broadcast,
 )
 

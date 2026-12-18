@@ -8,6 +8,9 @@ data class NotificationPreferencesDto(
     val block: Boolean? = null,
     val post: Boolean? = null,
     val like: Boolean? = null,
+    val comment: Boolean? = null,
+    val reply: Boolean? = null,
+    val mention: Boolean? = null,
     val broadcast: Boolean? = null,
 )
 
@@ -22,5 +25,8 @@ data class UpdateNotificationPreferencesRequest(
     val block: Boolean? = null,
     val post: Boolean? = null,
     val like: Boolean? = null,
+    val comment: Boolean? = null,
+    val reply: Boolean? = null,
+    val mention: Boolean? = null,
     val broadcast: Boolean? = null,
 )

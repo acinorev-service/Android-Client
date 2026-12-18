@@ -15,6 +15,10 @@ data class AuthUser(
     val locale: String,
     val createdAt: String?,
     val links: List<String> = emptyList(),
+    val currency: String = AppCurrency.DefaultCode,
+    val showOnline: Boolean = true,
+    val autoAcceptMessageRequests: Boolean = false,
+    val allowGroupInvites: Boolean = true,
 ) {
     val displayName: String
         get() = username.ifBlank { email.substringBefore('@') }

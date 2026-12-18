@@ -74,6 +74,24 @@ class FakeAuthRepository(
         return AuthResult.Success(updated)
     }
 
+    override suspend fun updateProfileSettings(
+        currency: String?,
+        showOnline: Boolean?,
+        autoAcceptMessageRequests: Boolean?,
+        allowGroupInvites: Boolean?,
+    ): AuthResult<AuthUser> {
+        val current = (mutableSession.value as? SessionState.Authorized)?.user
+            ?: return AuthResult.Failure(AuthError.Unexpected)
+        val updated = current.copy(
+            currency = currency ?: current.currency,
+            showOnline = showOnline ?: current.showOnline,
+            autoAcceptMessageRequests = autoAcceptMessageRequests ?: current.autoAcceptMessageRequests,
+            allowGroupInvites = allowGroupInvites ?: current.allowGroupInvites,
+        )
+        mutableSession.value = SessionState.Authorized(updated)
+        return AuthResult.Success(updated)
+    }
+
     override suspend fun fetchKeyCustody(): AuthResult<KeyCustody> =
         AuthResult.Failure(AuthError.Unexpected)
 

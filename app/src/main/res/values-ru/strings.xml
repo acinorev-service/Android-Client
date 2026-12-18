@@ -95,12 +95,33 @@
     <string name="settings_animations_description">Плавные переходы и эффекты интерфейса</string>
     <string name="settings_animations_enabled">Анимации интерфейса</string>
 
+    <string name="settings_currency_title">Валюта</string>
+    <string name="settings_currency_description">Валюта, в которой показывается баланс и суммы пополнения</string>
+    <string name="currency_rub">Российский рубль</string>
+    <string name="currency_usd">Доллар США</string>
+    <string name="currency_eur">Евро</string>
+    <string name="currency_byn">Белорусский рубль</string>
+    <string name="currency_kzt">Казахстанский тенге</string>
+
+    <string name="settings_notifications_sound_title">Звук уведомлений о сообщениях</string>
+    <string name="settings_notifications_sound_description">Проигрывать звук при получении нового сообщения, когда чат закрыт</string>
+
+    <string name="settings_account_show_online">Отображать мой онлайн публично в профиле</string>
+    <string name="settings_account_show_online_hint">Другие пользователи будут видеть, когда вы в сети, и время последней активности</string>
+    <string name="settings_account_auto_accept">Автоматически принимать запросы от пользователей</string>
+    <string name="settings_account_auto_accept_hint">Запросы на переписку будут приниматься сразу, без вашего подтверждения</string>
+    <string name="settings_account_allow_groups">Разрешать добавлять меня в группы</string>
+    <string name="settings_account_allow_groups_hint">Другие пользователи смогут приглашать вас в группы</string>
+
     <string name="settings_notifications_types_title">Типы уведомлений</string>
     <string name="settings_notifications_types_description">Отключённые уведомления не создаются и не приходят как push-сообщения</string>
     <string name="settings_notifications_type_follow">Новые подписчики</string>
     <string name="settings_notifications_type_block">Блокировки</string>
     <string name="settings_notifications_type_post">Новые посты</string>
-    <string name="settings_notifications_type_like">Лайки постов</string>
+    <string name="settings_notifications_type_like">Лайки постов и комментариев</string>
+    <string name="settings_notifications_type_comment">Комментарии к вашим постам</string>
+    <string name="settings_notifications_type_reply">Ответы на ваши комментарии</string>
+    <string name="settings_notifications_type_mention">Упоминания в постах и комментариях</string>
     <string name="settings_notifications_type_broadcast">Объявления администрации</string>
     <string name="settings_notifications_load_failed">Не удалось загрузить настройки уведомлений</string>
     <string name="settings_notifications_save_failed">Не удалось сохранить настройку. Попробуйте снова.</string>

@@ -319,6 +319,10 @@
     <string name="community_posts_scheduled_toast_message">The post will be published %1$s</string>
     <string name="community_posts_published_toast">Post published</string>
     <string name="community_posts_schedule_time">Time</string>
+    <string name="community_posts_schedule_date">Publication date</string>
+    <string name="community_posts_schedule_step">Step %1$d of 2</string>
+    <string name="community_posts_schedule_next">Next</string>
+    <string name="community_posts_schedule_back">Back</string>
     <string name="community_posts_pin">Pin post</string>
     <string name="community_posts_unpin">Unpin post</string>
     <string name="community_posts_edit">Edit</string>

@@ -320,6 +320,10 @@
     <string name="community_posts_scheduled_toast_message">Публикация выйдет %1$s</string>
     <string name="community_posts_published_toast">Пост опубликован</string>
     <string name="community_posts_schedule_time">Время</string>
+    <string name="community_posts_schedule_date">Дата публикации</string>
+    <string name="community_posts_schedule_step">Шаг %1$d из 2</string>
+    <string name="community_posts_schedule_next">Далее</string>
+    <string name="community_posts_schedule_back">Назад</string>
     <string name="community_posts_pin">Закрепить пост</string>
     <string name="community_posts_unpin">Открепить пост</string>
     <string name="community_posts_edit">Редактировать</string>

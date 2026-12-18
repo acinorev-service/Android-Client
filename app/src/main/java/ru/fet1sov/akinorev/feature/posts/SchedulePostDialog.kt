@@ -24,7 +24,11 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -56,6 +60,7 @@ fun SchedulePostDialog(
     onDismiss: () -> Unit,
 ) {
     val palette = navigationPalette()
+    var isTimeStep by rememberSaveable { mutableStateOf(false) }
     val zone = remember { ZoneId.systemDefault() }
     val today = remember { LocalDate.now(zone) }
     val todayStartUtc = remember(today) {
@@ -104,7 +109,13 @@ fun SchedulePostDialog(
     }
 
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            if (isTimeStep) {
+                isTimeStep = false
+            } else {
+                onDismiss()
+            }
+        },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Box(
@@ -156,75 +167,100 @@ fun SchedulePostDialog(
                         }
                     }
 
-                    DatePicker(
-                        state = dateState,
-                        title = null,
-                        headline = null,
-                        showModeToggle = false,
-                        colors = DatePickerDefaults.colors(
-                            containerColor = palette.bar,
-                            titleContentColor = palette.textPrimary,
-                            headlineContentColor = palette.textPrimary,
-                            weekdayContentColor = palette.textMuted,
-                            subheadContentColor = palette.textPrimary,
-                            navigationContentColor = palette.textPrimary,
-                            yearContentColor = palette.textPrimary,
-                            currentYearContentColor = palette.accent,
-                            selectedYearContentColor = palette.bar,
-                            selectedYearContainerColor = palette.idleContent,
-                            dayContentColor = palette.textPrimary,
-                            disabledDayContentColor = palette.textMuted.copy(alpha = 0.35f),
-                            selectedDayContentColor = palette.bar,
-                            disabledSelectedDayContentColor = palette.textMuted,
-                            selectedDayContainerColor = palette.idleContent,
-                            disabledSelectedDayContainerColor = palette.barBorder,
-                            todayContentColor = palette.accent,
-                            todayDateBorderColor = palette.accent,
-                            dayInSelectionRangeContentColor = palette.bar,
-                            dayInSelectionRangeContainerColor = palette.idleContent,
+                    Text(
+                        text = stringResource(
+                            R.string.community_posts_schedule_step,
+                            if (isTimeStep) 2 else 1,
+                        ) + " · " + stringResource(
+                            if (isTimeStep) {
+                                R.string.community_posts_schedule_time
+                            } else {
+                                R.string.community_posts_schedule_date
+                            },
                         ),
-                    )
-
-                    Text(
-                        text = stringResource(R.string.community_posts_schedule_time),
-                        color = palette.textPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 360.dp),
-                        contentAlignment = Alignment.TopCenter,
-                    ) {
-                        TimePicker(state = timeState)
-                    }
-
-                    Text(
-                        text = preview,
                         color = palette.textMuted,
-                        fontSize = 13.sp,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
                     )
+
+                    if (!isTimeStep) {
+                        DatePicker(
+                            state = dateState,
+                            title = null,
+                            headline = null,
+                            showModeToggle = false,
+                            colors = DatePickerDefaults.colors(
+                                containerColor = palette.bar,
+                                titleContentColor = palette.textPrimary,
+                                headlineContentColor = palette.textPrimary,
+                                weekdayContentColor = palette.textMuted,
+                                subheadContentColor = palette.textPrimary,
+                                navigationContentColor = palette.textPrimary,
+                                yearContentColor = palette.textPrimary,
+                                currentYearContentColor = palette.accent,
+                                selectedYearContentColor = palette.bar,
+                                selectedYearContainerColor = palette.idleContent,
+                                dayContentColor = palette.textPrimary,
+                                disabledDayContentColor = palette.textMuted.copy(alpha = 0.35f),
+                                selectedDayContentColor = palette.bar,
+                                disabledSelectedDayContentColor = palette.textMuted,
+                                selectedDayContainerColor = palette.idleContent,
+                                disabledSelectedDayContainerColor = palette.barBorder,
+                                todayContentColor = palette.accent,
+                                todayDateBorderColor = palette.accent,
+                                dayInSelectionRangeContentColor = palette.bar,
+                                dayInSelectionRangeContainerColor = palette.idleContent,
+                            ),
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            TimePicker(state = timeState)
+                        }
+
+                        Text(
+                            text = preview,
+                            color = palette.textMuted,
+                            fontSize = 13.sp,
+                        )
+                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        DialogButton(
-                            text = stringResource(R.string.community_posts_schedule_reset),
-                            primary = false,
-                            onClick = onReset,
-                        )
-                        Spacer(modifier = Modifier.size(8.dp))
-                        DialogButton(
-                            text = stringResource(R.string.community_posts_schedule_apply),
-                            primary = true,
-                            enabled = selectedDateTimeMillis != null,
-                            onClick = {
-                                selectedDateTimeMillis?.let(onApply)
-                            },
-                        )
+                        if (!isTimeStep) {
+                            DialogButton(
+                                text = stringResource(R.string.community_posts_schedule_reset),
+                                primary = false,
+                                onClick = onReset,
+                            )
+                            Spacer(modifier = Modifier.size(8.dp))
+                            DialogButton(
+                                text = stringResource(R.string.community_posts_schedule_next),
+                                primary = true,
+                                enabled = dateState.selectedDateMillis != null,
+                                onClick = { isTimeStep = true },
+                            )
+                        } else {
+                            DialogButton(
+                                text = stringResource(R.string.community_posts_schedule_back),
+                                primary = false,
+                                onClick = { isTimeStep = false },
+                            )
+                            Spacer(modifier = Modifier.size(8.dp))
+                            DialogButton(
+                                text = stringResource(R.string.community_posts_schedule_apply),
+                                primary = true,
+                                enabled = selectedDateTimeMillis != null,
+                                onClick = {
+                                    selectedDateTimeMillis?.let(onApply)
+                                },
+                            )
+                        }
                     }
                 }
             }

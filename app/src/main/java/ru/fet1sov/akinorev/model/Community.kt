@@ -75,6 +75,7 @@ data class CommunityPost(
     val isPinned: Boolean,
     val createdAtMillis: Long?,
     val updatedAtMillis: Long?,
+    val scheduledAtMillis: Long? = null,
 ) {
     val target: CommunityPost
         get() = if (isRepost && repostOf != null) repostOf else this
@@ -90,6 +91,7 @@ data class PostComment(
     val parentId: String?,
     val depth: Int,
     val content: String,
+    val images: List<PostImage> = emptyList(),
     val author: PostAuthor?,
     val canDelete: Boolean,
     val canEdit: Boolean,
@@ -104,6 +106,7 @@ data class PostComment(
 data class PostsPage(
     val posts: List<CommunityPost>,
     val hasMore: Boolean,
+    val scheduledPosts: List<CommunityPost> = emptyList(),
 )
 
 data class PostCommentsPage(

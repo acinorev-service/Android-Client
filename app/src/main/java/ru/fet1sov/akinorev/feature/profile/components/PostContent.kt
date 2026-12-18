@@ -25,6 +25,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -45,6 +47,11 @@ fun PostContent(
     images: List<PostImage>,
     emojiUrls: Map<String, String>,
     modifier: Modifier = Modifier,
+    textSize: TextUnit = 15.sp,
+    lineHeight: TextUnit = 23.sp,
+    emojiSize: TextUnit = 17.sp,
+    imageHeight: Dp = 260.dp,
+    imageTileSize: Dp = 220.dp,
 ) {
     val palette = navigationPalette()
     val parts = remember(source, images) { splitPostContent(source, images) }
@@ -62,22 +69,30 @@ fun PostContent(
                         emojiUrls = emojiUrls,
                         style = androidx.compose.ui.text.TextStyle(
                             color = palette.textPrimary,
-                            fontSize = 15.sp,
-                            lineHeight = 23.sp,
+                            fontSize = textSize,
+                            lineHeight = lineHeight,
                         ),
                         modifier = Modifier.fillMaxWidth(),
-                        emojiSize = 17.sp,
+                        emojiSize = emojiSize,
                     )
                 }
 
-                is PostContentPart.Images -> PostImageCarousel(images = part.images)
+                is PostContentPart.Images -> PostImageCarousel(
+                    images = part.images,
+                    imageHeight = imageHeight,
+                    imageTileSize = imageTileSize,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun PostImageCarousel(images: List<PostImage>) {
+private fun PostImageCarousel(
+    images: List<PostImage>,
+    imageHeight: Dp,
+    imageTileSize: Dp,
+) {
     if (images.isEmpty()) return
     var viewerUrl by remember { mutableStateOf<String?>(null) }
 
@@ -88,7 +103,7 @@ private fun PostImageCarousel(images: List<PostImage>) {
             contentDescription = null,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(260.dp)
+                .height(imageHeight)
                 .clickable { viewerUrl = image.url },
             shape = RoundedCornerShape(12.dp),
         )
@@ -99,7 +114,7 @@ private fun PostImageCarousel(images: List<PostImage>) {
                     url = resolveMediaUrl(image.url),
                     contentDescription = null,
                     modifier = Modifier
-                        .size(220.dp)
+                        .size(imageTileSize)
                         .clickable { viewerUrl = image.url },
                     shape = RoundedCornerShape(12.dp),
                 )

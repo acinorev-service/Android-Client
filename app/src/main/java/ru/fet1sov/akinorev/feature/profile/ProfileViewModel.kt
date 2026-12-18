@@ -54,10 +54,6 @@ class ProfileViewModel(
         ProfileUiState(
             username = initialUsername,
             isLoading = true,
-            composer = PostComposerUiState(
-                content = emptyContent(),
-                activeLocale = postLocaleTag(languageTagProvider()),
-            ),
         ),
     )
     val uiState: StateFlow<ProfileUiState> = mutableUiState.asStateFlow()
@@ -78,6 +74,7 @@ class ProfileViewModel(
     init {
         observeSession()
         observeRealtime()
+        observeCreatedPosts()
         load(keepContent = false)
     }
 
@@ -109,6 +106,11 @@ class ProfileViewModel(
                     mutableUiState.update {
                         it.copy(
                             posts = it.posts + fresh,
+                            scheduledPosts = if (offset == 0 || result.value.scheduledPosts.isNotEmpty()) {
+                                sortScheduledPosts(result.value.scheduledPosts)
+                            } else {
+                                it.scheduledPosts
+                            },
                             isLoadingMore = false,
                             hasMorePosts = result.value.hasMore,
                         )
@@ -197,6 +199,7 @@ class ProfileViewModel(
                             profile = current.profile?.copy(isBlocked = isBlocked),
                             isActionPending = false,
                             posts = if (isBlocked) emptyList() else current.posts,
+                            scheduledPosts = if (isBlocked) emptyList() else current.scheduledPosts,
                             hasMorePosts = if (isBlocked) false else current.hasMorePosts,
                             isOnline = if (isBlocked) false else current.isOnline,
                             presenceDevice = if (isBlocked) "" else current.presenceDevice,
@@ -387,112 +390,6 @@ class ProfileViewModel(
                 is AuthResult.Failure -> failEditing(result.error.toProfileEditError())
             }
         }
-    }
-
-    fun onComposerTextChange(locale: String, text: String) {
-        if (locale !in PostLocales) return
-        mutableUiState.update { state ->
-            state.copy(
-                composer = state.composer.copy(
-                    content = state.composer.content + (locale to text.take(PostMaxLength)),
-                    error = null,
-                ),
-            )
-        }
-    }
-
-    fun onComposerLocaleChange(locale: String) {
-        if (locale !in PostLocales) return
-        mutableUiState.update { it.copy(composer = it.composer.copy(activeLocale = locale)) }
-    }
-
-    fun onComposerImagesPicked(uris: List<String>) {
-        if (uris.isEmpty()) return
-        mutableUiState.update { state ->
-            val remaining = MaxPostImages - state.composer.images.size
-            if (remaining <= 0) return@update state
-
-            val accepted = uris.take(remaining)
-            val firstIndex = state.composer.images.size
-            val images = state.composer.images + accepted.map { uri ->
-                ComposerImageUi(id = UUID.randomUUID().toString(), uri = uri)
-            }
-            val active = state.composer.activeLocale
-            val content = state.composer.content + (
-                active to appendImageMarkers(
-                    state.composer.content[active].orEmpty(),
-                    firstIndex = firstIndex,
-                    count = accepted.size,
-                )
-                )
-            state.copy(composer = state.composer.copy(images = images, content = content, error = null))
-        }
-    }
-
-    fun removeComposerImage(id: String) {
-        mutableUiState.update { state ->
-            val images = state.composer.images.filterNot { it.id == id }
-            if (images.size == state.composer.images.size) return@update state
-            state.copy(
-                composer = state.composer.copy(
-                    images = images,
-                    content = rebuildImageMarkers(state.composer.content, images.size),
-                    error = null,
-                ),
-            )
-        }
-    }
-
-    fun publishPost() {
-        val state = mutableUiState.value
-        if (!state.canManagePosts || state.composer.isPublishing) return
-
-        val content = filledPostContent(state.composer.content)
-        if (content.isEmpty()) {
-            mutableUiState.update { it.copy(composer = it.composer.copy(error = PostActionError.BadRequest)) }
-            return
-        }
-
-        mutableUiState.update { it.copy(composer = it.composer.copy(isPublishing = true, error = null)) }
-        viewModelScope.launch {
-            when (val upload = uploadImages(state.composer.images)) {
-                is ImageUploadFailure -> mutableUiState.update {
-                    it.copy(composer = it.composer.copy(isPublishing = false, error = upload.error))
-                }
-
-                is ImageUploadSuccess -> when (val result = communityRepository.createPost(
-                    username = profileUsername(),
-                    content = content,
-                    images = upload.images,
-                )) {
-                    is AuthResult.Success -> {
-                        mutableUiState.update {
-                            it.copy(
-                                posts = sortPosts(listOf(result.value) + it.posts),
-                                composer = PostComposerUiState(
-                                    content = emptyContent(),
-                                    activeLocale = it.composer.activeLocale,
-                                ),
-                            )
-                        }
-                        resolveEmojiUrls()
-                    }
-
-                    is AuthResult.Failure -> mutableUiState.update {
-                        it.copy(
-                            composer = it.composer.copy(
-                                isPublishing = false,
-                                error = result.error.toPostActionError(),
-                            ),
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    fun clearComposerError() {
-        mutableUiState.update { it.copy(composer = it.composer.copy(error = null)) }
     }
 
     fun togglePostLike(postId: String) {
@@ -688,11 +585,18 @@ class ProfileViewModel(
     fun openPostEditor(postId: String) {
         val state = mutableUiState.value
         if (!state.canManagePosts) return
-        val post = state.posts.firstOrNull { it.id == postId } ?: return
+        val post = state.posts.firstOrNull { it.id == postId }
+            ?: state.scheduledPosts.firstOrNull { it.id == postId }
+            ?: return
         if (post.isRepost) return
 
-        val activeLocale = postLocaleTag(languageTagProvider())
+        val uiLocale = postLocaleTag(languageTagProvider())
         val content = PostLocales.associateWith { locale -> post.content[locale].orEmpty() }
+        val activeLocale = if (content[uiLocale].orEmpty().isNotBlank()) {
+            uiLocale
+        } else {
+            PostLocales.firstOrNull { content[it].orEmpty().isNotBlank() } ?: uiLocale
+        }
         val images = post.images.map { image ->
             ComposerImageUi(
                 id = UUID.randomUUID().toString(),
@@ -734,6 +638,24 @@ class ProfileViewModel(
     fun onEditorLocaleChange(locale: String) {
         if (locale !in PostLocales) return
         mutableUiState.update { it.copy(postEditor = it.postEditor.copy(activeLocale = locale)) }
+    }
+
+    fun appendEditorEmoji(name: String) {
+        val state = mutableUiState.value
+        if (!state.postEditor.isOpen || state.postEditor.isSaving) return
+        val marker = ":$name:"
+        val active = state.postEditor.activeLocale
+        val current = state.postEditor.content[active].orEmpty()
+        val separator = if (current.isEmpty() || current.last().isWhitespace()) "" else " "
+        if (current.length + separator.length + marker.length > PostMaxLength) return
+        mutableUiState.update {
+            it.copy(
+                postEditor = it.postEditor.copy(
+                    content = it.postEditor.content + (active to current + separator + marker),
+                    error = null,
+                ),
+            )
+        }
     }
 
     fun onEditorImagesPicked(uris: List<String>) {
@@ -802,6 +724,11 @@ class ProfileViewModel(
                         mutableUiState.update { current ->
                             current.copy(
                                 posts = sortPosts(current.posts.map { if (it.id == updated.id) updated else it }),
+                                scheduledPosts = if (updated.scheduledAtMillis != null) {
+                                    sortScheduledPosts(current.scheduledPosts.map { if (it.id == updated.id) updated else it })
+                                } else {
+                                    current.scheduledPosts.filterNot { it.id == updated.id }
+                                },
                                 postEditor = PostEditorUiState(),
                             )
                         }
@@ -842,6 +769,7 @@ class ProfileViewModel(
                 is AuthResult.Success -> mutableUiState.update {
                     it.copy(
                         posts = it.posts.filterNot { post -> post.id == postId },
+                        scheduledPosts = it.scheduledPosts.filterNot { post -> post.id == postId },
                         pendingDeletePostId = null,
                         isDeletingPost = false,
                     )
@@ -863,7 +791,9 @@ class ProfileViewModel(
             mutableUiState.update { it.copy(actionError = ProfileActionError.Unauthorized) }
             return
         }
-        val post = state.posts.firstOrNull { it.id == postId } ?: return
+        val post = state.posts.firstOrNull { it.id == postId }
+            ?: state.scheduledPosts.firstOrNull { it.id == postId }
+            ?: return
         mutableUiState.update {
             it.copy(report = ReportDialogUiState(post = post))
         }
@@ -957,6 +887,7 @@ class ProfileViewModel(
                     postsLoadError = null,
                     loadMoreError = null,
                     posts = emptyList(),
+                    scheduledPosts = emptyList(),
                     isPostsLoading = true,
                     hasMorePosts = false,
                 )
@@ -1015,6 +946,7 @@ class ProfileViewModel(
                 lastSeenMillis = if (state.isOnline) state.lastSeenMillis else profile.lastSeenMillis,
                 lastSeenDevice = profile.lastSeenDevice.ifBlank { state.lastSeenDevice },
                 posts = if (keepContent) state.posts else emptyList(),
+                scheduledPosts = if (keepContent) state.scheduledPosts else emptyList(),
                 hasMorePosts = if (keepContent) state.hasMorePosts else false,
             )
         }
@@ -1025,6 +957,7 @@ class ProfileViewModel(
                     isPostsLoading = false,
                     isRefreshing = false,
                     posts = emptyList(),
+                    scheduledPosts = emptyList(),
                     hasMorePosts = false,
                     isOnline = false,
                     presenceDevice = "",
@@ -1063,6 +996,7 @@ class ProfileViewModel(
                     isRefreshing = false,
                     isPostsLoading = false,
                     posts = emptyList(),
+                    scheduledPosts = emptyList(),
                     hasMorePosts = false,
                     isOnline = false,
                     presenceDevice = "",
@@ -1079,6 +1013,7 @@ class ProfileViewModel(
                     it.copy(
                         relation = relationValue,
                         posts = posts,
+                        scheduledPosts = sortScheduledPosts(postsResult.value.scheduledPosts),
                         hasMorePosts = postsResult.value.hasMore,
                         isPostsLoading = false,
                         isRefreshing = false,
@@ -1098,6 +1033,7 @@ class ProfileViewModel(
                         isRefreshing = false,
                         postsLoadError = postsResult.error.toProfileLoadError(),
                         posts = if (keepContent) it.posts else emptyList(),
+                        scheduledPosts = if (keepContent) it.scheduledPosts else emptyList(),
                         hasMorePosts = if (keepContent) it.hasMorePosts else false,
                     )
                 }
@@ -1128,6 +1064,29 @@ class ProfileViewModel(
                         loadRelation(profileUsername)
                     }
                     subscribePresence()
+                }
+            }
+        }
+    }
+
+    private fun observeCreatedPosts() {
+        viewModelScope.launch {
+            communityRepository.createdPosts.collect { post ->
+                val state = mutableUiState.value
+                if (!state.isSelf || state.isBlocked) return@collect
+
+                if (post.scheduledAtMillis != null) {
+                    if (state.scheduledPosts.none { it.id == post.id }) {
+                        mutableUiState.update {
+                            it.copy(scheduledPosts = sortScheduledPosts(it.scheduledPosts + post))
+                        }
+                        resolveEmojiUrls()
+                    }
+                } else if (state.posts.none { it.id == post.id }) {
+                    mutableUiState.update {
+                        it.copy(posts = sortPosts(listOf(post) + it.posts))
+                    }
+                    resolveEmojiUrls()
                 }
             }
         }
@@ -1181,6 +1140,7 @@ class ProfileViewModel(
                             relation = relation,
                             isSelf = relation.isSelf || it.isSelf,
                             posts = if (blocked) emptyList() else it.posts,
+                            scheduledPosts = if (blocked) emptyList() else it.scheduledPosts,
                             hasMorePosts = if (blocked) false else it.hasMorePosts,
                             isOnline = if (blocked) false else it.isOnline,
                             presenceDevice = if (blocked) "" else it.presenceDevice,
@@ -1213,7 +1173,7 @@ class ProfileViewModel(
         val state = mutableUiState.value
         val names = buildList {
             addAll(collectEmojiNames(state.profile?.bio.orEmpty()))
-            state.posts.forEach { post ->
+            (state.posts + state.scheduledPosts).forEach { post ->
                 post.content.values.forEach { addAll(collectEmojiNames(it)) }
                 post.repostContent.values.forEach { addAll(collectEmojiNames(it)) }
                 post.commentsPreview.forEach { addAll(collectEmojiNames(it.content)) }
@@ -1338,12 +1298,14 @@ class ProfileViewModel(
     }
 }
 
-private fun emptyContent(): Map<String, String> = PostLocales.associateWith { "" }
-
 private fun sortPosts(posts: List<CommunityPost>): List<CommunityPost> = posts.sortedWith(
     compareByDescending<CommunityPost> { it.isPinned }
         .thenByDescending { it.createdAtMillis ?: 0L },
 )
+
+private fun sortScheduledPosts(posts: List<CommunityPost>): List<CommunityPost> = posts.sortedBy {
+    it.scheduledAtMillis ?: Long.MAX_VALUE
+}
 
 private sealed interface ImageUpload
 

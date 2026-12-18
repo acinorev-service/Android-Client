@@ -75,6 +75,7 @@ internal fun PostDto.toDomain(): CommunityPost? {
         isPinned = isPinned,
         createdAtMillis = parseCommunityTimestamp(createdAt),
         updatedAtMillis = parseCommunityTimestamp(updatedAt),
+        scheduledAtMillis = parseCommunityTimestamp(scheduledAt),
     )
 }
 
@@ -86,6 +87,7 @@ internal fun PostCommentDto.toDomain(): PostComment? {
         parentId = parentId,
         depth = depth,
         content = content,
+        images = images.orEmpty().mapNotNull(PostImageDto::toDomain),
         author = author?.toDomainAuthor(),
         canDelete = canDelete,
         canEdit = canEdit,

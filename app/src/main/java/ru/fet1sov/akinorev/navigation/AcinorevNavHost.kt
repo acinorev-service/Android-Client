@@ -17,7 +17,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import ru.fet1sov.akinorev.feature.community.CommunityScreen
-import ru.fet1sov.akinorev.feature.create.CreateScreen
 import ru.fet1sov.akinorev.feature.emojis.EmojiCreateScreen
 import ru.fet1sov.akinorev.feature.emojis.EmojisScreen
 import ru.fet1sov.akinorev.feature.games.GamesScreen
@@ -31,7 +30,6 @@ import ru.fet1sov.akinorev.feature.profile.ProfileScreen
 import ru.fet1sov.akinorev.feature.settings.SettingsScreen
 import ru.fet1sov.akinorev.model.CommunityDestination
 import ru.fet1sov.akinorev.model.ChatDestination
-import ru.fet1sov.akinorev.model.CreateDestination
 import ru.fet1sov.akinorev.model.EmojiCreateDestination
 import ru.fet1sov.akinorev.model.EmojisDestination
 import ru.fet1sov.akinorev.model.GamesDestination
@@ -129,9 +127,6 @@ fun AcinorevNavHost(
                     navController.navigate(PlayDestination(gameId = gameId, title = title))
                 },
             )
-        }
-        composable<CreateDestination> {
-            CreateScreen()
         }
         composable<MenuDestination> {
             MenuScreen(

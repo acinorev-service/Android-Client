@@ -148,6 +148,15 @@ fun formatMemberSince(millis: Long?, locale: Locale): String {
     }.getOrDefault("")
 }
 
+fun formatScheduledAt(millis: Long?, locale: Locale): String {
+    if (millis == null) return ""
+    return runCatching {
+        Instant.ofEpochMilli(millis)
+            .atZone(ZoneId.systemDefault())
+            .format(DateTimeFormatter.ofPattern("d MMMM, HH:mm", locale))
+    }.getOrDefault("")
+}
+
 fun formatCommentDate(millis: Long?, locale: Locale): String {
     if (millis == null) return ""
     return runCatching {

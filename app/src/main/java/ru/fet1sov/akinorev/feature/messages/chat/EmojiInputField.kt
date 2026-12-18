@@ -2,6 +2,7 @@ package ru.fet1sov.akinorev.feature.messages.chat
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -38,6 +40,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.TextUnit
@@ -79,6 +82,13 @@ internal fun EmojiInputField(
     placeholderColor: Color,
     placeholder: String,
     modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(14.dp),
+    borderColor: Color? = null,
+    minHeight: Dp = 44.dp,
+    maxHeight: Dp = 120.dp,
+    horizontalPadding: Dp = 13.dp,
+    verticalPadding: Dp = 11.dp,
+    enabled: Boolean = true,
     onTextChange: (String) -> Unit,
 ) {
     val density = LocalDensity.current
@@ -134,9 +144,16 @@ internal fun EmojiInputField(
 
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(shape)
             .background(containerColor)
-            .heightIn(min = 44.dp, max = 120.dp),
+            .then(
+                if (borderColor != null) {
+                    Modifier.border(1.dp, borderColor, shape)
+                } else {
+                    Modifier
+                },
+            )
+            .heightIn(min = minHeight, max = maxHeight),
     ) {
         Column(
             modifier = Modifier
@@ -146,7 +163,7 @@ internal fun EmojiInputField(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 13.dp, vertical = 11.dp),
+                    .padding(horizontal = horizontalPadding, vertical = verticalPadding),
             ) {
                 if (fieldValue.text.isEmpty()) {
                     Text(
@@ -188,6 +205,7 @@ internal fun EmojiInputField(
                         onTextChange(raw)
                     },
                     modifier = Modifier.fillMaxWidth(),
+                    enabled = enabled,
                     textStyle = textStyle,
                     cursorBrush = SolidColor(cursorColor),
                     maxLines = Int.MAX_VALUE,

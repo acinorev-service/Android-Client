@@ -42,6 +42,7 @@ fun postActionErrorText(error: PostActionError): String = when (error) {
     PostActionError.ImageUnsupported -> stringResource(R.string.community_error_image_unsupported)
     PostActionError.ImageTooLarge -> stringResource(R.string.community_error_image_too_large)
     PostActionError.ImageUnreadable -> stringResource(R.string.community_error_image_unreadable)
+    PostActionError.InvalidSchedule -> stringResource(R.string.community_posts_invalid_schedule)
     PostActionError.Generic -> stringResource(R.string.community_error_generic)
 }
 

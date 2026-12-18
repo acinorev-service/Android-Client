@@ -75,6 +75,7 @@ import ru.fet1sov.akinorev.ui.components.UnauthorizedAccess
 import ru.fet1sov.akinorev.ui.components.rememberRefreshWithHaptic
 import ru.fet1sov.akinorev.ui.icons.AppIcon
 import ru.fet1sov.akinorev.ui.icons.AppIconKind
+import ru.fet1sov.akinorev.ui.navigation.NavigationBarContentPadding
 import ru.fet1sov.akinorev.ui.navigation.navigationPalette
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -258,7 +259,10 @@ private fun CommunityFeedPage(
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = headerHeight + 8.dp, bottom = 20.dp),
+                contentPadding = PaddingValues(
+                    top = headerHeight + 8.dp,
+                    bottom = NavigationBarContentPadding,
+                ),
             ) {
                 val actionError = uiState.actionError
                 if (actionError != null) {

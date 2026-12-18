@@ -20,11 +20,15 @@ import ru.fet1sov.akinorev.data.auth.AuthRepository
 import ru.fet1sov.akinorev.data.auth.SessionState
 import ru.fet1sov.akinorev.data.community.CommentsPageSize
 import ru.fet1sov.akinorev.data.community.CommunityRepository
+import ru.fet1sov.akinorev.data.community.ImageUploadResult
+import ru.fet1sov.akinorev.data.community.MaxPostImages
 import ru.fet1sov.akinorev.data.emojis.EmojisRepository
 import ru.fet1sov.akinorev.data.remote.AuthResult
+import ru.fet1sov.akinorev.feature.profile.ComposerImageUi
 import ru.fet1sov.akinorev.feature.profile.PostActionError
 import ru.fet1sov.akinorev.feature.profile.toPostActionError
 import ru.fet1sov.akinorev.model.PostComment
+import ru.fet1sov.akinorev.model.PostImage
 import ru.fet1sov.akinorev.model.collectEmojiNames
 
 @Immutable
@@ -123,7 +127,11 @@ class PostCommentsViewModel(
         loadMore()
     }
 
-    fun submit(content: String, parentId: String? = null) {
+    fun submit(
+        content: String,
+        parentId: String? = null,
+        images: List<ComposerImageUi> = emptyList(),
+    ) {
         val text = content.trim()
         if (text.isEmpty()) return
         if (mutableUiState.value.isSubmitting) return
@@ -134,66 +142,94 @@ class PostCommentsViewModel(
 
         mutableUiState.update { it.copy(isSubmitting = true, submitError = null) }
         viewModelScope.launch {
-            when (val result = communityRepository.createComment(
-                username = username,
-                postId = postId,
-                content = text,
-                parentId = parentId,
-            )) {
-                is AuthResult.Success -> {
-                    mutableUiState.update { it.copy(isSubmitting = false, submitError = null) }
-                    mutableEvents.emit(PostCommentsEvent.Submitted(parentId))
-                    load()
-                }
-
-                is AuthResult.Failure -> mutableUiState.update {
+            when (val upload = uploadImages(images)) {
+                is CommentImageUploadFailure -> mutableUiState.update {
                     it.copy(
                         isSubmitting = false,
-                        submitError = result.error.toPostActionError(),
+                        submitError = upload.error,
                     )
+                }
+
+                is CommentImageUploadSuccess -> when (
+                    val result = communityRepository.createComment(
+                        username = username,
+                        postId = postId,
+                        content = text,
+                        parentId = parentId,
+                        images = upload.images,
+                    )
+                ) {
+                    is AuthResult.Success -> {
+                        mutableUiState.update { it.copy(isSubmitting = false, submitError = null) }
+                        mutableEvents.emit(PostCommentsEvent.Submitted(parentId))
+                        load()
+                    }
+
+                    is AuthResult.Failure -> mutableUiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            submitError = result.error.toPostActionError(),
+                        )
+                    }
                 }
             }
         }
     }
 
-    fun updateComment(commentId: String, content: String) {
+    fun updateComment(
+        commentId: String,
+        content: String,
+        images: List<ComposerImageUi> = emptyList(),
+    ) {
         val text = content.trim()
         if (text.isEmpty()) return
         if (mutableUiState.value.updatingCommentId != null) return
 
         mutableUiState.update { it.copy(updatingCommentId = commentId, editError = null) }
         viewModelScope.launch {
-            when (val result = communityRepository.updateComment(
-                username = username,
-                postId = postId,
-                commentId = commentId,
-                content = text,
-            )) {
-                is AuthResult.Success -> {
-                    val updated = result.value
-                    mutableUiState.update { current ->
-                        current.copy(
-                            comments = current.comments.mapCommentTree(commentId) { existing ->
-                                updated.copy(
-                                    children = if (updated.children.isEmpty()) {
-                                        existing.children
-                                    } else {
-                                        updated.children
-                                    },
-                                )
-                            },
-                            updatingCommentId = null,
-                            editError = null,
-                        )
-                    }
-                    mutableEvents.emit(PostCommentsEvent.Edited(commentId))
-                }
-
-                is AuthResult.Failure -> mutableUiState.update {
+            when (val upload = uploadImages(images)) {
+                is CommentImageUploadFailure -> mutableUiState.update {
                     it.copy(
                         updatingCommentId = null,
-                        editError = result.error.toPostActionError(),
+                        editError = upload.error,
                     )
+                }
+
+                is CommentImageUploadSuccess -> when (
+                    val result = communityRepository.updateComment(
+                        username = username,
+                        postId = postId,
+                        commentId = commentId,
+                        content = text,
+                        images = upload.images,
+                    )
+                ) {
+                    is AuthResult.Success -> {
+                        val updated = result.value
+                        mutableUiState.update { current ->
+                            current.copy(
+                                comments = current.comments.mapCommentTree(commentId) { existing ->
+                                    updated.copy(
+                                        children = if (updated.children.isEmpty()) {
+                                            existing.children
+                                        } else {
+                                            updated.children
+                                        },
+                                    )
+                                },
+                                updatingCommentId = null,
+                                editError = null,
+                            )
+                        }
+                        mutableEvents.emit(PostCommentsEvent.Edited(commentId))
+                    }
+
+                    is AuthResult.Failure -> mutableUiState.update {
+                        it.copy(
+                            updatingCommentId = null,
+                            editError = result.error.toPostActionError(),
+                        )
+                    }
                 }
             }
         }
@@ -339,6 +375,31 @@ class PostCommentsViewModel(
         }
     }
 
+    private suspend fun uploadImages(images: List<ComposerImageUi>): CommentImageUpload {
+        val uploaded = mutableListOf<PostImage>()
+        images.take(MaxPostImages).forEach { image ->
+            val existing = image.asPostImage()
+            if (existing != null) {
+                uploaded += existing
+                return@forEach
+            }
+            val uri = image.uri ?: return@forEach
+            when (val result = communityRepository.uploadImage(uri)) {
+                is ImageUploadResult.Success -> uploaded += PostImage(
+                    url = result.image.url,
+                    mime = result.image.mime,
+                    size = result.image.size,
+                )
+
+                ImageUploadResult.Unsupported -> return CommentImageUploadFailure(PostActionError.ImageUnsupported)
+                ImageUploadResult.TooLarge -> return CommentImageUploadFailure(PostActionError.ImageTooLarge)
+                ImageUploadResult.Unreadable -> return CommentImageUploadFailure(PostActionError.ImageUnreadable)
+                is ImageUploadResult.Failure -> return CommentImageUploadFailure(result.error.toPostActionError())
+            }
+        }
+        return CommentImageUploadSuccess(uploaded)
+    }
+
     private fun observeSession() {
         viewModelScope.launch {
             authRepository.session.collect { session ->
@@ -409,3 +470,9 @@ private fun PostComment.collectEmojiNames(): List<String> = buildList {
     addAll(collectEmojiNames(content))
     children.forEach { child -> addAll(child.collectEmojiNames()) }
 }
+
+private sealed interface CommentImageUpload
+
+private data class CommentImageUploadSuccess(val images: List<PostImage>) : CommentImageUpload
+
+private data class CommentImageUploadFailure(val error: PostActionError) : CommentImageUpload

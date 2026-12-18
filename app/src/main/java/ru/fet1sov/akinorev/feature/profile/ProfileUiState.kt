@@ -53,6 +53,7 @@ enum class PostActionError {
     ImageUnsupported,
     ImageTooLarge,
     ImageUnreadable,
+    InvalidSchedule,
     Generic,
 }
 
@@ -64,14 +65,6 @@ data class ComposerImageUi(
 ) {
     fun asPostImage(): PostImage? = url?.takeIf { it.isNotBlank() }?.let { PostImage(url = it, mime = mime) }
 }
-
-data class PostComposerUiState(
-    val content: Map<String, String> = mapOf("ru" to "", "en" to ""),
-    val activeLocale: String = "ru",
-    val images: List<ComposerImageUi> = emptyList(),
-    val isPublishing: Boolean = false,
-    val error: PostActionError? = null,
-)
 
 data class PostEditorUiState(
     val postId: String? = null,
@@ -136,6 +129,7 @@ data class ProfileUiState(
     val lastSeenMillis: Long? = null,
     val lastSeenDevice: String = "",
     val posts: List<CommunityPost> = emptyList(),
+    val scheduledPosts: List<CommunityPost> = emptyList(),
     val isPostsLoading: Boolean = false,
     val isLoadingMore: Boolean = false,
     val hasMorePosts: Boolean = false,
@@ -144,7 +138,6 @@ data class ProfileUiState(
     val actionError: ProfileActionError? = null,
     val isActionPending: Boolean = false,
     val pendingPostIds: Set<String> = emptySet(),
-    val composer: PostComposerUiState = PostComposerUiState(),
     val editing: ProfileEditUiState = ProfileEditUiState(),
     val postEditor: PostEditorUiState = PostEditorUiState(),
     val repost: RepostDialogUiState = RepostDialogUiState(),

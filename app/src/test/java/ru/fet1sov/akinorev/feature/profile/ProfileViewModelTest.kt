@@ -217,6 +217,146 @@ class ProfileViewModelTest {
     }
 
     @Test
+    fun load_sortsScheduledPostsByPublicationDate() = runTest(mainDispatcher) {
+        community.profileResult = AuthResult.Success(fakeCommunityProfile())
+        community.postsResults[0] = AuthResult.Success(
+            PostsPage(
+                posts = listOf(fakeCommunityPost()),
+                hasMore = false,
+                scheduledPosts = listOf(
+                    fakeCommunityPost(id = "late", scheduledAtMillis = 2_000_000L),
+                    fakeCommunityPost(id = "soon", scheduledAtMillis = 1_000_000L),
+                ),
+            ),
+        )
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        assertEquals(listOf("soon", "late"), viewModel.uiState.value.scheduledPosts.map { it.id })
+    }
+
+    @Test
+    fun deleteScheduledPost_removesItFromQueue() = runTest(mainDispatcher) {
+        community.profileResult = AuthResult.Success(fakeCommunityProfile())
+        community.postsResults[0] = AuthResult.Success(
+            PostsPage(
+                posts = listOf(fakeCommunityPost(id = "published")),
+                hasMore = false,
+                scheduledPosts = listOf(fakeCommunityPost(id = "scheduled", scheduledAtMillis = 1_000_000L)),
+            ),
+        )
+        community.deletePostResult = AuthResult.Success(Unit)
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.askDeletePost("scheduled")
+        viewModel.confirmDeletePost()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertTrue(state.scheduledPosts.isEmpty())
+        assertEquals(listOf("published"), state.posts.map { it.id })
+    }
+
+    @Test
+    fun savePostEdit_updatesScheduledPostInQueue() = runTest(mainDispatcher) {
+        val scheduled = fakeCommunityPost(id = "scheduled", scheduledAtMillis = 5_000_000L)
+        community.profileResult = AuthResult.Success(fakeCommunityProfile())
+        community.postsResults[0] = AuthResult.Success(
+            PostsPage(posts = emptyList(), hasMore = false, scheduledPosts = listOf(scheduled)),
+        )
+        community.updatePostResult = AuthResult.Success(
+            scheduled.copy(content = mapOf("ru" to "Новый текст")),
+        )
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.openPostEditor("scheduled")
+        viewModel.onEditorTextChange("ru", "Новый текст")
+        viewModel.savePostEdit()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertFalse(state.postEditor.isOpen)
+        assertEquals("Новый текст", state.scheduledPosts.single().content["ru"])
+        assertTrue(state.scheduledPosts.single().scheduledAtMillis != null)
+    }
+
+    @Test
+    fun createdScheduledPostEvent_addsToOwnerQueue() = runTest(mainDispatcher) {
+        community.profileResult = AuthResult.Success(fakeCommunityProfile())
+        community.postsResults[0] = AuthResult.Success(
+            PostsPage(posts = emptyList(), hasMore = false),
+        )
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        val scheduled = fakeCommunityPost(
+            id = "scheduled-new",
+            scheduledAtMillis = 2_000_000_000_000L,
+        )
+        community.emitCreatedPost(scheduled)
+        advanceUntilIdle()
+
+        assertEquals(listOf("scheduled-new"), viewModel.uiState.value.scheduledPosts.map { it.id })
+    }
+
+    @Test
+    fun createdPublishedPostEvent_prependsToOwnerPosts() = runTest(mainDispatcher) {
+        community.profileResult = AuthResult.Success(fakeCommunityProfile())
+        community.postsResults[0] = AuthResult.Success(
+            PostsPage(
+                posts = listOf(fakeCommunityPost(id = "old-post", createdAtMillis = 1_760_000_000_000L)),
+                hasMore = false,
+            ),
+        )
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        community.emitCreatedPost(
+            fakeCommunityPost(id = "new-post", createdAtMillis = 1_770_000_000_000L),
+        )
+        advanceUntilIdle()
+
+        assertEquals(listOf("new-post", "old-post"), viewModel.uiState.value.posts.map { it.id })
+    }
+
+    @Test
+    fun openPostEditor_selectsFilledLocaleWhenUiLocaleEmpty() = runTest(mainDispatcher) {
+        val post = fakeCommunityPost(id = "post-en").copy(content = mapOf("en" to "Hello"))
+        community.profileResult = AuthResult.Success(fakeCommunityProfile())
+        community.postsResults[0] = AuthResult.Success(
+            PostsPage(posts = listOf(post), hasMore = false),
+        )
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.openPostEditor(post.id)
+
+        val editor = viewModel.uiState.value.postEditor
+        assertEquals("en", editor.activeLocale)
+        assertEquals("Hello", editor.content["en"])
+    }
+
+    @Test
+    fun appendEditorEmoji_addsMarkerToActiveLocale() = runTest(mainDispatcher) {
+        community.profileResult = AuthResult.Success(fakeCommunityProfile())
+        community.postsResults[0] = AuthResult.Success(
+            PostsPage(posts = listOf(fakeCommunityPost(id = "post-1")), hasMore = false),
+        )
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.openPostEditor("post-1")
+        viewModel.appendEditorEmoji("pepe")
+
+        assertEquals("Текст поста :pepe:", viewModel.uiState.value.postEditor.content["ru"])
+    }
+
+    @Test
     fun toggleBlock_clearsPostsAndPresence() = runTest(mainDispatcher) {
         community.profileResult = AuthResult.Success(
             fakeCommunityProfile(id = "user-2", username = "other"),

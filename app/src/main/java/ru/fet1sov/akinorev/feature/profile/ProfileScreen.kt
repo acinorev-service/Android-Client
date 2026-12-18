@@ -63,7 +63,7 @@ import ru.fet1sov.akinorev.feature.profile.components.BioEmojiPickerDialog
 import ru.fet1sov.akinorev.feature.profile.components.PostCard
 import ru.fet1sov.akinorev.feature.profile.components.PostCardSkeleton
 import ru.fet1sov.akinorev.feature.profile.components.ProfileDialogs
-import ru.fet1sov.akinorev.feature.profile.components.PostComposer
+import ru.fet1sov.akinorev.feature.profile.components.ScheduledPostCard
 import ru.fet1sov.akinorev.feature.profile.components.ProfileFollowers
 import ru.fet1sov.akinorev.feature.profile.components.ProfileHeaderSection
 import ru.fet1sov.akinorev.feature.profile.components.ProfileHeaderSkeleton
@@ -72,11 +72,11 @@ import ru.fet1sov.akinorev.feature.profile.components.ProfileMessageState
 import ru.fet1sov.akinorev.feature.profile.components.postActionErrorText
 import ru.fet1sov.akinorev.feature.profile.components.profileActionErrorText
 import ru.fet1sov.akinorev.feature.profile.components.profileLoadErrorText
-import ru.fet1sov.akinorev.model.PostLocales
 import ru.fet1sov.akinorev.ui.components.LocalNameAnimationsEnabled
 import ru.fet1sov.akinorev.ui.components.rememberRefreshWithHaptic
 import ru.fet1sov.akinorev.ui.icons.AppIcon
 import ru.fet1sov.akinorev.ui.icons.AppIconKind
+import ru.fet1sov.akinorev.ui.navigation.NavigationBarContentPadding
 import ru.fet1sov.akinorev.ui.navigation.NavigationPalette
 import ru.fet1sov.akinorev.ui.navigation.navigationPalette
 
@@ -206,11 +206,6 @@ fun ProfileScreen(
                 onCancelEdit = viewModel::cancelEditingProfile,
                 onFollow = viewModel::toggleFollow,
                 onBlock = viewModel::toggleBlock,
-                onComposerTextChange = viewModel::onComposerTextChange,
-                onComposerLocaleChange = viewModel::onComposerLocaleChange,
-                onComposerImagesPicked = viewModel::onComposerImagesPicked,
-                onRemoveComposerImage = viewModel::removeComposerImage,
-                onPublish = viewModel::publishPost,
                 onRetryPosts = viewModel::refresh,
                 onLoadMore = viewModel::loadMorePosts,
                 onRetryLoadMore = viewModel::retryLoadMore,
@@ -242,6 +237,7 @@ fun ProfileScreen(
             onDismissEdit = viewModel::closePostEditor,
             onEditTextChange = viewModel::onEditorTextChange,
             onEditorLocaleChange = viewModel::onEditorLocaleChange,
+            onEditorEmojiSelected = viewModel::appendEditorEmoji,
             onEditorImagesPicked = viewModel::onEditorImagesPicked,
             onRemoveEditorImage = viewModel::removeEditorImage,
             onSaveEdit = viewModel::savePostEdit,
@@ -292,11 +288,6 @@ private fun ProfileContent(
     onCancelEdit: () -> Unit,
     onFollow: () -> Unit,
     onBlock: () -> Unit,
-    onComposerTextChange: (String, String) -> Unit,
-    onComposerLocaleChange: (String) -> Unit,
-    onComposerImagesPicked: (List<String>) -> Unit,
-    onRemoveComposerImage: (String) -> Unit,
-    onPublish: () -> Unit,
     onRetryPosts: () -> Unit,
     onLoadMore: () -> Unit,
     onRetryLoadMore: () -> Unit,
@@ -320,7 +311,7 @@ private fun ProfileContent(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 20.dp),
+            contentPadding = PaddingValues(bottom = NavigationBarContentPadding),
         ) {
             item(key = HeaderKey) {
                 Column(
@@ -387,17 +378,20 @@ private fun ProfileContent(
             }
 
             if (!uiState.isBlocked) {
-                if (uiState.canManagePosts) {
-                    item(key = ComposerKey) {
-                        ComposerSection(
-                            uiState = uiState,
-                            palette = palette,
-                            onTextChange = onComposerTextChange,
-                            onLocaleChange = onComposerLocaleChange,
-                            onImagesPicked = onComposerImagesPicked,
-                            onRemoveImage = onRemoveComposerImage,
-                            onPublish = onPublish,
-                            onRetry = onRetryAction,
+                if (uiState.isSelf && uiState.scheduledPosts.isNotEmpty()) {
+                    items(
+                        items = uiState.scheduledPosts,
+                        key = { post -> "scheduled-${post.id}" },
+                        contentType = { "scheduled-post" },
+                    ) { post ->
+                        ScheduledPostCard(
+                            post = post,
+                            emojiUrls = uiState.emojiUrls,
+                            isPending = post.id in uiState.pendingPostIds,
+                            onOpenProfile = onOpenProfile,
+                            onEdit = { onEdit(post.id) },
+                            onDelete = { onDelete(post.id) },
+                            modifier = Modifier.padding(horizontal = 15.dp, vertical = 6.dp),
                         )
                     }
                 }
@@ -551,112 +545,6 @@ private fun ProfileRelationActions(
 }
 
 @Composable
-private fun ComposerSection(
-    uiState: ProfileUiState,
-    palette: NavigationPalette,
-    onTextChange: (String, String) -> Unit,
-    onLocaleChange: (String) -> Unit,
-    onImagesPicked: (List<String>) -> Unit,
-    onRemoveImage: (String) -> Unit,
-    onPublish: () -> Unit,
-    onRetry: () -> Unit,
-) {
-    val composer = uiState.composer
-    val canPublish = !composer.isPublishing && composer.content.values.any { it.isNotBlank() }
-    val error = composer.error
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 15.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        PostComposer(
-            text = composer.content[composer.activeLocale].orEmpty(),
-            placeholder = stringResource(R.string.community_posts_placeholder),
-            images = composer.images,
-            onTextChange = { value -> onTextChange(composer.activeLocale, value) },
-            onImagesPicked = onImagesPicked,
-            onRemoveImage = onRemoveImage,
-            enabled = !composer.isPublishing,
-        )
-
-        if (error != null) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = postActionErrorText(error),
-                    color = DangerColor,
-                    fontSize = 13.sp,
-                    modifier = Modifier.weight(1f),
-                )
-                Surface(
-                    onClick = onRetry,
-                    shape = RoundedCornerShape(50),
-                    color = palette.bar,
-                ) {
-                    Text(
-                        text = stringResource(R.string.community_error_dismiss),
-                        color = palette.textPrimary,
-                        fontSize = 12.sp,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    )
-                }
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                PostLocales.forEach { locale ->
-                    val selected = locale == composer.activeLocale
-                    Surface(
-                        onClick = { onLocaleChange(locale) },
-                        shape = RoundedCornerShape(50),
-                        color = if (selected) palette.idleContent else palette.bar,
-                    ) {
-                        Text(
-                            text = locale.uppercase(),
-                            color = if (selected) palette.bar else palette.textPrimary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.weight(1f))
-
-            Surface(
-                onClick = onPublish,
-                enabled = canPublish,
-                shape = RoundedCornerShape(12.dp),
-                color = palette.idleContent,
-            ) {
-                Text(
-                    text = stringResource(
-                        if (composer.isPublishing) {
-                            R.string.community_posts_publishing
-                        } else {
-                            R.string.community_posts_publish
-                        },
-                    ),
-                    color = palette.bar,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun LoadMoreFooter(
     isLoading: Boolean,
     error: PostActionError?,
@@ -696,7 +584,6 @@ private fun LoadMoreFooter(
 private val DangerColor = Color(0xFFE5484D)
 private const val SkeletonPosts = 3
 private const val HeaderKey = "profile-header"
-private const val ComposerKey = "profile-composer"
 private const val PostsErrorKey = "profile-posts-error"
 private const val EmptyKey = "profile-posts-empty"
 private const val LoadMoreKey = "profile-load-more"

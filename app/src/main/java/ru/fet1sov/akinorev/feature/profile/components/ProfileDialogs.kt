@@ -63,6 +63,7 @@ fun ProfileDialogs(
     onDismissEdit: () -> Unit,
     onEditTextChange: (String, String) -> Unit,
     onEditorLocaleChange: (String) -> Unit,
+    onEditorEmojiSelected: (String) -> Unit,
     onEditorImagesPicked: (List<String>) -> Unit,
     onRemoveEditorImage: (String) -> Unit,
     onSaveEdit: () -> Unit,
@@ -87,6 +88,7 @@ fun ProfileDialogs(
             onDismiss = onDismissEdit,
             onTextChange = onEditTextChange,
             onLocaleChange = onEditorLocaleChange,
+            onEmojiSelected = onEditorEmojiSelected,
             onImagesPicked = onEditorImagesPicked,
             onRemoveImage = onRemoveEditorImage,
             onSave = onSaveEdit,
@@ -170,6 +172,7 @@ private fun EditPostDialog(
     onDismiss: () -> Unit,
     onTextChange: (String, String) -> Unit,
     onLocaleChange: (String) -> Unit,
+    onEmojiSelected: (String) -> Unit,
     onImagesPicked: (List<String>) -> Unit,
     onRemoveImage: (String) -> Unit,
     onSave: () -> Unit,
@@ -177,6 +180,7 @@ private fun EditPostDialog(
     val editor = uiState.postEditor
     val palette = navigationPalette()
     val hasContent = editor.content.values.any { it.isNotBlank() }
+    var emojiPickerOpen by remember { mutableStateOf(false) }
 
     ProfileDialogCard(
         title = stringResource(R.string.community_posts_edit_title),
@@ -191,7 +195,18 @@ private fun EditPostDialog(
             onImagesPicked = onImagesPicked,
             onRemoveImage = onRemoveImage,
             enabled = !editor.isSaving,
+            onEmojiClick = { emojiPickerOpen = true },
         )
+
+        if (emojiPickerOpen) {
+            BioEmojiPickerDialog(
+                onSelect = { name ->
+                    emojiPickerOpen = false
+                    onEmojiSelected(name)
+                },
+                onDismiss = { emojiPickerOpen = false },
+            )
+        }
 
         editor.error?.let { error ->
             Text(
@@ -245,6 +260,7 @@ fun RepostDialog(
     key(post.id) {
         var caption by remember { mutableStateOf("") }
         var images by remember { mutableStateOf<List<ComposerImageUi>>(emptyList()) }
+        var emojiPickerOpen by remember { mutableStateOf(false) }
 
         ProfileDialogCard(
             title = stringResource(R.string.community_posts_repost_title),
@@ -298,7 +314,18 @@ fun RepostDialog(
                 },
                 onRemoveImage = { id -> images = images.filterNot { it.id == id } },
                 enabled = !state.isSubmitting,
+                onEmojiClick = { emojiPickerOpen = true },
             )
+
+            if (emojiPickerOpen) {
+                BioEmojiPickerDialog(
+                    onSelect = { name ->
+                        emojiPickerOpen = false
+                        caption = appendEmojiMarker(caption, name)
+                    },
+                    onDismiss = { emojiPickerOpen = false },
+                )
+            }
 
             state.error?.let { error ->
                 Text(
@@ -591,5 +618,11 @@ private val ReportReasons = listOf(
     ReportReasonOption("misinformation", R.string.community_posts_report_reason_misinformation),
     ReportReasonOption("other", R.string.community_posts_report_reason_other),
 )
+
+private fun appendEmojiMarker(text: String, name: String): String {
+    val marker = ":$name:"
+    val separator = if (text.isEmpty() || text.last().isWhitespace()) "" else " "
+    return text + separator + marker
+}
 
 private val DangerColor = Color(0xFFE5484D)

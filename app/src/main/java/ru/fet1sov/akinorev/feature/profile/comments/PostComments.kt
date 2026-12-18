@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -451,6 +453,7 @@ fun PostComments(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CommentNode(
     comment: PostComment,
@@ -633,9 +636,9 @@ private fun CommentNode(
                         imageTileSize = 180.dp,
                     )
 
-                    Row(
+                    FlowRow(
                         modifier = Modifier.padding(top = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.Center,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         if (isAuthenticated) {
@@ -654,29 +657,25 @@ private fun CommentNode(
                         }
 
                         Row(
-                            modifier = Modifier,
+                            modifier = Modifier.clickable(
+                                enabled = comment.id !in pendingLikeIds,
+                            ) { onLike(comment.id) },
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(3.dp),
                         ) {
-                            Surface(
-                                onClick = { onLike(comment.id) },
-                                shape = CircleShape,
-                                color = Color.Transparent,
-                                enabled = comment.id !in pendingLikeIds,
-                            ) {
-                                AppIcon(
-                                    kind = AppIconKind.Heart,
-                                    tint = if (comment.likedByMe) LikeColor else palette.textPrimary.copy(alpha = 0.7f),
-                                    contentDescription = stringResource(
-                                        if (comment.likedByMe) {
-                                            R.string.community_comments_unlike
-                                        } else {
-                                            R.string.community_comments_like
-                                        },
-                                    ),
-                                    size = 12.dp,
-                                )
-                            }
+                            AppIcon(
+                                kind = AppIconKind.Heart,
+                                tint = if (comment.likedByMe) LikeColor else palette.textPrimary.copy(alpha = 0.7f),
+                                contentDescription = stringResource(
+                                    if (comment.likedByMe) {
+                                        R.string.community_comments_unlike
+                                    } else {
+                                        R.string.community_comments_like
+                                    },
+                                ),
+                                size = 12.dp,
+                                modifier = Modifier.padding(vertical = 4.dp),
+                            )
                             Text(
                                 text = comment.likesCount.toString(),
                                 color = if (comment.likedByMe) LikeColor else palette.textMuted,
@@ -819,14 +818,15 @@ private fun CommentAction(
     onClick: () -> Unit,
 ) {
     val palette = navigationPalette()
-    TextButton(onClick = onClick) {
-        Text(
-            text = text,
-            color = if (color == Color.Unspecified) palette.textPrimary else color,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Medium,
-        )
-    }
+    Text(
+        text = text,
+        color = if (color == Color.Unspecified) palette.textPrimary else color,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier
+            .clickable(onClick = onClick)
+            .padding(horizontal = 2.dp, vertical = 6.dp),
+    )
 }
 
 private fun addCommentImages(

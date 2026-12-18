@@ -20,7 +20,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TimeInput
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
@@ -121,7 +121,7 @@ fun SchedulePostDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 640.dp)
+                        .heightIn(max = 720.dp)
                         .verticalScroll(rememberScrollState())
                         .padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -158,6 +158,8 @@ fun SchedulePostDialog(
 
                     DatePicker(
                         state = dateState,
+                        title = null,
+                        headline = null,
                         showModeToggle = false,
                         colors = DatePickerDefaults.colors(
                             containerColor = palette.bar,
@@ -183,20 +185,19 @@ fun SchedulePostDialog(
                         ),
                     )
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    Text(
+                        text = stringResource(R.string.community_posts_schedule_time),
+                        color = palette.textPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 360.dp),
+                        contentAlignment = Alignment.TopCenter,
                     ) {
-                        Text(
-                            text = stringResource(R.string.community_posts_schedule_time),
-                            color = palette.textPrimary,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Box(modifier = Modifier.weight(1f)) {
-                            TimeInput(state = timeState)
-                        }
+                        TimePicker(state = timeState)
                     }
 
                     Text(

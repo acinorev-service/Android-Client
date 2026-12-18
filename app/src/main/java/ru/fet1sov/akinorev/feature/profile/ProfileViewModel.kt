@@ -640,6 +640,24 @@ class ProfileViewModel(
         mutableUiState.update { it.copy(postEditor = it.postEditor.copy(activeLocale = locale)) }
     }
 
+    fun appendEditorEmoji(name: String) {
+        val state = mutableUiState.value
+        if (!state.postEditor.isOpen || state.postEditor.isSaving) return
+        val marker = ":$name:"
+        val active = state.postEditor.activeLocale
+        val current = state.postEditor.content[active].orEmpty()
+        val separator = if (current.isEmpty() || current.last().isWhitespace()) "" else " "
+        if (current.length + separator.length + marker.length > PostMaxLength) return
+        mutableUiState.update {
+            it.copy(
+                postEditor = it.postEditor.copy(
+                    content = it.postEditor.content + (active to current + separator + marker),
+                    error = null,
+                ),
+            )
+        }
+    }
+
     fun onEditorImagesPicked(uris: List<String>) {
         if (uris.isEmpty()) return
         mutableUiState.update { state ->

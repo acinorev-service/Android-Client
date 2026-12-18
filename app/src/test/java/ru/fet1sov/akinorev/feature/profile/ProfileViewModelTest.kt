@@ -342,6 +342,21 @@ class ProfileViewModelTest {
     }
 
     @Test
+    fun appendEditorEmoji_addsMarkerToActiveLocale() = runTest(mainDispatcher) {
+        community.profileResult = AuthResult.Success(fakeCommunityProfile())
+        community.postsResults[0] = AuthResult.Success(
+            PostsPage(posts = listOf(fakeCommunityPost(id = "post-1")), hasMore = false),
+        )
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.openPostEditor("post-1")
+        viewModel.appendEditorEmoji("pepe")
+
+        assertEquals("Текст поста :pepe:", viewModel.uiState.value.postEditor.content["ru"])
+    }
+
+    @Test
     fun toggleBlock_clearsPostsAndPresence() = runTest(mainDispatcher) {
         community.profileResult = AuthResult.Success(
             fakeCommunityProfile(id = "user-2", username = "other"),

@@ -76,6 +76,7 @@ import ru.fet1sov.akinorev.ui.components.LocalNameAnimationsEnabled
 import ru.fet1sov.akinorev.ui.components.rememberRefreshWithHaptic
 import ru.fet1sov.akinorev.ui.icons.AppIcon
 import ru.fet1sov.akinorev.ui.icons.AppIconKind
+import ru.fet1sov.akinorev.ui.navigation.NavigationBarContentPadding
 import ru.fet1sov.akinorev.ui.navigation.NavigationPalette
 import ru.fet1sov.akinorev.ui.navigation.navigationPalette
 
@@ -236,6 +237,7 @@ fun ProfileScreen(
             onDismissEdit = viewModel::closePostEditor,
             onEditTextChange = viewModel::onEditorTextChange,
             onEditorLocaleChange = viewModel::onEditorLocaleChange,
+            onEditorEmojiSelected = viewModel::appendEditorEmoji,
             onEditorImagesPicked = viewModel::onEditorImagesPicked,
             onRemoveEditorImage = viewModel::removeEditorImage,
             onSaveEdit = viewModel::savePostEdit,
@@ -309,7 +311,7 @@ private fun ProfileContent(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 20.dp),
+            contentPadding = PaddingValues(bottom = NavigationBarContentPadding),
         ) {
             item(key = HeaderKey) {
                 Column(

@@ -13,12 +13,6 @@ interface GameUrlResolver {
     suspend fun resolve(gameId: String, room: String?): String
 }
 
-/**
- * Telegram-подобный редирект сервера может указывать на localhost (CDN_PUBLIC_BASE
- * на сервере). На телефоне localhost — это сам телефон, а Chromium блокирует
- * переходы из частной сети в local (Private Network Access). Поэтому адрес
- * сборки вычисляем заранее по Location и подменяем хост на CDN из BuildConfig.
- */
 class DefaultGameUrlResolver(
     private val client: OkHttpClient,
     private val apiBaseUrl: String = BuildConfig.API_BASE_URL,

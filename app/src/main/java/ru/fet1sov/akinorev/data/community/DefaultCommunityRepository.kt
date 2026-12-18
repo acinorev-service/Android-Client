@@ -1,5 +1,8 @@
 package ru.fet1sov.akinorev.data.community
 
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -36,6 +39,9 @@ class DefaultCommunityRepository(
     private val client: ApiClient,
     private val imageFileSource: ImageFileSource,
 ) : CommunityRepository {
+    private val _createdPosts = MutableSharedFlow<CommunityPost>(extraBufferCapacity = 16)
+    override val createdPosts: SharedFlow<CommunityPost> = _createdPosts.asSharedFlow()
+
     override suspend fun fetchProfile(username: String): AuthResult<CommunityProfile> =
         when (val result = client.execute { api.getUser(username) }) {
             is AuthResult.Success -> {
@@ -130,7 +136,12 @@ class DefaultCommunityRepository(
                 ),
             )
         }) {
-            is AuthResult.Success -> result.value.post.toPostResult()
+            is AuthResult.Success -> result.value.post.toPostResult().also { postResult ->
+                if (postResult is AuthResult.Success) {
+                    _createdPosts.tryEmit(postResult.value)
+                }
+            }
+
             is AuthResult.Failure -> result
         }
 
@@ -294,12 +305,17 @@ class DefaultCommunityRepository(
         postId: String,
         content: String,
         parentId: String?,
+        images: List<PostImage>,
     ): AuthResult<PostComment> =
         when (val result = client.execute {
             api.createPostComment(
                 username = username,
                 id = postId,
-                body = CreateCommentRequest(content = content, parentId = parentId),
+                body = CreateCommentRequest(
+                    content = content,
+                    parentId = parentId,
+                    images = images.map(PostImage::toDto),
+                ),
             )
         }) {
             is AuthResult.Success -> result.value.comment.toCommentResult()
@@ -311,13 +327,17 @@ class DefaultCommunityRepository(
         postId: String,
         commentId: String,
         content: String,
+        images: List<PostImage>,
     ): AuthResult<PostComment> =
         when (val result = client.execute {
             api.updatePostComment(
                 username = username,
                 id = postId,
                 commentId = commentId,
-                body = UpdateCommentRequest(content = content),
+                body = UpdateCommentRequest(
+                    content = content,
+                    images = images.map(PostImage::toDto),
+                ),
             )
         }) {
             is AuthResult.Success -> result.value.comment.toCommentResult()

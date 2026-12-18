@@ -1,5 +1,8 @@
 package ru.fet1sov.akinorev.testing
 
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import ru.fet1sov.akinorev.data.community.CommunityRepository
 import ru.fet1sov.akinorev.data.community.ImageUploadResult
 import ru.fet1sov.akinorev.data.remote.AuthError
@@ -20,6 +23,9 @@ import ru.fet1sov.akinorev.model.ProfileBadge
 import ru.fet1sov.akinorev.model.ProfileRelation
 
 class FakeCommunityRepository : CommunityRepository {
+    private val _createdPosts = MutableSharedFlow<CommunityPost>(extraBufferCapacity = 16)
+    override val createdPosts: SharedFlow<CommunityPost> = _createdPosts.asSharedFlow()
+
     var profileResult: AuthResult<CommunityProfile> = AuthResult.Success(fakeCommunityProfile())
     var postsResults: MutableMap<Int, AuthResult<PostsPage>> = mutableMapOf()
     var feedResults: MutableMap<Int, AuthResult<PostsPage>> = mutableMapOf()
@@ -62,6 +68,15 @@ class FakeCommunityRepository : CommunityRepository {
     var updatePostCalls: Int = 0
         private set
     var lastUpdatePostScheduledAt: String? = null
+    var createCommentCalls: Int = 0
+        private set
+    var lastCreateCommentContent: String? = null
+    var lastCreateCommentParentId: String? = null
+    var lastCreateCommentImages: List<PostImage> = emptyList()
+    var updateCommentCalls: Int = 0
+        private set
+    var lastUpdateCommentContent: String? = null
+    var lastUpdateCommentImages: List<PostImage> = emptyList()
 
     override suspend fun fetchProfile(username: String): AuthResult<CommunityProfile> {
         profileRequests += 1
@@ -105,7 +120,15 @@ class FakeCommunityRepository : CommunityRepository {
         lastCreatePostContent = content
         lastCreatePostImages = images
         lastCreatePostScheduledAt = scheduledAt
-        return createPostResult
+        val result = createPostResult
+        if (result is AuthResult.Success) {
+            _createdPosts.tryEmit(result.value)
+        }
+        return result
+    }
+
+    fun emitCreatedPost(post: CommunityPost) {
+        _createdPosts.tryEmit(post)
     }
 
     override suspend fun updatePost(
@@ -170,14 +193,27 @@ class FakeCommunityRepository : CommunityRepository {
         postId: String,
         content: String,
         parentId: String?,
-    ): AuthResult<PostComment> = createCommentResult
+        images: List<PostImage>,
+    ): AuthResult<PostComment> {
+        createCommentCalls += 1
+        lastCreateCommentContent = content
+        lastCreateCommentParentId = parentId
+        lastCreateCommentImages = images
+        return createCommentResult
+    }
 
     override suspend fun updateComment(
         username: String,
         postId: String,
         commentId: String,
         content: String,
-    ): AuthResult<PostComment> = updateCommentResult
+        images: List<PostImage>,
+    ): AuthResult<PostComment> {
+        updateCommentCalls += 1
+        lastUpdateCommentContent = content
+        lastUpdateCommentImages = images
+        return updateCommentResult
+    }
 
     override suspend fun deleteComment(
         username: String,

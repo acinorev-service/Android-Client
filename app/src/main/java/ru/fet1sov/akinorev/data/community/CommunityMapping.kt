@@ -87,6 +87,7 @@ internal fun PostCommentDto.toDomain(): PostComment? {
         parentId = parentId,
         depth = depth,
         content = content,
+        images = images.orEmpty().mapNotNull(PostImageDto::toDomain),
         author = author?.toDomainAuthor(),
         canDelete = canDelete,
         canEdit = canEdit,

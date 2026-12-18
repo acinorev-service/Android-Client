@@ -152,7 +152,7 @@ fun PostCard(
                         )
                         if (!isRepost) {
                             ManageButton(
-                                icon = AppIconKind.Appearance,
+                                icon = AppIconKind.Pencil,
                                 tint = palette.textPrimary,
                                 contentDescription = stringResource(R.string.community_posts_edit),
                                 enabled = !isPending,
@@ -202,6 +202,7 @@ fun PostCard(
                     comments = target.commentsPreview,
                     emojiUrls = emojiUrls,
                     total = target.commentsCount,
+                    onOpenProfile = onOpenProfile,
                     onShowAll = { commentsOpen = true },
                 )
             }
@@ -211,6 +212,7 @@ fun PostCard(
                     username = target.author.username,
                     postId = target.id,
                     onCountChanged = onCommentsCountChanged,
+                    onOpenProfile = onOpenProfile,
                     onClose = { commentsOpen = false },
                 )
             }
@@ -432,6 +434,7 @@ private fun CommentsPreview(
     comments: List<PostComment>,
     emojiUrls: Map<String, String>,
     total: Int,
+    onOpenProfile: (String) -> Unit,
     onShowAll: () -> Unit,
 ) {
     val palette = navigationPalette()
@@ -448,7 +451,11 @@ private fun CommentsPreview(
                 .background(palette.barBorder.copy(alpha = 0.6f)),
         )
         comments.forEach { comment ->
-            CommentPreviewItem(comment = comment, emojiUrls = emojiUrls)
+            CommentPreviewItem(
+                comment = comment,
+                emojiUrls = emojiUrls,
+                onOpenProfile = onOpenProfile,
+            )
         }
         if (total > comments.size) {
             Surface(
@@ -472,16 +479,21 @@ private fun CommentsPreview(
 private fun CommentPreviewItem(
     comment: PostComment,
     emojiUrls: Map<String, String>,
+    onOpenProfile: (String) -> Unit,
 ) {
     val palette = navigationPalette()
     val author = comment.author
+    val authorUsername = author?.username.orEmpty()
 
     Row(verticalAlignment = Alignment.Top) {
         UserAvatar(
             avatar = author?.avatarPath.orEmpty(),
             userId = author?.id.orEmpty(),
-            username = author?.username.orEmpty(),
+            username = authorUsername,
             size = 24.dp,
+            modifier = Modifier.clickable(enabled = authorUsername.isNotBlank()) {
+                onOpenProfile(authorUsername)
+            },
             isSubscribed = author?.isSubscribed == true,
             showSubscriptionBadge = false,
             shape = CircleShape,
@@ -494,11 +506,12 @@ private fun CommentPreviewItem(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                if (author != null && author.username.isNotBlank()) {
+                if (author != null && authorUsername.isNotBlank()) {
                     StyledName(
-                        text = author.username,
+                        text = authorUsername,
                         nameColor = if (author.isSubscribed) author.nameColor else "",
                         nameAnimation = if (author.isSubscribed) author.nameAnimation else "",
+                        modifier = Modifier.clickable { onOpenProfile(authorUsername) },
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         fallbackColor = palette.textPrimary,
@@ -543,21 +556,35 @@ private fun CommentPreviewItem(
                 }
             }
 
-            CommunityRichText(
-                text = comment.content,
-                emojiUrls = emojiUrls,
-                style = androidx.compose.ui.text.TextStyle(
-                    color = palette.textPrimary,
-                    fontSize = 12.sp,
+            if (comment.images.isEmpty()) {
+                CommunityRichText(
+                    text = comment.content,
+                    emojiUrls = emojiUrls,
+                    style = androidx.compose.ui.text.TextStyle(
+                        color = palette.textPrimary,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 1.dp),
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    emojiSize = 13.sp,
+                )
+            } else {
+                PostContent(
+                    source = comment.content,
+                    images = comment.images,
+                    emojiUrls = emojiUrls,
+                    modifier = Modifier.padding(top = 1.dp),
+                    textSize = 12.sp,
                     lineHeight = 16.sp,
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 1.dp),
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-                emojiSize = 13.sp,
-            )
+                    emojiSize = 13.sp,
+                    imageHeight = 180.dp,
+                    imageTileSize = 150.dp,
+                )
+            }
         }
     }
 }

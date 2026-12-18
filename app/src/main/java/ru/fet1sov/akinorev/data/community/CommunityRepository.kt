@@ -1,5 +1,6 @@
 package ru.fet1sov.akinorev.data.community
 
+import kotlinx.coroutines.flow.SharedFlow
 import ru.fet1sov.akinorev.data.remote.AuthError
 import ru.fet1sov.akinorev.data.remote.AuthResult
 import ru.fet1sov.akinorev.model.CommentLikeResult
@@ -29,6 +30,8 @@ sealed interface ImageUploadResult {
 }
 
 interface CommunityRepository {
+    val createdPosts: SharedFlow<CommunityPost>
+
     suspend fun fetchProfile(username: String): AuthResult<CommunityProfile>
 
     suspend fun fetchPosts(username: String, limit: Int, offset: Int): AuthResult<PostsPage>
@@ -97,6 +100,7 @@ interface CommunityRepository {
         postId: String,
         content: String,
         parentId: String?,
+        images: List<PostImage> = emptyList(),
     ): AuthResult<PostComment>
 
     suspend fun updateComment(
@@ -104,6 +108,7 @@ interface CommunityRepository {
         postId: String,
         commentId: String,
         content: String,
+        images: List<PostImage> = emptyList(),
     ): AuthResult<PostComment>
 
     suspend fun deleteComment(username: String, postId: String, commentId: String): AuthResult<Unit>

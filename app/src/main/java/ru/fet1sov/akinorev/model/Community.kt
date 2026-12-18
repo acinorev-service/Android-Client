@@ -91,6 +91,7 @@ data class PostComment(
     val parentId: String?,
     val depth: Int,
     val content: String,
+    val images: List<PostImage> = emptyList(),
     val author: PostAuthor?,
     val canDelete: Boolean,
     val canEdit: Boolean,

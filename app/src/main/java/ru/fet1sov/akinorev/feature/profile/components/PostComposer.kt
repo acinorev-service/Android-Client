@@ -50,6 +50,7 @@ fun PostComposer(
     onRemoveImage: (String) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    compact: Boolean = false,
     onEmojiClick: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
@@ -59,6 +60,14 @@ fun PostComposer(
     ) { uris ->
         if (uris.isNotEmpty()) onImagesPicked(uris.map(Uri::toString))
     }
+    val fieldMinHeight = if (compact) 64.dp else 110.dp
+    val fieldMinLines = if (compact) 2 else 3
+    val fieldMaxLines = if (compact) 5 else 8
+    val fieldFontSize = if (compact) 13.sp else 15.sp
+    val fieldLineHeight = if (compact) 19.sp else 22.sp
+    val placeholderFontSize = if (compact) 13.sp else 14.sp
+    val actionSize = if (compact) 32.dp else 38.dp
+    val actionIconSize = if (compact) 16.dp else 18.dp
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -84,21 +93,21 @@ fun PostComposer(
             onValueChange = onTextChange,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 110.dp),
+                .heightIn(min = fieldMinHeight),
             enabled = enabled,
-            minLines = 3,
-            maxLines = 8,
+            minLines = fieldMinLines,
+            maxLines = fieldMaxLines,
             placeholder = {
                 Text(
                     text = placeholder,
                     color = palette.textMuted,
-                    fontSize = 14.sp,
+                    fontSize = placeholderFontSize,
                 )
             },
             textStyle = TextStyle(
                 color = palette.textPrimary,
-                fontSize = 15.sp,
-                lineHeight = 22.sp,
+                fontSize = fieldFontSize,
+                lineHeight = fieldLineHeight,
             ),
             shape = RoundedCornerShape(12.dp),
             colors = OutlinedTextFieldDefaults.colors(
@@ -126,14 +135,14 @@ fun PostComposer(
                     color = palette.barBorder.copy(alpha = 0.25f),
                 ) {
                     Box(
-                        modifier = Modifier.size(38.dp),
+                        modifier = Modifier.size(actionSize),
                         contentAlignment = Alignment.Center,
                     ) {
                         AppIcon(
                             kind = AppIconKind.Emojis,
                             tint = palette.textPrimary,
                             contentDescription = stringResource(R.string.emojis_title),
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(actionIconSize),
                         )
                     }
                 }
@@ -152,25 +161,27 @@ fun PostComposer(
                 color = palette.barBorder.copy(alpha = 0.25f),
             ) {
                 Box(
-                    modifier = Modifier.size(38.dp),
+                    modifier = Modifier.size(actionSize),
                     contentAlignment = Alignment.Center,
                 ) {
                     AppIcon(
                         kind = AppIconKind.Plus,
                         tint = palette.textPrimary,
                         contentDescription = stringResource(R.string.community_posts_attach_image),
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(actionIconSize),
                     )
                 }
             }
 
             actions()
 
-            Text(
-                text = stringResource(R.string.community_posts_markdown_hint),
-                color = palette.textMuted,
-                fontSize = 11.sp,
-            )
+            if (!compact) {
+                Text(
+                    text = stringResource(R.string.community_posts_markdown_hint),
+                    color = palette.textMuted,
+                    fontSize = 11.sp,
+                )
+            }
         }
     }
 }

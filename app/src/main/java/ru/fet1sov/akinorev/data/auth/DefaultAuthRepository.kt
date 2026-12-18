@@ -11,6 +11,9 @@ import ru.fet1sov.akinorev.data.remote.dto.AuthPayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.DepositKeyRequest
 import ru.fet1sov.akinorev.data.remote.dto.KeyCustodyDto
 import ru.fet1sov.akinorev.data.remote.dto.LoginRequest
+import ru.fet1sov.akinorev.data.remote.dto.QrInspectRequest
+import ru.fet1sov.akinorev.data.remote.dto.QrLinkPayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.QrLoginRequest
 import ru.fet1sov.akinorev.data.remote.dto.RegisterRequest
 import ru.fet1sov.akinorev.data.remote.dto.UpdateLocaleRequest
 import ru.fet1sov.akinorev.data.remote.dto.UpdateProfileRequest
@@ -18,6 +21,8 @@ import ru.fet1sov.akinorev.data.remote.isUnauthorized
 import ru.fet1sov.akinorev.data.remote.isUserGone
 import ru.fet1sov.akinorev.model.AuthUser
 import ru.fet1sov.akinorev.model.KeyCustody
+import ru.fet1sov.akinorev.model.QrSession
+import ru.fet1sov.akinorev.model.QrSessionMode
 
 class DefaultAuthRepository(
     private val api: AcinorevApi,
@@ -151,6 +156,72 @@ class DefaultAuthRepository(
 
             is AuthResult.Failure -> result
         }
+
+    override suspend fun inspectQrLogin(token: String): AuthResult<QrSession> {
+        val result = client.execute(retryOnUnauthorized = false) {
+            api.inspectQrLogin(QrInspectRequest(token = token))
+        }
+        return when (result) {
+            is AuthResult.Success -> {
+                val dto = result.value
+                if (dto.status != "pending") {
+                    AuthResult.Failure(AuthError.Unexpected)
+                } else {
+                    val mode = when (dto.mode) {
+                        "link" -> QrSessionMode.Link
+                        else -> QrSessionMode.Login
+                    }
+                    AuthResult.Success(
+                        QrSession(
+                            token = token,
+                            mode = mode,
+                            ip = dto.ip,
+                            userAgent = dto.userAgent,
+                            createdAt = dto.createdAt,
+                        ),
+                    )
+                }
+            }
+
+            is AuthResult.Failure -> result
+        }
+    }
+
+    override suspend fun approveQrLogin(token: String): AuthResult<QrSession> =
+        when (val result = client.execute {
+            api.approveQrLogin(QrLoginRequest(token = token))
+        }) {
+            is AuthResult.Success -> AuthResult.Success(
+                QrSession(token = token, mode = QrSessionMode.Login),
+            )
+            is AuthResult.Failure -> result
+        }
+
+    override suspend fun rejectQrLogin(token: String): AuthResult<Unit> =
+        when (val result = client.execute {
+            api.rejectQrLogin(QrLoginRequest(token = token))
+        }) {
+            is AuthResult.Success -> AuthResult.Success(Unit)
+            is AuthResult.Failure -> result
+        }
+
+    override suspend fun linkQrLogin(token: String): AuthResult<AuthUser> =
+        when (val result = client.execute(retryOnUnauthorized = false) {
+            api.linkQrLogin(QrLoginRequest(token = token))
+        }) {
+            is AuthResult.Success -> persistQrLink(result.value)
+            is AuthResult.Failure -> result
+        }
+
+    private suspend fun persistQrLink(payload: QrLinkPayloadDto): AuthResult<AuthUser> {
+        val user = payload.user?.asDomain()
+        val tokens = payload.tokens
+        if (user == null || tokens == null || tokens.accessToken.isBlank() || tokens.refreshToken.isBlank()) {
+            return AuthResult.Failure(AuthError.Unexpected)
+        }
+        sessionManager.save(user = user, tokens = tokens.asDomain())
+        return AuthResult.Success(user)
+    }
 
     override suspend fun fetchKeyCustody(): AuthResult<KeyCustody> =
         when (val result = client.execute { api.getKeyCustody() }) {

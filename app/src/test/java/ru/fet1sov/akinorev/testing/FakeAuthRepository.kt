@@ -9,6 +9,8 @@ import ru.fet1sov.akinorev.data.remote.AuthError
 import ru.fet1sov.akinorev.data.remote.AuthResult
 import ru.fet1sov.akinorev.model.AuthUser
 import ru.fet1sov.akinorev.model.KeyCustody
+import ru.fet1sov.akinorev.model.QrSession
+import ru.fet1sov.akinorev.model.QrSessionMode
 
 class FakeAuthRepository(
     initial: SessionState = SessionState.Guest,
@@ -101,6 +103,27 @@ class FakeAuthRepository(
     override suspend fun logout() {
         mutableSession.value = SessionState.Guest
     }
+
+    var inspectQrResult: AuthResult<QrSession>? = null
+    var approveQrResult: AuthResult<QrSession>? = null
+    var rejectQrResult: AuthResult<Unit>? = null
+    var linkQrResult: AuthResult<AuthUser>? = null
+
+    override suspend fun inspectQrLogin(token: String): AuthResult<QrSession> =
+        inspectQrResult ?: AuthResult.Success(
+            QrSession(token = token, mode = QrSessionMode.Login),
+        )
+
+    override suspend fun approveQrLogin(token: String): AuthResult<QrSession> =
+        approveQrResult ?: AuthResult.Success(
+            QrSession(token = token, mode = QrSessionMode.Login),
+        )
+
+    override suspend fun rejectQrLogin(token: String): AuthResult<Unit> =
+        rejectQrResult ?: AuthResult.Success(Unit)
+
+    override suspend fun linkQrLogin(token: String): AuthResult<AuthUser> =
+        linkQrResult ?: AuthResult.Failure(AuthError.Unexpected)
 }
 
 fun authorizedUser(

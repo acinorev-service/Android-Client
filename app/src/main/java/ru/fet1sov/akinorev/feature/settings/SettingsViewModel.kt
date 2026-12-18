@@ -14,6 +14,7 @@ import ru.fet1sov.akinorev.AcinorevApplication
 import ru.fet1sov.akinorev.data.auth.AuthRepository
 import ru.fet1sov.akinorev.data.auth.SessionState
 import ru.fet1sov.akinorev.data.notifications.NotificationPreferencesRepository
+import ru.fet1sov.akinorev.data.remote.AuthError
 import ru.fet1sov.akinorev.data.remote.AuthResult
 import ru.fet1sov.akinorev.data.settings.AppSettingsRepository
 import ru.fet1sov.akinorev.data.settings.DevicePermissionsRepository
@@ -22,6 +23,7 @@ import ru.fet1sov.akinorev.model.AppLanguage
 import ru.fet1sov.akinorev.model.AppTheme
 import ru.fet1sov.akinorev.model.NotificationPreferenceKey
 import ru.fet1sov.akinorev.model.NotificationPreferences
+import ru.fet1sov.akinorev.model.QrSession
 import ru.fet1sov.akinorev.ui.icons.AppIconKind
 
 enum class SettingsTab(
@@ -37,6 +39,24 @@ enum class SettingsTab(
 enum class SettingsNotificationMessage {
     LoadFailed,
     SaveFailed,
+}
+
+enum class QrStage {
+    Closed,
+    Scan,
+    Confirm,
+}
+
+enum class QrLoginError {
+    Invalid,
+    Expired,
+    Used,
+    NotFound,
+    LoginRequired,
+    InspectFailed,
+    ApproveFailed,
+    RejectFailed,
+    LinkFailed,
 }
 
 data class SettingsUiState(
@@ -55,6 +75,10 @@ data class SettingsUiState(
     val batteryLevel: Int? = null,
     val batteryCharging: Boolean = false,
     val microphoneGranted: Boolean? = null,
+    val qrStage: QrStage = QrStage.Closed,
+    val qrSession: QrSession? = null,
+    val qrError: QrLoginError? = null,
+    val qrLoading: Boolean = false,
     val notifications: NotificationPreferences = NotificationPreferences.Default,
     val isNotificationsLoading: Boolean = false,
     val savingPreference: NotificationPreferenceKey? = null,
@@ -174,6 +198,125 @@ class SettingsViewModel(
     fun setMicrophoneGranted(granted: Boolean) {
         devicePermissionsRepository.reportMicrophone(granted)
         mutableUiState.update { it.copy(microphoneGranted = granted) }
+    }
+
+    fun openQrScanner() {
+        mutableUiState.update {
+            it.copy(
+                qrStage = QrStage.Scan,
+                qrSession = null,
+                qrError = null,
+                qrLoading = false,
+            )
+        }
+    }
+
+    fun closeQrScanner() {
+        mutableUiState.update {
+            it.copy(
+                qrStage = QrStage.Closed,
+                qrSession = null,
+                qrError = null,
+                qrLoading = false,
+            )
+        }
+    }
+
+    fun inspectQr(token: String) {
+        if (mutableUiState.value.qrLoading) return
+        mutableUiState.update { it.copy(qrLoading = true, qrError = null) }
+        viewModelScope.launch {
+            when (val result = authRepository.inspectQrLogin(token)) {
+                is AuthResult.Success -> {
+                    val session = result.value
+                    if (session.isLink || mutableUiState.value.isAuthenticated) {
+                        mutableUiState.update {
+                            it.copy(
+                                qrSession = session,
+                                qrStage = QrStage.Confirm,
+                                qrLoading = false,
+                            )
+                        }
+                    } else {
+                        mutableUiState.update {
+                            it.copy(
+                                qrError = QrLoginError.LoginRequired,
+                                qrStage = QrStage.Scan,
+                                qrLoading = false,
+                            )
+                        }
+                    }
+                }
+
+                is AuthResult.Failure -> mutableUiState.update {
+                    it.copy(
+                        qrError = mapQrError(result.error),
+                        qrStage = QrStage.Scan,
+                        qrLoading = false,
+                    )
+                }
+            }
+        }
+    }
+
+    fun approveQr() {
+        val session = mutableUiState.value.qrSession ?: return
+        if (mutableUiState.value.qrLoading) return
+        mutableUiState.update { it.copy(qrLoading = true, qrError = null) }
+        viewModelScope.launch {
+            when (val result = authRepository.approveQrLogin(session.token)) {
+                is AuthResult.Success -> mutableUiState.update {
+                    it.copy(qrLoading = false, qrStage = QrStage.Closed, qrSession = null)
+                }
+
+                is AuthResult.Failure -> mutableUiState.update {
+                    it.copy(qrLoading = false, qrError = mapQrError(result.error))
+                }
+            }
+        }
+    }
+
+    fun rejectQr() {
+        val session = mutableUiState.value.qrSession ?: run {
+            closeQrScanner()
+            return
+        }
+        if (mutableUiState.value.qrLoading) return
+        mutableUiState.update { it.copy(qrLoading = true, qrError = null) }
+        viewModelScope.launch {
+            authRepository.rejectQrLogin(session.token)
+            mutableUiState.update {
+                it.copy(qrLoading = false, qrStage = QrStage.Closed, qrSession = null)
+            }
+        }
+    }
+
+    fun linkQr() {
+        val session = mutableUiState.value.qrSession ?: return
+        if (mutableUiState.value.qrLoading) return
+        mutableUiState.update { it.copy(qrLoading = true, qrError = null) }
+        viewModelScope.launch {
+            when (val result = authRepository.linkQrLogin(session.token)) {
+                is AuthResult.Success -> mutableUiState.update {
+                    it.copy(qrLoading = false, qrStage = QrStage.Closed, qrSession = null)
+                }
+
+                is AuthResult.Failure -> mutableUiState.update {
+                    it.copy(qrLoading = false, qrError = mapQrError(result.error))
+                }
+            }
+        }
+    }
+
+    private fun mapQrError(error: AuthError): QrLoginError? {
+        val code = (error as? AuthError.Server)?.code?.lowercase() ?: return QrLoginError.InspectFailed
+        return when {
+            "qr_expired" in code -> QrLoginError.Expired
+            "qr_used" in code -> QrLoginError.Used
+            "qr_not_found" in code -> QrLoginError.NotFound
+            "unauthorized" in code -> QrLoginError.LoginRequired
+            else -> QrLoginError.InspectFailed
+        }
     }
 
     fun setCurrency(currency: AppCurrency) {

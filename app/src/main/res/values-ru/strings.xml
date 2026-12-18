@@ -149,6 +149,30 @@
     <string name="settings_permissions_battery_charging">Заряжается</string>
     <string name="settings_permissions_battery_discharging">Разряжается</string>
 
+    <string name="settings_account_qr_title">Вход по QR-коду</string>
+    <string name="settings_account_qr_description">Отсканируйте код на другом устройстве, чтобы войти в аккаунт</string>
+    <string name="settings_account_qr_scan">Отсканировать QR-код</string>
+    <string name="settings_account_qr_scan_title">Сканирование QR-кода</string>
+    <string name="settings_account_qr_scan_hint">Наведите камеру на QR-код, который показан на другом устройстве.</string>
+    <string name="settings_account_qr_cancel">Отменить</string>
+    <string name="settings_account_qr_invalid">Это не код входа Akinorev.</string>
+    <string name="settings_account_qr_expired">Срок действия кода истёк.</string>
+    <string name="settings_account_qr_used">Код уже использован.</string>
+    <string name="settings_account_qr_not_found">Код не найден. Попробуйте ещё раз.</string>
+    <string name="settings_account_qr_login_required">Войдите в аккаунт, чтобы подтвердить вход на другом устройстве.</string>
+    <string name="settings_account_qr_inspect_failed">Не удалось проверить код. Попробуйте ещё раз.</string>
+    <string name="settings_account_qr_confirm_title">Подтверждение входа</string>
+    <string name="settings_account_qr_confirm_description">Кто-то пытается войти в аккаунт на другом устройстве. Подтвердите, только если это вы.</string>
+    <string name="settings_account_qr_confirm_approve">Подтвердить</string>
+    <string name="settings_account_qr_confirm_cancel">Отменить</string>
+    <string name="settings_account_qr_confirm_failed">Не удалось подтвердить вход. Попробуйте ещё раз.</string>
+    <string name="settings_account_qr_confirm_ip">IP-адрес</string>
+    <string name="settings_account_qr_confirm_time">Запрошен</string>
+    <string name="settings_account_qr_link_failed">Не удалось войти. Попробуйте ещё раз.</string>
+    <string name="settings_account_qr_link_confirm_title">Вход на этом устройстве</string>
+    <string name="settings_account_qr_link_confirm_description">Компьютер разрешил вход в этот аккаунт. Подтвердите вход на этом устройстве.</string>
+    <string name="settings_account_qr_link_confirm_approve">Войти</string>
+
     <string name="notifications_mark_all_read">Прочитать все</string>
     <string name="notifications_empty">Пока нет оповещений</string>
     <string name="notifications_just_now">только что</string>

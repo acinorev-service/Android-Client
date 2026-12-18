@@ -10,9 +10,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,6 +40,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -192,6 +195,12 @@ fun SettingsScreen(
                         onShowOnlineChanged = viewModel::setShowOnline,
                         onAutoAcceptChanged = viewModel::setAutoAcceptRequests,
                         onAllowGroupsChanged = viewModel::setAllowGroupInvites,
+                        onOpenQr = viewModel::openQrScanner,
+                        onCloseQr = viewModel::closeQrScanner,
+                        onQrTokenDetected = viewModel::inspectQr,
+                        onApproveQr = viewModel::approveQr,
+                        onRejectQr = viewModel::rejectQr,
+                        onLinkQr = viewModel::linkQr,
                         onLogout = viewModel::logout,
                     )
                 }
@@ -533,8 +542,44 @@ private fun AccountSection(
     onShowOnlineChanged: (Boolean) -> Unit,
     onAutoAcceptChanged: (Boolean) -> Unit,
     onAllowGroupsChanged: (Boolean) -> Unit,
+    onOpenQr: () -> Unit,
+    onCloseQr: () -> Unit,
+    onQrTokenDetected: (String) -> Unit,
+    onApproveQr: () -> Unit,
+    onRejectQr: () -> Unit,
+    onLinkQr: () -> Unit,
     onLogout: () -> Unit,
 ) {
+    if (uiState.qrStage == QrStage.Scan) {
+        QrScanPane(
+            onTokenDetected = onQrTokenDetected,
+            onClose = onCloseQr,
+            onCancel = onCloseQr,
+            palette = palette,
+        )
+        return
+    }
+    if (uiState.qrStage == QrStage.Confirm) {
+        QrConfirmPane(
+            uiState = uiState,
+            palette = palette,
+            onApprove = onApproveQr,
+            onReject = onRejectQr,
+            onLink = onLinkQr,
+            onClose = onCloseQr,
+        )
+        return
+    }
+    SettingsTitle(stringResource(R.string.settings_account_qr_title))
+    SettingsDescription(stringResource(R.string.settings_account_qr_description))
+    SettingsActionButton(
+        text = stringResource(R.string.settings_account_qr_scan),
+        onClick = onOpenQr,
+        palette = palette,
+    )
+
+    Spacer(modifier = Modifier.height(24.dp))
+
     SettingsToggleRow(
         checked = uiState.showOnline,
         title = stringResource(R.string.settings_account_show_online),
@@ -590,6 +635,106 @@ private fun AccountSection(
             )
         }
     }
+}
+
+@Composable
+private fun QrScanPane(
+    onTokenDetected: (String) -> Unit,
+    onCancel: () -> Unit,
+    onClose: () -> Unit,
+    palette: NavigationPalette,
+) {
+    SettingsTitle(stringResource(R.string.settings_account_qr_scan_title))
+    SettingsDescription(stringResource(R.string.settings_account_qr_scan_hint))
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp)
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(16.dp)),
+    ) {
+        QrLoginScanner(onTokenDetected = onTokenDetected)
+    }
+
+    SettingsActionButton(
+        text = stringResource(R.string.settings_account_qr_cancel),
+        onClick = onCancel,
+        palette = palette,
+    )
+}
+
+@Composable
+private fun QrConfirmPane(
+    uiState: SettingsUiState,
+    palette: NavigationPalette,
+    onApprove: () -> Unit,
+    onReject: () -> Unit,
+    onLink: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val session = uiState.qrSession
+    val isLink = session?.isLink == true
+
+    if (isLink) {
+        SettingsTitle(stringResource(R.string.settings_account_qr_link_confirm_title))
+    } else {
+        SettingsTitle(stringResource(R.string.settings_account_qr_confirm_title))
+    }
+    SettingsDescription(
+        if (isLink) stringResource(R.string.settings_account_qr_link_confirm_description)
+        else stringResource(R.string.settings_account_qr_confirm_description),
+    )
+
+    if (session != null) {
+        val ip = session.ip.ifBlank { "—" }
+        val created = session.createdAt.ifBlank { "—" }
+        Text(
+            text = stringResource(R.string.settings_account_qr_confirm_ip) + ": $ip\n" +
+                stringResource(R.string.settings_account_qr_confirm_time) + ": $created",
+            color = palette.textMuted,
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            modifier = Modifier.padding(top = 12.dp),
+        )
+    }
+
+    uiState.qrError?.let { error ->
+        Text(
+            text = qrErrorText(error),
+            color = ErrorRed,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(top = 10.dp),
+        )
+    }
+
+    SettingsActionButton(
+        text = stringResource(
+            if (isLink) R.string.settings_account_qr_link_confirm_approve
+            else R.string.settings_account_qr_confirm_approve
+        ),
+        onClick = if (isLink) onLink else onApprove,
+        palette = palette,
+    )
+    SettingsActionButton(
+        text = stringResource(R.string.settings_account_qr_confirm_cancel),
+        onClick = onReject,
+        palette = palette,
+    )
+}
+
+@Composable
+private fun qrErrorText(error: QrLoginError): String = when (error) {
+    QrLoginError.Invalid -> stringResource(R.string.settings_account_qr_invalid)
+    QrLoginError.Expired -> stringResource(R.string.settings_account_qr_expired)
+    QrLoginError.Used -> stringResource(R.string.settings_account_qr_used)
+    QrLoginError.NotFound -> stringResource(R.string.settings_account_qr_not_found)
+    QrLoginError.LoginRequired -> stringResource(R.string.settings_account_qr_login_required)
+    QrLoginError.InspectFailed -> stringResource(R.string.settings_account_qr_inspect_failed)
+    QrLoginError.ApproveFailed -> stringResource(R.string.settings_account_qr_confirm_failed)
+    QrLoginError.RejectFailed -> stringResource(R.string.settings_account_qr_inspect_failed)
+    QrLoginError.LinkFailed -> stringResource(R.string.settings_account_qr_link_failed)
 }
 
 @Composable

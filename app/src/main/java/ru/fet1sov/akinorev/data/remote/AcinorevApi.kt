@@ -80,6 +80,10 @@ import ru.fet1sov.akinorev.data.remote.dto.NotificationPreferencesPayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.PlayStatePayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.ProfilePayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.PublicUserPayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.QrInspectRequest
+import ru.fet1sov.akinorev.data.remote.dto.QrLinkPayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.QrLoginRequest
+import ru.fet1sov.akinorev.data.remote.dto.QrSessionDto
 import ru.fet1sov.akinorev.data.remote.dto.PushDeviceResponse
 import ru.fet1sov.akinorev.data.remote.dto.RefreshRequest
 import ru.fet1sov.akinorev.data.remote.dto.RegisterPushDeviceRequest
@@ -99,6 +103,18 @@ interface AcinorevApi {
 
     @POST("auth/login")
     suspend fun login(@Body body: LoginRequest): Response<ApiEnvelope<AuthPayloadDto>>
+
+    @POST("auth/qr/inspect")
+    suspend fun inspectQrLogin(@Body body: QrInspectRequest): Response<ApiEnvelope<QrSessionDto>>
+
+    @POST("auth/qr/approve")
+    suspend fun approveQrLogin(@Body body: QrLoginRequest): Response<ApiEnvelope<QrSessionDto>>
+
+    @POST("auth/qr/reject")
+    suspend fun rejectQrLogin(@Body body: QrLoginRequest): Response<ApiEnvelope<QrSessionDto>>
+
+    @POST("auth/qr/link")
+    suspend fun linkQrLogin(@Body body: QrLoginRequest): Response<ApiEnvelope<QrLinkPayloadDto>>
 
     @POST("auth/refresh")
     suspend fun refresh(@Body body: RefreshRequest): Response<ApiEnvelope<TokenPairDto>>

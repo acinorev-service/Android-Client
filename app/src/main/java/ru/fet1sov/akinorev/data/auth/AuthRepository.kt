@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.StateFlow
 import ru.fet1sov.akinorev.data.remote.AuthResult
 import ru.fet1sov.akinorev.model.AuthUser
 import ru.fet1sov.akinorev.model.KeyCustody
+import ru.fet1sov.akinorev.model.QrSession
 
 interface AuthRepository {
     val session: StateFlow<SessionState>
@@ -17,6 +18,14 @@ interface AuthRepository {
     suspend fun refreshTokens(): AuthResult<Unit>
 
     suspend fun fetchProfile(): AuthResult<AuthUser>
+
+    suspend fun inspectQrLogin(token: String): AuthResult<QrSession>
+
+    suspend fun approveQrLogin(token: String): AuthResult<QrSession>
+
+    suspend fun rejectQrLogin(token: String): AuthResult<Unit>
+
+    suspend fun linkQrLogin(token: String): AuthResult<AuthUser>
 
     suspend fun updateLocale(locale: String): AuthResult<Unit>
 

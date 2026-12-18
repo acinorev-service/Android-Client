@@ -62,6 +62,10 @@ import ru.fet1sov.akinorev.data.remote.dto.NotificationPreferencesDto
 import ru.fet1sov.akinorev.data.remote.dto.NotificationPreferencesPayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.PlayStatePayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.ProfilePayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.QrInspectRequest
+import ru.fet1sov.akinorev.data.remote.dto.QrLinkPayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.QrLoginRequest
+import ru.fet1sov.akinorev.data.remote.dto.QrSessionDto
 import ru.fet1sov.akinorev.data.remote.dto.PushDeviceResponse
 import ru.fet1sov.akinorev.data.remote.dto.RefreshRequest
 import ru.fet1sov.akinorev.data.remote.dto.RegisterPushDeviceRequest
@@ -110,6 +114,10 @@ class FakeAcinorevApi : AcinorevApi {
     var onRefresh: suspend (RefreshRequest) -> Response<ApiEnvelope<TokenPairDto>> = { error(404) }
     var onGetKeyCustody: suspend () -> Response<ApiEnvelope<KeyCustodyDto>> = { error(404) }
     var onDepositKeyCustody: suspend (DepositKeyRequest) -> Response<ApiEnvelope<KeyCustodyDto>> = { error(404) }
+    var onInspectQrLogin: suspend (QrInspectRequest) -> Response<ApiEnvelope<QrSessionDto>> = { error(404) }
+    var onApproveQrLogin: suspend (QrLoginRequest) -> Response<ApiEnvelope<QrSessionDto>> = { error(404) }
+    var onRejectQrLogin: suspend (QrLoginRequest) -> Response<ApiEnvelope<QrSessionDto>> = { error(404) }
+    var onLinkQrLogin: suspend (QrLoginRequest) -> Response<ApiEnvelope<QrLinkPayloadDto>> = { error(404) }
     var onGetProfile: suspend () -> Response<ApiEnvelope<ProfilePayloadDto>> = { error(404) }
     var onGetUser: suspend (String) -> Response<ApiEnvelope<PublicUserPayloadDto>> = { error(404) }
     var onGetSuggestedUsers: suspend (Int) -> Response<ApiEnvelope<UserSuggestionsPayloadDto>> = { error(404) }
@@ -277,6 +285,18 @@ class FakeAcinorevApi : AcinorevApi {
 
     override suspend fun depositKeyCustody(body: DepositKeyRequest): Response<ApiEnvelope<KeyCustodyDto>> =
         onDepositKeyCustody(body)
+
+    override suspend fun inspectQrLogin(body: QrInspectRequest): Response<ApiEnvelope<QrSessionDto>> =
+        onInspectQrLogin(body)
+
+    override suspend fun approveQrLogin(body: QrLoginRequest): Response<ApiEnvelope<QrSessionDto>> =
+        onApproveQrLogin(body)
+
+    override suspend fun rejectQrLogin(body: QrLoginRequest): Response<ApiEnvelope<QrSessionDto>> =
+        onRejectQrLogin(body)
+
+    override suspend fun linkQrLogin(body: QrLoginRequest): Response<ApiEnvelope<QrLinkPayloadDto>> =
+        onLinkQrLogin(body)
 
     override suspend fun getProfile(): Response<ApiEnvelope<ProfilePayloadDto>> = onGetProfile()
 

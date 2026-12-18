@@ -149,6 +149,30 @@
     <string name="settings_permissions_battery_charging">Charging</string>
     <string name="settings_permissions_battery_discharging">Discharging</string>
 
+    <string name="settings_account_qr_title">Sign in with QR code</string>
+    <string name="settings_account_qr_description">Scan the code shown on another device to sign in</string>
+    <string name="settings_account_qr_scan">Scan QR code</string>
+    <string name="settings_account_qr_scan_title">Scanning QR code</string>
+    <string name="settings_account_qr_scan_hint">Point the camera at the QR code shown on another device.</string>
+    <string name="settings_account_qr_cancel">Cancel</string>
+    <string name="settings_account_qr_invalid">This is not an Akinorev sign-in code.</string>
+    <string name="settings_account_qr_expired">The code has expired.</string>
+    <string name="settings_account_qr_used">The code has already been used.</string>
+    <string name="settings_account_qr_not_found">The code was not found. Try again.</string>
+    <string name="settings_account_qr_login_required">Sign in to an account to confirm sign-in on another device.</string>
+    <string name="settings_account_qr_inspect_failed">Could not check the code. Try again.</string>
+    <string name="settings_account_qr_confirm_title">Confirm sign-in</string>
+    <string name="settings_account_qr_confirm_description">Someone is trying to sign in to your account on another device. Confirm only if it is you.</string>
+    <string name="settings_account_qr_confirm_approve">Confirm</string>
+    <string name="settings_account_qr_confirm_cancel">Cancel</string>
+    <string name="settings_account_qr_confirm_failed">Could not confirm sign-in. Try again.</string>
+    <string name="settings_account_qr_confirm_ip">IP</string>
+    <string name="settings_account_qr_confirm_time">Requested</string>
+    <string name="settings_account_qr_link_failed">Could not sign in. Try again.</string>
+    <string name="settings_account_qr_link_confirm_title">Sign in on this device</string>
+    <string name="settings_account_qr_link_confirm_description">The computer has allowed sign-in to this account. Confirm the sign-in on this device.</string>
+    <string name="settings_account_qr_link_confirm_approve">Sign in</string>
+
     <string name="notifications_mark_all_read">Mark all read</string>
     <string name="notifications_empty">No notifications yet</string>
     <string name="notifications_just_now">just now</string>

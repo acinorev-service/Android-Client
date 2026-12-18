@@ -154,3 +154,32 @@ data class UpdatePrivacyRequest(
     @SerialName("auto_accept_message_requests") val autoAcceptMessageRequests: Boolean? = null,
     @SerialName("allow_group_invites") val allowGroupInvites: Boolean? = null,
 )
+
+@Serializable
+data class QrLoginRequest(
+    val token: String = "",
+)
+
+@Serializable
+data class QrInspectRequest(
+    val token: String = "",
+)
+
+@Serializable
+data class QrSessionDto(
+    val status: String = "",
+    val mode: String? = null,
+    val ip: String = "",
+    @SerialName("user_agent") val userAgent: String = "",
+    @SerialName("created_at") val createdAt: String = "",
+    @SerialName("expires_at") val expiresAt: String = "",
+    val user: UserDto? = null,
+)
+
+@Serializable
+data class QrLinkPayloadDto(
+    val status: String = "",
+    val user: UserDto? = null,
+    val tokens: TokenPairDto? = null,
+    val e2e: E2eKeyDto? = null,
+)

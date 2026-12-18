@@ -55,7 +55,9 @@ import ru.fet1sov.akinorev.data.remote.NetworkModule
 import ru.fet1sov.akinorev.data.search.DefaultSearchRepository
 import ru.fet1sov.akinorev.data.search.SearchRepository
 import ru.fet1sov.akinorev.data.settings.AppSettingsRepository
+import ru.fet1sov.akinorev.data.settings.DevicePermissionsRepository
 import ru.fet1sov.akinorev.data.settings.SharedPreferencesAppSettingsRepository
+import ru.fet1sov.akinorev.data.settings.SharedPreferencesDevicePermissionsRepository
 import ru.fet1sov.akinorev.data.social.DefaultSuggestedUsersRepository
 import ru.fet1sov.akinorev.data.social.SuggestedUsersRepository
 
@@ -76,6 +78,7 @@ interface AppContainer {
     val imageFileSource: ImageFileSource
     val chatFileSource: ChatFileSource
     val appSettingsRepository: AppSettingsRepository
+    val devicePermissionsRepository: DevicePermissionsRepository
     val realtimeSocket: RealtimeSocket
     val pushRegistrar: PushRegistrar
     val messagesRepository: MessagesRepository
@@ -217,6 +220,10 @@ class DefaultAppContainer(
 
     override val appSettingsRepository: AppSettingsRepository by lazy {
         SharedPreferencesAppSettingsRepository(applicationContext)
+    }
+
+    override val devicePermissionsRepository: DevicePermissionsRepository by lazy {
+        SharedPreferencesDevicePermissionsRepository(applicationContext)
     }
 
     override val realtimeSocket: RealtimeSocket by lazy {

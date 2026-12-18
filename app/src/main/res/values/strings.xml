@@ -77,6 +77,7 @@
 
     <string name="settings_tabs_appearance">Appearance</string>
     <string name="settings_tabs_notifications">Notifications</string>
+    <string name="settings_tabs_permissions">Permissions</string>
     <string name="settings_tabs_account">Account</string>
 
     <string name="settings_themes_title">Themes</string>
@@ -130,6 +131,23 @@
     <string name="settings_account_title">Account</string>
     <string name="settings_account_description">Manage the current session</string>
     <string name="settings_account_logout">Log out of account</string>
+
+    <string name="settings_permissions_title">Permissions</string>
+    <string name="settings_permissions_description">Access to the features of your device</string>
+    <string name="settings_permissions_microphone_title">Microphone</string>
+    <string name="settings_permissions_microphone_description">Recording voice messages and calls right in the app</string>
+    <string name="settings_permissions_microphone_enable">Allow microphone access</string>
+    <string name="settings_permissions_microphone_disable">Disable microphone access</string>
+    <string name="settings_permissions_microphone_granted">Microphone access is granted</string>
+    <string name="settings_permissions_microphone_denied">Microphone access is blocked. Allow it in app settings and try again.</string>
+    <string name="settings_permissions_microphone_open_settings">Open app settings</string>
+    <string name="settings_permissions_battery_title">Battery charge</string>
+    <string name="settings_permissions_battery_description">Sharing the charge level and charging status of the device</string>
+    <string name="settings_permissions_battery_enable">Allow battery access</string>
+    <string name="settings_permissions_battery_disable">Disable battery access</string>
+    <string name="settings_permissions_battery_level">Battery charge: %1$d%%</string>
+    <string name="settings_permissions_battery_charging">Charging</string>
+    <string name="settings_permissions_battery_discharging">Discharging</string>
 
     <string name="notifications_mark_all_read">Mark all read</string>
     <string name="notifications_empty">No notifications yet</string>

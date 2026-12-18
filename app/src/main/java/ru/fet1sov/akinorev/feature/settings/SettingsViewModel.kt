@@ -16,6 +16,7 @@ import ru.fet1sov.akinorev.data.auth.SessionState
 import ru.fet1sov.akinorev.data.notifications.NotificationPreferencesRepository
 import ru.fet1sov.akinorev.data.remote.AuthResult
 import ru.fet1sov.akinorev.data.settings.AppSettingsRepository
+import ru.fet1sov.akinorev.data.settings.DevicePermissionsRepository
 import ru.fet1sov.akinorev.model.AppCurrency
 import ru.fet1sov.akinorev.model.AppLanguage
 import ru.fet1sov.akinorev.model.AppTheme
@@ -29,6 +30,7 @@ enum class SettingsTab(
 ) {
     Appearance(ru.fet1sov.akinorev.R.string.settings_tabs_appearance, AppIconKind.Appearance),
     Notifications(ru.fet1sov.akinorev.R.string.settings_tabs_notifications, AppIconKind.Notifications),
+    Permissions(ru.fet1sov.akinorev.R.string.settings_tabs_permissions, AppIconKind.Lock),
     Account(ru.fet1sov.akinorev.R.string.settings_tabs_account, AppIconKind.Account),
 }
 
@@ -49,6 +51,10 @@ data class SettingsUiState(
     val showOnline: Boolean = true,
     val autoAcceptMessageRequests: Boolean = false,
     val allowGroupInvites: Boolean = true,
+    val batteryAccessEnabled: Boolean = false,
+    val batteryLevel: Int? = null,
+    val batteryCharging: Boolean = false,
+    val microphoneGranted: Boolean? = null,
     val notifications: NotificationPreferences = NotificationPreferences.Default,
     val isNotificationsLoading: Boolean = false,
     val savingPreference: NotificationPreferenceKey? = null,
@@ -59,6 +65,7 @@ class SettingsViewModel(
     private val authRepository: AuthRepository,
     private val appSettingsRepository: AppSettingsRepository,
     private val notificationPreferencesRepository: NotificationPreferencesRepository,
+    private val devicePermissionsRepository: DevicePermissionsRepository,
 ) : ViewModel() {
     private val mutableUiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = mutableUiState.asStateFlow()
@@ -66,6 +73,12 @@ class SettingsViewModel(
     private var notificationsLoaded = false
 
     init {
+        mutableUiState.update {
+            it.copy(
+                batteryAccessEnabled = devicePermissionsRepository.isReadable.value,
+                microphoneGranted = devicePermissionsRepository.microphoneGranted.value,
+            )
+        }
         val settings = appSettingsRepository.settings.value
         mutableUiState.update {
             it.copy(
@@ -141,6 +154,26 @@ class SettingsViewModel(
 
     fun setNotificationSoundEnabled(enabled: Boolean) {
         appSettingsRepository.setNotificationSoundEnabled(enabled)
+    }
+
+    fun setBatteryAccessEnabled(enabled: Boolean) {
+        devicePermissionsRepository.setReadable(enabled)
+        mutableUiState.update { it.copy(batteryAccessEnabled = enabled) }
+    }
+
+    fun updateBattery(level: Int?, charging: Boolean) {
+        mutableUiState.update {
+            it.copy(
+                batteryLevel = level,
+                batteryCharging = charging,
+                batteryAccessEnabled = devicePermissionsRepository.isReadable.value,
+            )
+        }
+    }
+
+    fun setMicrophoneGranted(granted: Boolean) {
+        devicePermissionsRepository.reportMicrophone(granted)
+        mutableUiState.update { it.copy(microphoneGranted = granted) }
     }
 
     fun setCurrency(currency: AppCurrency) {
@@ -277,6 +310,7 @@ class SettingsViewModel(
                     authRepository = application.container.authRepository,
                     appSettingsRepository = application.container.appSettingsRepository,
                     notificationPreferencesRepository = application.container.notificationPreferencesRepository,
+                    devicePermissionsRepository = application.container.devicePermissionsRepository,
                 )
             }
         }

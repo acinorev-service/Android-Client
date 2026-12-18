@@ -77,6 +77,7 @@
 
     <string name="settings_tabs_appearance">Оформление</string>
     <string name="settings_tabs_notifications">Уведомления</string>
+    <string name="settings_tabs_permissions">Разрешения</string>
     <string name="settings_tabs_account">Аккаунт</string>
 
     <string name="settings_themes_title">Темы</string>
@@ -130,6 +131,23 @@
     <string name="settings_account_title">Аккаунт</string>
     <string name="settings_account_description">Управление текущей сессией</string>
     <string name="settings_account_logout">Выйти из аккаунта</string>
+
+    <string name="settings_permissions_title">Разрешения</string>
+    <string name="settings_permissions_description">Доступ приложения к функциям вашего устройства</string>
+    <string name="settings_permissions_microphone_title">Микрофон</string>
+    <string name="settings_permissions_microphone_description">Запись голосовых сообщений и звонков прямо в приложении</string>
+    <string name="settings_permissions_microphone_enable">Разрешить доступ к микрофону</string>
+    <string name="settings_permissions_microphone_disable">Запретить доступ к микрофону</string>
+    <string name="settings_permissions_microphone_granted">Доступ к микрофону разрешён</string>
+    <string name="settings_permissions_microphone_denied">Доступ к микрофону заблокирован. Разрешите его в настройках приложения и попробуйте снова.</string>
+    <string name="settings_permissions_microphone_open_settings">Открыть настройки приложения</string>
+    <string name="settings_permissions_battery_title">Заряд батареи</string>
+    <string name="settings_permissions_battery_description">Показ уровня заряда и состояния зарядки устройства</string>
+    <string name="settings_permissions_battery_enable">Разрешить доступ к батарее</string>
+    <string name="settings_permissions_battery_disable">Запретить доступ к батарее</string>
+    <string name="settings_permissions_battery_level">Заряд батареи: %1$d%%</string>
+    <string name="settings_permissions_battery_charging">Заряжается</string>
+    <string name="settings_permissions_battery_discharging">Разряжается</string>
 
     <string name="notifications_mark_all_read">Прочитать все</string>
     <string name="notifications_empty">Пока нет оповещений</string>

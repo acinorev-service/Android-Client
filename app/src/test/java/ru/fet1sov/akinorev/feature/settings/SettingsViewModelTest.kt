@@ -27,6 +27,7 @@ import ru.fet1sov.akinorev.model.AppTheme
 import ru.fet1sov.akinorev.model.NotificationPreferenceKey
 import ru.fet1sov.akinorev.testing.ApiFixtures
 import ru.fet1sov.akinorev.testing.FakeAcinorevApi
+import ru.fet1sov.akinorev.testing.FakeDevicePermissionsRepository
 import ru.fet1sov.akinorev.testing.InMemorySessionStorage
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -38,6 +39,7 @@ class SettingsViewModelTest {
     private val settingsRepository = FakeAppSettingsRepository()
     private val notificationsRepository =
         DefaultNotificationPreferencesRepository(api, ApiClient(api, sessionManager))
+    private val devicePermissionsRepository = FakeDevicePermissionsRepository()
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule(mainDispatcher)
@@ -51,6 +53,7 @@ class SettingsViewModelTest {
         authRepository = authRepository,
         appSettingsRepository = settingsRepository,
         notificationPreferencesRepository = notificationsRepository,
+        devicePermissionsRepository = devicePermissionsRepository,
     )
 
     @Test
@@ -149,6 +152,34 @@ class SettingsViewModelTest {
         assertFalse(settings.animationsEnabled)
         assertEquals(1, localeUpdates)
         assertEquals(AppTheme.Dark, viewModel.uiState.value.theme)
+    }
+
+    @Test
+    fun batteryAccess_togglesAndUpdatesState() = runTest(mainDispatcher) {
+        val viewModel = viewModel()
+
+        viewModel.setBatteryAccessEnabled(true)
+        assertEquals(true, viewModel.uiState.value.batteryAccessEnabled)
+
+        viewModel.updateBattery(80, true)
+        assertEquals(80, viewModel.uiState.value.batteryLevel)
+        assertEquals(true, viewModel.uiState.value.batteryCharging)
+        assertEquals(true, viewModel.uiState.value.batteryAccessEnabled)
+
+        viewModel.setBatteryAccessEnabled(false)
+        assertEquals(false, viewModel.uiState.value.batteryAccessEnabled)
+    }
+
+    @Test
+    fun microphoneGrant_isReportedToState() = runTest(mainDispatcher) {
+        val viewModel = viewModel()
+        assertEquals(null, viewModel.uiState.value.microphoneGranted)
+
+        viewModel.setMicrophoneGranted(true)
+        assertEquals(true, viewModel.uiState.value.microphoneGranted)
+
+        viewModel.setMicrophoneGranted(false)
+        assertEquals(false, viewModel.uiState.value.microphoneGranted)
     }
 
     @Test

@@ -1,5 +1,13 @@
 package ru.fet1sov.akinorev.feature.settings
 
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.BatteryManager
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,6 +31,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -78,6 +87,31 @@ fun SettingsScreen(
         if (index >= 0 && pagerState.currentPage != index) {
             pagerState.animateScrollToPage(index)
         }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted -> viewModel.setMicrophoneGranted(granted) }
+
+    fun requestMicrophone() {
+        permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+    }
+
+    DisposableEffect(Unit) {
+        val isBatteryEnabled = uiState.batteryAccessEnabled
+        fun readBattery(): Pair<Int?, Boolean> {
+            val manager = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+                ?: return null to false
+            val level = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+                .takeIf { it in 0..100 }
+            val status = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_STATUS)
+            val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                status == BatteryManager.BATTERY_STATUS_FULL
+            return level to charging
+        }
+        val (level, charging) = readBattery()
+        if (isBatteryEnabled) viewModel.updateBattery(level, charging)
+        onDispose { }
     }
 
     Column(
@@ -143,6 +177,13 @@ fun SettingsScreen(
                         onPreferenceChange = viewModel::setNotificationPreference,
                         onSoundChanged = viewModel::setNotificationSoundEnabled,
                         onRetry = viewModel::retryNotificationPreferences,
+                    )
+
+                    SettingsTab.Permissions -> PermissionsSection(
+                        uiState = uiState,
+                        palette = palette,
+                        onBatteryAccessChanged = viewModel::setBatteryAccessEnabled,
+                        onMicrophoneRequest = { requestMicrophone() },
                     )
 
                     SettingsTab.Account -> AccountSection(
@@ -358,6 +399,130 @@ private fun NotificationsSection(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun PermissionsSection(
+    uiState: SettingsUiState,
+    palette: NavigationPalette,
+    onBatteryAccessChanged: (Boolean) -> Unit,
+    onMicrophoneRequest: () -> Unit,
+) {
+    SettingsTitle(stringResource(R.string.settings_permissions_title))
+    SettingsDescription(stringResource(R.string.settings_permissions_description))
+
+    val context = LocalContext.current
+
+    Spacer(modifier = Modifier.height(24.dp))
+
+    SettingsTitle(stringResource(R.string.settings_permissions_microphone_title))
+    SettingsDescription(stringResource(R.string.settings_permissions_microphone_description))
+
+    val microphoneGranted = uiState.microphoneGranted
+    if (microphoneGranted == true) {
+        SettingsPermissionStatus(text = stringResource(R.string.settings_permissions_microphone_granted), positive = true)
+    } else if (microphoneGranted == false) {
+        SettingsPermissionStatus(text = stringResource(R.string.settings_permissions_microphone_denied), positive = false)
+        SettingsActionButton(
+            text = stringResource(R.string.settings_permissions_microphone_open_settings),
+            onClick = {
+                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.fromParts("package", context.packageName, null)
+                })
+            },
+            palette = palette,
+        )
+    } else {
+        SettingsActionButton(
+            text = stringResource(R.string.settings_permissions_microphone_enable),
+            onClick = onMicrophoneRequest,
+            palette = palette,
+        )
+    }
+
+    Spacer(modifier = Modifier.height(24.dp))
+
+    SettingsTitle(stringResource(R.string.settings_permissions_battery_title))
+    SettingsDescription(stringResource(R.string.settings_permissions_battery_description))
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Switch(
+            checked = uiState.batteryAccessEnabled,
+            onCheckedChange = onBatteryAccessChanged,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = palette.accent,
+                uncheckedThumbColor = Color.White,
+                uncheckedTrackColor = palette.barBorder,
+            ),
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+            text = stringResource(
+                if (uiState.batteryAccessEnabled) R.string.settings_permissions_battery_disable
+                else R.string.settings_permissions_battery_enable
+            ),
+            color = palette.textPrimary,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+
+    if (uiState.batteryAccessEnabled && uiState.batteryLevel != null) {
+        val chargingText = if (uiState.batteryCharging) {
+            stringResource(R.string.settings_permissions_battery_charging)
+        } else {
+            stringResource(R.string.settings_permissions_battery_discharging)
+        }
+        Text(
+            text = stringResource(R.string.settings_permissions_battery_level, uiState.batteryLevel) + " · $chargingText",
+            color = if (uiState.batteryCharging) palette.accent else palette.textPrimary,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(top = 10.dp),
+        )
+    }
+}
+
+@Composable
+private fun SettingsPermissionStatus(text: String, positive: Boolean) {
+    Text(
+        text = text,
+        color = if (positive) navigationPalette().accent else ErrorRed,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(top = 10.dp),
+    )
+}
+
+@Composable
+private fun SettingsActionButton(
+    text: String,
+    onClick: () -> Unit,
+    palette: NavigationPalette,
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        color = palette.bar,
+        border = BorderStroke(1.dp, palette.barBorder),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp),
+    ) {
+        Text(
+            text = text,
+            color = palette.textPrimary,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+        )
     }
 }
 

@@ -24,6 +24,7 @@ import ru.fet1sov.akinorev.feature.emojis.EmojisScreen
 import ru.fet1sov.akinorev.feature.games.GamesScreen
 import ru.fet1sov.akinorev.feature.games.play.PlayScreen
 import ru.fet1sov.akinorev.feature.home.HomeScreen
+import ru.fet1sov.akinorev.feature.inventory.InventoryScreen
 import ru.fet1sov.akinorev.feature.menu.MenuScreen
 import ru.fet1sov.akinorev.feature.messages.MessagesScreen
 import ru.fet1sov.akinorev.feature.messages.chat.ChatScreen
@@ -182,12 +183,7 @@ fun AcinorevNavHost(
             SettingsScreen()
         }
         composable<InventoryDestination> {
-            SectionPlaceholder(
-                title = stringResource(R.string.navigation_inventory),
-                path = InventoryDestination.path,
-                description = stringResource(R.string.nav_menu_description),
-                icon = AppIconKind.Inventory,
-            )
+            InventoryScreen()
         }
         composable<LegalInfoDestination> {
             SectionPlaceholder(

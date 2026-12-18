@@ -40,6 +40,10 @@ import ru.fet1sov.akinorev.data.remote.dto.EmojiListDto
 import ru.fet1sov.akinorev.data.remote.dto.EmojiPayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.EmojiRegisterRequest
 import ru.fet1sov.akinorev.data.remote.dto.EmojiUpdateRequest
+import ru.fet1sov.akinorev.data.remote.dto.EquipBadgeRequest
+import ru.fet1sov.akinorev.data.remote.dto.EquipPayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.InventoryPayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.ReorderBadgesRequest
 import ru.fet1sov.akinorev.data.remote.dto.GamePlayersPayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.KeyCustodyDto
 
@@ -109,6 +113,10 @@ class FakeAcinorevApi : AcinorevApi {
     var onGetProfile: suspend () -> Response<ApiEnvelope<ProfilePayloadDto>> = { error(404) }
     var onGetUser: suspend (String) -> Response<ApiEnvelope<PublicUserPayloadDto>> = { error(404) }
     var onGetSuggestedUsers: suspend (Int) -> Response<ApiEnvelope<UserSuggestionsPayloadDto>> = { error(404) }
+    var onGetInventory: suspend () -> Response<ApiEnvelope<InventoryPayloadDto>> = { error(404) }
+    var onEquipBadge: suspend (String, EquipBadgeRequest) -> Response<ApiEnvelope<EquipPayloadDto>> = { _, _ -> error(404) }
+    var onUnequipBadge: suspend (String) -> Response<ApiEnvelope<EquipPayloadDto>> = { error(404) }
+    var onReorderBadges: suspend (ReorderBadgesRequest) -> Response<Unit> = { error(404) }
     var onGetEmojiByName: suspend (String) -> Response<ApiEnvelope<EmojiPayloadDto>> = { error(404) }
     var onUpdateProfile: suspend (UpdateProfileRequest) -> Response<ApiEnvelope<ProfilePayloadDto>> = { error(404) }
     var onUpdateLocale: suspend (UpdateLocaleRequest) -> Response<ApiEnvelope<LocaleDto>> = { error(404) }
@@ -578,6 +586,20 @@ class FakeAcinorevApi : AcinorevApi {
         index: RequestBody,
         file: MultipartBody.Part,
     ): Response<ApiEnvelope<TranscriptsPayloadDto>> = onTranscribeVoiceMessage(id, msgId, index, file)
+
+    override suspend fun getInventory(): Response<ApiEnvelope<InventoryPayloadDto>> =
+        onGetInventory()
+
+    override suspend fun equipBadge(
+        userItemId: String,
+        body: EquipBadgeRequest,
+    ): Response<ApiEnvelope<EquipPayloadDto>> = onEquipBadge(userItemId, body)
+
+    override suspend fun unequipBadge(userItemId: String): Response<ApiEnvelope<EquipPayloadDto>> =
+        onUnequipBadge(userItemId)
+
+    override suspend fun reorderBadges(body: ReorderBadgesRequest): Response<Unit> =
+        onReorderBadges(body)
 }
 
 object ApiFixtures {

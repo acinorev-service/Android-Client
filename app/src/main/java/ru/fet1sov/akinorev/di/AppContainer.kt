@@ -19,6 +19,8 @@ import ru.fet1sov.akinorev.data.files.ChatFileSource
 import ru.fet1sov.akinorev.data.files.ContentResolverChatFileSource
 import ru.fet1sov.akinorev.data.files.ContentResolverImageFileSource
 import ru.fet1sov.akinorev.data.files.ImageFileSource
+import ru.fet1sov.akinorev.data.inventory.DefaultInventoryRepository
+import ru.fet1sov.akinorev.data.inventory.InventoryRepository
 import ru.fet1sov.akinorev.data.library.DefaultLibraryRepository
 import ru.fet1sov.akinorev.data.library.LibraryRepository
 import ru.fet1sov.akinorev.data.links.DefaultLinkPreviewRepository
@@ -80,6 +82,7 @@ interface AppContainer {
     val messengerSession: MessengerSession
     val pinnedChatsStore: PinnedChatsStore
     val linkPreviewRepository: LinkPreviewRepository
+    val inventoryRepository: InventoryRepository
 }
 
 class DefaultAppContainer(
@@ -256,6 +259,13 @@ class DefaultAppContainer(
             httpClient = networkModule.httpClient,
             batteryLevel = ::currentBatteryLevel,
             batteryCharging = ::currentBatteryCharging,
+        )
+    }
+
+    override val inventoryRepository: InventoryRepository by lazy {
+        DefaultInventoryRepository(
+            api = networkModule.api,
+            client = apiClient,
         )
     }
 

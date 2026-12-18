@@ -52,6 +52,9 @@ import ru.fet1sov.akinorev.data.remote.dto.EmojiListDto
 import ru.fet1sov.akinorev.data.remote.dto.EmojiPayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.EmojiRegisterRequest
 import ru.fet1sov.akinorev.data.remote.dto.EmojiUpdateRequest
+import ru.fet1sov.akinorev.data.remote.dto.EquipBadgeRequest
+import ru.fet1sov.akinorev.data.remote.dto.EquipPayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.InventoryPayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.PostCommentPayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.PostCommentsPayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.PostLikePayloadDto
@@ -81,6 +84,7 @@ import ru.fet1sov.akinorev.data.remote.dto.PushDeviceResponse
 import ru.fet1sov.akinorev.data.remote.dto.RefreshRequest
 import ru.fet1sov.akinorev.data.remote.dto.RegisterPushDeviceRequest
 import ru.fet1sov.akinorev.data.remote.dto.RegisterRequest
+import ru.fet1sov.akinorev.data.remote.dto.ReorderBadgesRequest
 import ru.fet1sov.akinorev.data.remote.dto.SearchPayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.TokenPairDto
 import ru.fet1sov.akinorev.data.remote.dto.UnregisterPushDeviceRequest
@@ -538,5 +542,24 @@ interface AcinorevApi {
         @Part("index") index: okhttp3.RequestBody,
         @Part file: MultipartBody.Part,
     ): Response<ApiEnvelope<TranscriptsPayloadDto>>
+
+    @GET("inventory")
+    suspend fun getInventory(): Response<ApiEnvelope<InventoryPayloadDto>>
+
+    @POST("inventory/{userItemId}/equip")
+    suspend fun equipBadge(
+        @Path("userItemId") userItemId: String,
+        @Body body: EquipBadgeRequest,
+    ): Response<ApiEnvelope<EquipPayloadDto>>
+
+    @DELETE("inventory/{userItemId}/unequip")
+    suspend fun unequipBadge(
+        @Path("userItemId") userItemId: String,
+    ): Response<ApiEnvelope<EquipPayloadDto>>
+
+    @PUT("inventory/reorder")
+    suspend fun reorderBadges(
+        @Body body: ReorderBadgesRequest,
+    ): Response<Unit>
 }
 

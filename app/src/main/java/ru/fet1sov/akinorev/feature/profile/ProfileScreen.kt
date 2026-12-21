@@ -525,10 +525,10 @@ private fun ProfileRelationActions(
     val blocked = relation?.isBlocked == true
     val enabled = !uiState.isActionPending
 
-    Row(
+    Column(
         modifier = Modifier.alpha(if (enabled) 1f else 0.6f),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Surface(
             onClick = onFollow,
@@ -562,52 +562,57 @@ private fun ProfileRelationActions(
             }
         }
 
-        if (uiState.canRequestChat) {
-            val waiting = uiState.isChatRequestWaiting
-            val chatTitle = stringResource(chatRequestTitleRes(uiState.chatRequestTitle))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (uiState.canRequestChat) {
+                val waiting = uiState.isChatRequestWaiting
+                val chatTitle = stringResource(chatRequestTitleRes(uiState.chatRequestTitle))
+                Surface(
+                    onClick = onChatRequest,
+                    enabled = enabled && !waiting,
+                    shape = CircleShape,
+                    color = Color.Transparent,
+                    modifier = Modifier.alpha(if (waiting) 0.5f else 1f),
+                ) {
+                    Box(
+                        modifier = Modifier.size(44.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AppIcon(
+                            kind = AppIconKind.UserAdd,
+                            tint = palette.textPrimary,
+                            contentDescription = chatTitle,
+                            size = 24.dp,
+                        )
+                    }
+                }
+            }
+
             Surface(
-                onClick = onChatRequest,
-                enabled = enabled && !waiting,
+                onClick = onBlock,
+                enabled = enabled,
                 shape = CircleShape,
                 color = Color.Transparent,
-                modifier = Modifier.alpha(if (waiting) 0.5f else 1f),
             ) {
                 Box(
                     modifier = Modifier.size(44.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     AppIcon(
-                        kind = AppIconKind.UserAdd,
-                        tint = palette.textPrimary,
-                        contentDescription = chatTitle,
-                        size = 24.dp,
+                        kind = AppIconKind.Block,
+                        tint = if (blocked) DangerColor else palette.textPrimary,
+                        contentDescription = stringResource(
+                            if (blocked) {
+                                R.string.community_profile_unblock
+                            } else {
+                                R.string.community_profile_block
+                            },
+                        ),
+                        size = 22.dp,
                     )
                 }
-            }
-        }
-
-        Surface(
-            onClick = onBlock,
-            enabled = enabled,
-            shape = CircleShape,
-            color = Color.Transparent,
-        ) {
-            Box(
-                modifier = Modifier.size(44.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                AppIcon(
-                    kind = AppIconKind.Block,
-                    tint = if (blocked) DangerColor else palette.textPrimary,
-                    contentDescription = stringResource(
-                        if (blocked) {
-                            R.string.community_profile_unblock
-                        } else {
-                            R.string.community_profile_block
-                        },
-                    ),
-                    size = 22.dp,
-                )
             }
         }
     }

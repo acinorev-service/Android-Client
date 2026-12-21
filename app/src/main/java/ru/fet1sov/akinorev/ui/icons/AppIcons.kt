@@ -73,6 +73,7 @@ enum class AppIconKind {
     Music,
     Globe,
     Inventory,
+    Wallet,
     Qr,
 }
 
@@ -159,6 +160,7 @@ private fun AppIconKind.toVector(): ImageVector? = when (this) {
     AppIconKind.Battery -> AppIcons.Battery
     AppIconKind.Globe -> AppIcons.Globe
     AppIconKind.Inventory -> AppIcons.Inventory
+    AppIconKind.Wallet -> AppIcons.Wallet
     AppIconKind.Qr -> AppIcons.Qr
     AppIconKind.Home,
     AppIconKind.Logotype,
@@ -682,6 +684,20 @@ object AppIcons {
                     "M2.6 4a.6.6 0 0 0-.6.6v.8a.6.6 0 0 0 .6.6h18.8a.6.6 0 0 0 .6-.6v-.8a.6.6 0 0 0-.6-.6H2.6Z" +
                     "M8 10a1 1 0 1 0 0 2h8a1 1 0 1 0 0-2H8Z",
                 PathFillType.EvenOdd,
+            ),
+        )
+    }
+
+    val Wallet: ImageVector by lazy {
+        vector(
+            viewport = 24f,
+            VectorShape(
+                "M4 7.5A2.5 2.5 0 0 1 6.5 5h11A2.5 2.5 0 0 1 20 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5v-9Z",
+                strokeWidth = 1.8f,
+            ),
+            VectorShape(
+                "M16 10h4v4h-4a2 2 0 0 1 0-4Z",
+                strokeWidth = 1.8f,
             ),
         )
     }

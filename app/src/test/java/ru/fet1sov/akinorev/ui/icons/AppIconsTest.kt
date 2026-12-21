@@ -25,6 +25,7 @@ class AppIconsTest {
             AppIcons.Lock,
             AppIcons.Qr,
             AppIcons.UserAdd,
+            AppIcons.Wallet,
         )
 
         vectors.forEach { vector ->

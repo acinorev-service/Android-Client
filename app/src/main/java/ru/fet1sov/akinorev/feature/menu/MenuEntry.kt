@@ -27,6 +27,12 @@ enum class MenuEntry(
         category = MenuCategory.Main,
         requiresAuth = true,
     ),
+    Wallet(
+        labelRes = R.string.nav_wallet,
+        icon = AppIconKind.Wallet,
+        category = MenuCategory.Main,
+        requiresAuth = true,
+    ),
     Community(
         labelRes = R.string.nav_community,
         icon = AppIconKind.Community,

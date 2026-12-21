@@ -38,6 +38,9 @@ import ru.fet1sov.akinorev.data.remote.dto.PinnedChatsDto
 import ru.fet1sov.akinorev.data.remote.dto.RequestConversationRequest
 import ru.fet1sov.akinorev.data.remote.dto.SavePinnedChatsRequest
 import ru.fet1sov.akinorev.data.remote.dto.CatalogGamePayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.CreatedPaymentDto
+import ru.fet1sov.akinorev.data.remote.dto.PaymentStatusDto
+import ru.fet1sov.akinorev.data.remote.dto.TopUpRequest
 import ru.fet1sov.akinorev.data.remote.dto.CatalogGamesPayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.CatalogGenresPayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.BlockPayloadDto
@@ -577,5 +580,18 @@ interface AcinorevApi {
     suspend fun reorderBadges(
         @Body body: ReorderBadgesRequest,
     ): Response<Unit>
+
+    @POST("payments/crystal")
+    suspend fun createCrystalPayment(): Response<ApiEnvelope<CreatedPaymentDto>>
+
+    @POST("payments/topup")
+    suspend fun createTopUpPayment(
+        @Body body: TopUpRequest,
+    ): Response<ApiEnvelope<CreatedPaymentDto>>
+
+    @GET("payments/{id}")
+    suspend fun getPayment(
+        @Path("id") id: String,
+    ): Response<ApiEnvelope<PaymentStatusDto>>
 }
 

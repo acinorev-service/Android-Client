@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -32,6 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +55,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ru.fet1sov.akinorev.R
+import ru.fet1sov.akinorev.model.PaymentErrorKind
+import ru.fet1sov.akinorev.model.PaymentLaunch
 import ru.fet1sov.akinorev.ui.components.ProfileHeader
 import ru.fet1sov.akinorev.ui.components.SkeletonBlock
 import ru.fet1sov.akinorev.ui.components.SubscriptionCard
@@ -68,13 +73,20 @@ fun MenuScreen(
     onOpenEntry: (MenuEntry) -> Unit,
     onOpenProfile: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenPayment: (PaymentLaunch) -> Unit = {},
     viewModel: MenuViewModel = viewModel(factory = MenuViewModel.Factory),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val palette = navigationPalette()
-    val sheetState = rememberModalBottomSheetState()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val qrSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var isSubscriptionSheetVisible by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(uiState.crystalPayment) {
+        val payment = uiState.crystalPayment ?: return@LaunchedEffect
+        onOpenPayment(payment)
+        viewModel.onCrystalPaymentLaunched()
+    }
 
     Column(
         modifier = modifier
@@ -152,7 +164,10 @@ fun MenuScreen(
 
     if (isSubscriptionSheetVisible) {
         ModalBottomSheet(
-            onDismissRequest = { isSubscriptionSheetVisible = false },
+            onDismissRequest = {
+                isSubscriptionSheetVisible = false
+                viewModel.clearCrystalPaymentError()
+            },
             sheetState = sheetState,
             containerColor = palette.bar,
         ) {
@@ -163,13 +178,100 @@ fun MenuScreen(
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.subscription_android_note),
-                    color = palette.textMuted,
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp,
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AppIcon(
+                        kind = AppIconKind.Diamond,
+                        tint = CrystalGreen,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.subscription_name),
+                        color = palette.textPrimary,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Black,
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = stringResource(R.string.subscription_price),
+                        color = palette.textMuted,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+                SubscriptionBenefit(
+                    titleRes = R.string.subscription_benefit_badges_title,
+                    descriptionRes = R.string.subscription_benefit_badges_description,
+                    palette = palette,
                 )
+                SubscriptionBenefit(
+                    titleRes = R.string.subscription_benefit_emojis_title,
+                    descriptionRes = R.string.subscription_benefit_emojis_description,
+                    palette = palette,
+                )
+                SubscriptionBenefit(
+                    titleRes = R.string.subscription_benefit_profile_title,
+                    descriptionRes = R.string.subscription_benefit_profile_description,
+                    palette = palette,
+                )
+                SubscriptionBenefit(
+                    titleRes = R.string.subscription_benefit_veronica_title,
+                    descriptionRes = R.string.subscription_benefit_veronica_description,
+                    palette = palette,
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = stringResource(R.string.subscription_note),
+                    color = palette.textMuted,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                )
+                uiState.crystalError?.let { error ->
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = crystalErrorMessage(error),
+                        color = ErrorRed,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                Button(
+                    onClick = viewModel::startCrystalPayment,
+                    enabled = !uiState.isCreatingCrystalPayment,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CrystalGreen,
+                        contentColor = CrystalText,
+                        disabledContainerColor = CrystalGreenDark.copy(alpha = 0.7f),
+                        disabledContentColor = CrystalText,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                ) {
+                    if (uiState.isCreatingCrystalPayment) {
+                        CircularProgressIndicator(
+                            color = CrystalText,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
+                    Text(
+                        text = stringResource(
+                            if (uiState.isCreatingCrystalPayment) {
+                                R.string.subscription_processing
+                            } else {
+                                R.string.subscription_subscribe
+                            },
+                        ),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
                 Spacer(modifier = Modifier.height(24.dp))
             }
         }
@@ -187,6 +289,54 @@ fun MenuScreen(
             onLink = viewModel::linkQr,
         )
     }
+}
+
+private val CrystalGreen = Color(0xFF0EA800)
+private val CrystalGreenDark = Color(0xFF0C8F00)
+private val CrystalText = Color(0xFFECFDF5)
+
+@Composable
+private fun SubscriptionBenefit(
+    titleRes: Int,
+    descriptionRes: Int,
+    palette: NavigationPalette,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 5.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Box(modifier = Modifier.padding(top = 2.dp)) {
+            AppIcon(
+                kind = AppIconKind.Check,
+                tint = CrystalGreen,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(titleRes),
+                color = palette.textPrimary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = stringResource(descriptionRes),
+                color = palette.textMuted,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun crystalErrorMessage(error: PaymentErrorKind): String = when (error) {
+    PaymentErrorKind.Unavailable -> stringResource(R.string.subscription_payment_unavailable)
+    PaymentErrorKind.Auth -> stringResource(R.string.subscription_payment_auth)
+    else -> stringResource(R.string.subscription_payment_error)
 }
 
 @Composable

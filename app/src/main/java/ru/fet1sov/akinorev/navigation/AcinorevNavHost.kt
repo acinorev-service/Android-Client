@@ -36,8 +36,10 @@ import ru.fet1sov.akinorev.feature.menu.MenuScreen
 import ru.fet1sov.akinorev.feature.messages.MessagesScreen
 import ru.fet1sov.akinorev.feature.messages.chat.ChatScreen
 import ru.fet1sov.akinorev.feature.notifications.NotificationsScreen
+import ru.fet1sov.akinorev.feature.payments.PaymentScreen
 import ru.fet1sov.akinorev.feature.profile.ProfileScreen
 import ru.fet1sov.akinorev.feature.settings.SettingsScreen
+import ru.fet1sov.akinorev.feature.wallet.WalletScreen
 import ru.fet1sov.akinorev.model.CommunityDestination
 import ru.fet1sov.akinorev.model.ChatDestination
 import ru.fet1sov.akinorev.model.DevelopersApiDestination
@@ -57,9 +59,12 @@ import ru.fet1sov.akinorev.model.LegalTermsDestination
 import ru.fet1sov.akinorev.model.MenuDestination
 import ru.fet1sov.akinorev.model.MessagesDestination
 import ru.fet1sov.akinorev.model.NotificationsDestination
+import ru.fet1sov.akinorev.model.PaymentDestination
+import ru.fet1sov.akinorev.model.PaymentKind
 import ru.fet1sov.akinorev.model.PlayDestination
 import ru.fet1sov.akinorev.model.ProfileDestination
 import ru.fet1sov.akinorev.model.SettingsDestination
+import ru.fet1sov.akinorev.model.WalletDestination
 import ru.fet1sov.akinorev.ui.system.LocalUiAnimationsEnabled
 
 private const val ChatEnterMillis = 280
@@ -158,6 +163,22 @@ fun AcinorevNavHost(
             MenuScreen(
                 onOpenEntry = menuActions::open,
                 onOpenProfile = menuActions::openProfile,
+                onOpenPayment = menuActions::openPayment,
+            )
+        }
+        composable<WalletDestination> {
+            WalletScreen(
+                onBack = { navController.popBackStack() },
+                onOpenPayment = menuActions::openPayment,
+            )
+        }
+        composable<PaymentDestination> { entry ->
+            val destination = entry.toRoute<PaymentDestination>()
+            PaymentScreen(
+                paymentId = destination.paymentId,
+                confirmationUrl = destination.confirmationUrl,
+                kind = PaymentKind.fromRoute(destination.kind),
+                onClose = { navController.popBackStack() },
             )
         }
         composable<GamesDestination> {

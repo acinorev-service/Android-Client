@@ -73,7 +73,21 @@
     <string name="subscription_title">Akinorev Crystal</string>
     <string name="subscription_name">Crystal</string>
     <string name="subscription_active_until">Active until %1$s</string>
-    <string name="subscription_android_note">Crystal subscription management will arrive in the Android app later. For now it can be purchased and renewed in the web client.</string>
+    <string name="subscription_price">199 ₽ / month</string>
+    <string name="subscription_subscribe">Subscribe</string>
+    <string name="subscription_processing">Redirecting to payment…</string>
+    <string name="subscription_payment_error">Could not create the payment. Please try again.</string>
+    <string name="subscription_payment_unavailable">Payments are temporarily unavailable</string>
+    <string name="subscription_payment_auth">Sign in to subscribe</string>
+    <string name="subscription_note">Cancel anytime. Payment is secure.</string>
+    <string name="subscription_benefit_badges_title">Wear badges</string>
+    <string name="subscription_benefit_badges_description">Unique badges in your profile and next to your nickname in chats.</string>
+    <string name="subscription_benefit_emojis_title">Upload your own emojis</string>
+    <string name="subscription_benefit_emojis_description">Add your own emojis to the collection.</string>
+    <string name="subscription_benefit_profile_title">Fully customizable profile</string>
+    <string name="subscription_benefit_profile_description">Name color, fill, and a unique style for your page.</string>
+    <string name="subscription_benefit_veronica_title">Access to Veronica</string>
+    <string name="subscription_benefit_veronica_description">Access to the AI agent that helps with game development. Connected directly to Podpivas.</string>
 
     <string name="settings_tabs_appearance">Appearance</string>
     <string name="settings_tabs_notifications">Notifications</string>
@@ -839,6 +853,53 @@
     <string name="legal_loading">Loading documents…</string>
     <string name="legal_load_failed">Could not load documents</string>
     <string name="legal_retry">Retry</string>
+
+    <string name="nav_wallet">Wallet</string>
+    <string name="wallet_title">Wallet</string>
+    <string name="wallet_balance_hint">Balance is shown in %1$s</string>
+    <string name="wallet_amount">Top-up amount</string>
+    <string name="wallet_amount_placeholder">0.00</string>
+    <string name="wallet_min_hint">Minimum %1$s</string>
+    <string name="wallet_submit">Top up</string>
+    <string name="wallet_processing">Redirecting to payment…</string>
+    <string name="wallet_note">The payment goes through YooKassa. The balance is credited automatically once the payment is confirmed.</string>
+    <string name="wallet_rate">Rate: 1 %1$s = %2$s ₽</string>
+    <string name="wallet_currency_title">Top-up and display currency</string>
+    <string name="wallet_currency_description">Pick a currency: the amount is recalculated by the rate, and the balance is shown in it as well.</string>
+    <string name="wallet_summary_credit">To be credited</string>
+    <string name="wallet_summary_pay">To pay</string>
+    <string name="wallet_success_title">Payment accepted</string>
+    <string name="wallet_success_description">Balance topped up. If the amount has not appeared yet, refresh the screen in a minute.</string>
+    <string name="wallet_success_refreshing">Refreshing balance…</string>
+    <string name="wallet_auth_title">Sign in required</string>
+    <string name="wallet_auth_description">Sign in to top up your balance.</string>
+    <string name="wallet_auth_button">Sign in</string>
+    <string name="wallet_error_empty">Enter the top-up amount</string>
+    <string name="wallet_error_min">Minimum amount — %1$s</string>
+    <string name="wallet_error_max">Maximum amount — %1$s</string>
+    <string name="wallet_error_too_small">The amount is below the minimum</string>
+    <string name="wallet_error_too_large">The amount is above the maximum</string>
+    <string name="wallet_error_currency">This currency is not supported</string>
+    <string name="wallet_error_unavailable">Payments are temporarily unavailable</string>
+    <string name="wallet_error_auth">Sign in to top up your balance</string>
+    <string name="wallet_error_generic">Could not create the payment. Please try again.</string>
+    <string name="wallet_error_save_currency">Could not save the currency</string>
+
+    <string name="payment_title_crystal">Akinorev Crystal</string>
+    <string name="payment_title_topup">Wallet top-up</string>
+    <string name="payment_loading">Loading…</string>
+    <string name="payment_load_error">Could not load the payment page</string>
+    <string name="payment_retry">Retry</string>
+    <string name="payment_verifying_title">Checking payment…</string>
+    <string name="payment_verifying_description">This will take a few seconds</string>
+    <string name="payment_success_title">Payment completed</string>
+    <string name="payment_success_description">Thank you! The payment is confirmed.</string>
+    <string name="payment_canceled_title">Payment canceled</string>
+    <string name="payment_canceled_description">No money was charged. You can try again.</string>
+    <string name="payment_pending_title">Payment is being processed</string>
+    <string name="payment_pending_description">The balance and subscription will update once the payment is confirmed.</string>
+    <string name="payment_done">Done</string>
+    <string name="payment_close">Close</string>
 </resources>
 
 

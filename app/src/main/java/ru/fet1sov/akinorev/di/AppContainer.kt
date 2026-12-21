@@ -36,6 +36,8 @@ import ru.fet1sov.akinorev.data.messages.PinnedChatsStore
 import ru.fet1sov.akinorev.data.messages.SharedPreferencesE2eKeyStore
 import ru.fet1sov.akinorev.data.messages.E2eKeyStore
 import ru.fet1sov.akinorev.data.navigation.InMemoryNavigationRepository
+import ru.fet1sov.akinorev.data.payments.DefaultPaymentRepository
+import ru.fet1sov.akinorev.data.payments.PaymentRepository
 import ru.fet1sov.akinorev.data.navigation.NavigationRepository
 import ru.fet1sov.akinorev.data.notifications.DefaultNotificationPreferencesRepository
 import ru.fet1sov.akinorev.data.notifications.DefaultNotificationsRepository
@@ -89,6 +91,7 @@ interface AppContainer {
     val linkPreviewRepository: LinkPreviewRepository
     val inventoryRepository: InventoryRepository
     val legalRepository: LegalRepository
+    val paymentRepository: PaymentRepository
 }
 
 class DefaultAppContainer(
@@ -281,6 +284,13 @@ class DefaultAppContainer(
 
     override val legalRepository: LegalRepository by lazy {
         DefaultLegalRepository(applicationContext)
+    }
+
+    override val paymentRepository: PaymentRepository by lazy {
+        DefaultPaymentRepository(
+            api = networkModule.api,
+            client = apiClient,
+        )
     }
 
     private fun currentBatteryLevel(): Int? {

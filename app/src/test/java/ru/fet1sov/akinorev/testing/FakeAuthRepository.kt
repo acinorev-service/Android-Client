@@ -38,7 +38,17 @@ class FakeAuthRepository(
 
     override suspend fun refreshTokens(): AuthResult<Unit> = AuthResult.Failure(AuthError.Unexpected)
 
-    override suspend fun fetchProfile(): AuthResult<AuthUser> = AuthResult.Failure(AuthError.Unexpected)
+    var fetchProfileResult: AuthResult<AuthUser>? = null
+    var onFetchProfile: (suspend () -> AuthResult<AuthUser>)? = null
+
+    override suspend fun fetchProfile(): AuthResult<AuthUser> {
+        val result = onFetchProfile?.invoke() ?: fetchProfileResult
+            ?: return AuthResult.Failure(AuthError.Unexpected)
+        if (result is AuthResult.Success) {
+            mutableSession.value = SessionState.Authorized(result.value)
+        }
+        return result
+    }
 
     override suspend fun updateLocale(locale: String): AuthResult<Unit> =
         AuthResult.Failure(AuthError.Unexpected)
@@ -76,12 +86,17 @@ class FakeAuthRepository(
         return AuthResult.Success(updated)
     }
 
+    var updateProfileSettingsResult: AuthResult<AuthUser>? = null
+    var lastUpdateCurrency: String? = null
+
     override suspend fun updateProfileSettings(
         currency: String?,
         showOnline: Boolean?,
         autoAcceptMessageRequests: Boolean?,
         allowGroupInvites: Boolean?,
     ): AuthResult<AuthUser> {
+        lastUpdateCurrency = currency
+        updateProfileSettingsResult?.let { return it }
         val current = (mutableSession.value as? SessionState.Authorized)?.user
             ?: return AuthResult.Failure(AuthError.Unexpected)
         val updated = current.copy(
@@ -135,12 +150,14 @@ fun authorizedUser(
     nameColor: String = "",
     nameAnimation: String = "",
     links: List<String> = emptyList(),
+    wallet: Double = 0.0,
+    currency: String = "RUB",
 ): AuthUser = AuthUser(
     id = id,
     username = username,
     email = "$username@example.com",
     bio = bio,
-    wallet = 0.0,
+    wallet = wallet,
     avatar = avatar,
     dhPubKey = "",
     isSubscribed = isSubscribed,
@@ -150,6 +167,7 @@ fun authorizedUser(
     locale = "ru",
     createdAt = "2026-01-01T00:00:00Z",
     links = links,
+    currency = currency,
 )
 
 fun authorizedSession(user: AuthUser = authorizedUser()): SessionState =

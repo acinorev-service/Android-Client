@@ -18,10 +18,15 @@ import ru.fet1sov.akinorev.MainDispatcherRule
 import ru.fet1sov.akinorev.data.auth.DefaultAuthRepository
 import ru.fet1sov.akinorev.data.auth.SessionManager
 import ru.fet1sov.akinorev.data.auth.asDomain
+import ru.fet1sov.akinorev.data.remote.AuthError
+import ru.fet1sov.akinorev.data.remote.AuthResult
 import ru.fet1sov.akinorev.data.remote.dto.ProfilePayloadDto
+import ru.fet1sov.akinorev.model.PaymentErrorKind
+import ru.fet1sov.akinorev.model.PaymentKind
 import ru.fet1sov.akinorev.data.remote.dto.QrSessionDto
 import ru.fet1sov.akinorev.testing.ApiFixtures
 import ru.fet1sov.akinorev.testing.FakeAcinorevApi
+import ru.fet1sov.akinorev.testing.FakePaymentRepository
 import ru.fet1sov.akinorev.testing.InMemorySessionStorage
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -30,13 +35,14 @@ class MenuViewModelTest {
     private val api = FakeAcinorevApi()
     private val sessionManager = SessionManager(InMemorySessionStorage())
     private val repository = DefaultAuthRepository(api, sessionManager)
+    private val paymentRepository = FakePaymentRepository()
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule(mainDispatcher)
 
     @Test
     fun uiState_isPendingUntilSessionRestored() = runTest(mainDispatcher) {
-        val viewModel = MenuViewModel(repository)
+        val viewModel = MenuViewModel(repository, paymentRepository)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
 
         assertTrue(viewModel.uiState.value.isAuthPending)
@@ -52,7 +58,7 @@ class MenuViewModelTest {
         sessionManager.save(ApiFixtures.user.asDomain(), ApiFixtures.tokens.asDomain())
         api.onGetProfile = { ApiFixtures.success(ProfilePayloadDto(user = ApiFixtures.user)) }
 
-        val viewModel = MenuViewModel(repository)
+        val viewModel = MenuViewModel(repository, paymentRepository)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
         advanceUntilIdle()
 
@@ -72,7 +78,7 @@ class MenuViewModelTest {
         sessionManager.save(subscriber.asDomain(), ApiFixtures.tokens.asDomain())
         api.onGetProfile = { ApiFixtures.success(ProfilePayloadDto(user = subscriber)) }
 
-        val viewModel = MenuViewModel(repository)
+        val viewModel = MenuViewModel(repository, paymentRepository)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
         advanceUntilIdle()
 
@@ -85,7 +91,7 @@ class MenuViewModelTest {
         sessionManager.save(ApiFixtures.user.asDomain(), ApiFixtures.tokens.asDomain())
         api.onGetProfile = { ApiFixtures.success(ProfilePayloadDto(user = ApiFixtures.user)) }
 
-        val viewModel = MenuViewModel(repository)
+        val viewModel = MenuViewModel(repository, paymentRepository)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
         advanceUntilIdle()
 
@@ -99,7 +105,7 @@ class MenuViewModelTest {
 
     @Test
     fun guest_seesOnlyPublicEntriesWithoutCategoryHeaders() = runTest(mainDispatcher) {
-        val viewModel = MenuViewModel(repository)
+        val viewModel = MenuViewModel(repository, paymentRepository)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
         advanceUntilIdle()
 
@@ -114,7 +120,7 @@ class MenuViewModelTest {
         sessionManager.save(ApiFixtures.user.asDomain(), ApiFixtures.tokens.asDomain())
         api.onGetProfile = { ApiFixtures.success(ProfilePayloadDto(user = ApiFixtures.user)) }
 
-        val viewModel = MenuViewModel(repository)
+        val viewModel = MenuViewModel(repository, paymentRepository)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
         advanceUntilIdle()
 
@@ -129,7 +135,7 @@ class MenuViewModelTest {
             groups.map { it.category },
         )
         assertEquals(
-            listOf(MenuEntry.Notifications, MenuEntry.Messages, MenuEntry.Community),
+            listOf(MenuEntry.Notifications, MenuEntry.Messages, MenuEntry.Wallet, MenuEntry.Community),
             groups.first { it.category == MenuCategory.Main }.entries,
         )
         assertEquals(
@@ -156,7 +162,7 @@ class MenuViewModelTest {
             )
         }
 
-        val viewModel = MenuViewModel(repository)
+        val viewModel = MenuViewModel(repository, paymentRepository)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
         advanceUntilIdle()
 
@@ -176,7 +182,7 @@ class MenuViewModelTest {
         api.onGetProfile = { ApiFixtures.success(ProfilePayloadDto(user = ApiFixtures.user)) }
         api.onInspectQrLogin = { ApiFixtures.error(404, "qr_not_found") }
 
-        val viewModel = MenuViewModel(repository)
+        val viewModel = MenuViewModel(repository, paymentRepository)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
         advanceUntilIdle()
 
@@ -202,7 +208,7 @@ class MenuViewModelTest {
             ApiFixtures.success(QrSessionDto(status = "approved"))
         }
 
-        val viewModel = MenuViewModel(repository)
+        val viewModel = MenuViewModel(repository, paymentRepository)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
         advanceUntilIdle()
 
@@ -217,5 +223,54 @@ class MenuViewModelTest {
         val state = viewModel.uiState.value.qr
         assertEquals(QrStage.Closed, state.stage)
         assertNull(state.session)
+    }
+
+    @Test
+    fun startCrystalPayment_createsPaymentAndExposesLaunch() = runTest(mainDispatcher) {
+        sessionManager.save(ApiFixtures.user.asDomain(), ApiFixtures.tokens.asDomain())
+        api.onGetProfile = { ApiFixtures.success(ProfilePayloadDto(user = ApiFixtures.user)) }
+
+        val viewModel = MenuViewModel(repository, paymentRepository)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
+        advanceUntilIdle()
+
+        viewModel.startCrystalPayment()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertFalse(state.isCreatingCrystalPayment)
+        assertEquals("pay-crystal", state.crystalPayment?.paymentId)
+        assertEquals("https://yookassa.test/pay/crystal", state.crystalPayment?.confirmationUrl)
+        assertEquals(PaymentKind.Crystal, state.crystalPayment?.kind)
+        assertNull(state.crystalError)
+        assertEquals(1, paymentRepository.crystalCalls)
+
+        viewModel.onCrystalPaymentLaunched()
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.crystalPayment)
+    }
+
+    @Test
+    fun startCrystalPayment_mapsUnavailableError() = runTest(mainDispatcher) {
+        sessionManager.save(ApiFixtures.user.asDomain(), ApiFixtures.tokens.asDomain())
+        api.onGetProfile = { ApiFixtures.success(ProfilePayloadDto(user = ApiFixtures.user)) }
+        paymentRepository.crystalPaymentResult =
+            AuthResult.Failure(AuthError.Server("payments_unavailable", 503))
+
+        val viewModel = MenuViewModel(repository, paymentRepository)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
+        advanceUntilIdle()
+
+        viewModel.startCrystalPayment()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertNull(state.crystalPayment)
+        assertFalse(state.isCreatingCrystalPayment)
+        assertEquals(PaymentErrorKind.Unavailable, state.crystalError)
+
+        viewModel.clearCrystalPaymentError()
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.crystalError)
     }
 }

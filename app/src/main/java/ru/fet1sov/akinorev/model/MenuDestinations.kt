@@ -78,6 +78,21 @@ data object DevelopersGamesDestination {
 }
 
 @Serializable
+data object WalletDestination {
+    val path: String = "/wallet"
+}
+
+@Serializable
+data class PaymentDestination(
+    val paymentId: String,
+    val confirmationUrl: String,
+    val kind: String,
+) {
+    val path: String
+        get() = "/payments/$paymentId"
+}
+
+@Serializable
 data class ProfileDestination(
     val username: String,
 ) {

@@ -73,7 +73,21 @@
     <string name="subscription_title">Akinorev Crystal</string>
     <string name="subscription_name">Crystal</string>
     <string name="subscription_active_until">Действует до %1$s</string>
-    <string name="subscription_android_note">Управление подпиской Crystal появится в Android-приложении позже. Пока оформить и продлить её можно в веб-клиенте.</string>
+    <string name="subscription_price">199 ₽ / месяц</string>
+    <string name="subscription_subscribe">Оформить подписку</string>
+    <string name="subscription_processing">Переходим к оплате…</string>
+    <string name="subscription_payment_error">Не удалось создать платёж. Попробуйте ещё раз.</string>
+    <string name="subscription_payment_unavailable">Оплата временно недоступна</string>
+    <string name="subscription_payment_auth">Войдите в аккаунт, чтобы оформить подписку</string>
+    <string name="subscription_note">Отменить можно в любой момент. Оплата безопасна.</string>
+    <string name="subscription_benefit_badges_title">Одевайте значки</string>
+    <string name="subscription_benefit_badges_description">Уникальные значки в профиле и рядом с ником в чатах.</string>
+    <string name="subscription_benefit_emojis_title">Загружайте свои смайлики</string>
+    <string name="subscription_benefit_emojis_description">Добавляйте в коллекцию собственные эмодзи.</string>
+    <string name="subscription_benefit_profile_title">Полностью кастомизируемый профиль</string>
+    <string name="subscription_benefit_profile_description">Цвет имени, заливка и уникальный стиль вашей страницы.</string>
+    <string name="subscription_benefit_veronica_title">Доступ к Veronica</string>
+    <string name="subscription_benefit_veronica_description">Доступ к ИИ-агенту, который помогает в разработке игр. Подключение прямо к Podpivas.</string>
 
     <string name="settings_tabs_appearance">Оформление</string>
     <string name="settings_tabs_notifications">Уведомления</string>
@@ -852,6 +866,53 @@
     <string name="legal_loading">Загружаем документы…</string>
     <string name="legal_load_failed">Не удалось загрузить документы</string>
     <string name="legal_retry">Повторить</string>
+
+    <string name="nav_wallet">Кошелёк</string>
+    <string name="wallet_title">Кошелёк</string>
+    <string name="wallet_balance_hint">Баланс отображается в валюте %1$s</string>
+    <string name="wallet_amount">Сумма пополнения</string>
+    <string name="wallet_amount_placeholder">0.00</string>
+    <string name="wallet_min_hint">Минимум %1$s</string>
+    <string name="wallet_submit">Пополнить</string>
+    <string name="wallet_processing">Переходим к оплате…</string>
+    <string name="wallet_note">Платёж проходит через YooKassa. Баланс зачисляется автоматически после подтверждения оплаты.</string>
+    <string name="wallet_rate">Курс: 1 %1$s = %2$s ₽</string>
+    <string name="wallet_currency_title">Валюта пополнения и отображения</string>
+    <string name="wallet_currency_description">Выберите валюту: сумма пересчитывается по курсу, а баланс показывается в ней же.</string>
+    <string name="wallet_summary_credit">Будет зачислено</string>
+    <string name="wallet_summary_pay">К оплате</string>
+    <string name="wallet_success_title">Оплата принята</string>
+    <string name="wallet_success_description">Баланс пополнен. Если сумма ещё не появилась, обновите экран через минуту.</string>
+    <string name="wallet_success_refreshing">Обновляем баланс…</string>
+    <string name="wallet_auth_title">Нужен вход</string>
+    <string name="wallet_auth_description">Войдите в аккаунт, чтобы пополнить баланс.</string>
+    <string name="wallet_auth_button">Войти</string>
+    <string name="wallet_error_empty">Введите сумму пополнения</string>
+    <string name="wallet_error_min">Минимальная сумма — %1$s</string>
+    <string name="wallet_error_max">Максимальная сумма — %1$s</string>
+    <string name="wallet_error_too_small">Сумма меньше минимальной</string>
+    <string name="wallet_error_too_large">Сумма больше максимальной</string>
+    <string name="wallet_error_currency">Эта валюта не поддерживается</string>
+    <string name="wallet_error_unavailable">Оплата временно недоступна</string>
+    <string name="wallet_error_auth">Войдите в аккаунт, чтобы пополнить баланс</string>
+    <string name="wallet_error_generic">Не удалось создать платёж. Попробуйте ещё раз.</string>
+    <string name="wallet_error_save_currency">Не удалось сохранить валюту</string>
+
+    <string name="payment_title_crystal">Akinorev Crystal</string>
+    <string name="payment_title_topup">Пополнение кошелька</string>
+    <string name="payment_loading">Загрузка…</string>
+    <string name="payment_load_error">Не удалось загрузить страницу оплаты</string>
+    <string name="payment_retry">Повторить</string>
+    <string name="payment_verifying_title">Проверяем оплату…</string>
+    <string name="payment_verifying_description">Это займёт несколько секунд</string>
+    <string name="payment_success_title">Оплата прошла</string>
+    <string name="payment_success_description">Спасибо! Оплата подтверждена.</string>
+    <string name="payment_canceled_title">Платёж отменён</string>
+    <string name="payment_canceled_description">Деньги не списаны. Можно попробовать снова.</string>
+    <string name="payment_pending_title">Оплата обрабатывается</string>
+    <string name="payment_pending_description">Баланс и подписка обновятся, как только платёж подтвердится.</string>
+    <string name="payment_done">Готово</string>
+    <string name="payment_close">Закрыть</string>
 </resources>
 
 

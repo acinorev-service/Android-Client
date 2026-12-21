@@ -13,7 +13,10 @@ import ru.fet1sov.akinorev.model.LegalInfoDestination
 import ru.fet1sov.akinorev.model.MessagesDestination
 import ru.fet1sov.akinorev.model.NotificationsDestination
 import ru.fet1sov.akinorev.model.ProfileDestination
+import ru.fet1sov.akinorev.model.PaymentDestination
+import ru.fet1sov.akinorev.model.PaymentLaunch
 import ru.fet1sov.akinorev.model.SettingsDestination
+import ru.fet1sov.akinorev.model.WalletDestination
 
 class MenuNavigationActions(
     private val navController: NavController,
@@ -22,6 +25,7 @@ class MenuNavigationActions(
     fun open(entry: MenuEntry) {
         when (entry) {
             MenuEntry.Messages -> navigationActions.navigateToTopLevelDestination(MessagesDestination)
+            MenuEntry.Wallet -> navController.navigate(WalletDestination)
             MenuEntry.Games -> navigationActions.navigateToTopLevelDestination(GamesDestination)
             MenuEntry.Notifications -> navController.navigate(NotificationsDestination)
             MenuEntry.Community -> navController.navigate(CommunityDestination)
@@ -43,6 +47,16 @@ class MenuNavigationActions(
 
     fun closeEmojiCreate() {
         navController.popBackStack()
+    }
+
+    fun openPayment(payment: PaymentLaunch) {
+        navController.navigate(
+            PaymentDestination(
+                paymentId = payment.paymentId,
+                confirmationUrl = payment.confirmationUrl,
+                kind = payment.kind.routeValue,
+            ),
+        )
     }
 }
 

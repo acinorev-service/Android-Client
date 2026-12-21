@@ -10,12 +10,18 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ru.fet1sov.akinorev.AcinorevApplication
 import ru.fet1sov.akinorev.data.auth.AuthRepository
 import ru.fet1sov.akinorev.data.auth.SessionState
+import ru.fet1sov.akinorev.data.payments.PaymentRepository
+import ru.fet1sov.akinorev.data.payments.toPaymentErrorKind
 import ru.fet1sov.akinorev.data.remote.AuthError
 import ru.fet1sov.akinorev.data.remote.AuthResult
+import ru.fet1sov.akinorev.model.PaymentErrorKind
+import ru.fet1sov.akinorev.model.PaymentKind
+import ru.fet1sov.akinorev.model.PaymentLaunch
 import ru.fet1sov.akinorev.model.QrSession
 import ru.fet1sov.akinorev.model.UserProfileSummary
 import ru.fet1sov.akinorev.model.toProfileSummary
@@ -57,6 +63,9 @@ data class MenuUiState(
     val isLoggingOut: Boolean = false,
     val groups: List<MenuGroupUi> = emptyList(),
     val qr: QrLoginUiState = QrLoginUiState(),
+    val isCreatingCrystalPayment: Boolean = false,
+    val crystalPayment: PaymentLaunch? = null,
+    val crystalError: PaymentErrorKind? = null,
 ) {
     val isAuthenticated: Boolean
         get() = profile != null
@@ -68,17 +77,26 @@ data class MenuUiState(
         get() = groups.flatMap(MenuGroupUi::entries)
 }
 
+private data class CrystalPaymentState(
+    val isLoading: Boolean = false,
+    val payment: PaymentLaunch? = null,
+    val error: PaymentErrorKind? = null,
+)
+
 class MenuViewModel(
     private val repository: AuthRepository,
+    private val paymentRepository: PaymentRepository,
 ) : ViewModel() {
     private val loggingOut = MutableStateFlow(false)
     private val qrState = MutableStateFlow(QrLoginUiState())
+    private val crystalPaymentState = MutableStateFlow(CrystalPaymentState())
 
     val uiState: StateFlow<MenuUiState> = combine(
         repository.session,
         loggingOut,
         qrState,
-    ) { state, isLoggingOut, qr ->
+        crystalPaymentState,
+    ) { state, isLoggingOut, qr, crystalPayment ->
         val authenticated = state is SessionState.Authorized
         MenuUiState(
             isAuthPending = state is SessionState.Loading,
@@ -86,6 +104,9 @@ class MenuViewModel(
             isLoggingOut = isLoggingOut,
             groups = buildMenuGroups(authenticated),
             qr = qr,
+            isCreatingCrystalPayment = crystalPayment.isLoading,
+            crystalPayment = crystalPayment.payment,
+            crystalError = crystalPayment.error,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -108,6 +129,34 @@ class MenuViewModel(
             repository.logout()
             loggingOut.value = false
         }
+    }
+
+    fun startCrystalPayment() {
+        if (crystalPaymentState.value.isLoading) return
+        crystalPaymentState.value = CrystalPaymentState(isLoading = true)
+        viewModelScope.launch {
+            when (val result = paymentRepository.createCrystalPayment()) {
+                is AuthResult.Success -> crystalPaymentState.value = CrystalPaymentState(
+                    payment = PaymentLaunch(
+                        paymentId = result.value.paymentId,
+                        confirmationUrl = result.value.confirmationUrl,
+                        kind = PaymentKind.Crystal,
+                    ),
+                )
+
+                is AuthResult.Failure -> crystalPaymentState.value = CrystalPaymentState(
+                    error = result.error.toPaymentErrorKind(),
+                )
+            }
+        }
+    }
+
+    fun onCrystalPaymentLaunched() {
+        crystalPaymentState.update { it.copy(payment = null) }
+    }
+
+    fun clearCrystalPaymentError() {
+        crystalPaymentState.update { it.copy(error = null) }
     }
 
     fun openQrScanner() {
@@ -211,7 +260,10 @@ class MenuViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val application = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as AcinorevApplication
-                MenuViewModel(application.container.authRepository)
+                MenuViewModel(
+                    repository = application.container.authRepository,
+                    paymentRepository = application.container.paymentRepository,
+                )
             }
         }
     }

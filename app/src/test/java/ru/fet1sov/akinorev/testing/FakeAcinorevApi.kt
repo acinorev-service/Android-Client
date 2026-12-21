@@ -10,7 +10,10 @@ import ru.fet1sov.akinorev.data.remote.dto.BlockPayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.CatalogAuthorDto
 import ru.fet1sov.akinorev.data.remote.dto.CommentLikePayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.CreateCommentRequest
+import ru.fet1sov.akinorev.data.remote.dto.CreatedPaymentDto
 import ru.fet1sov.akinorev.data.remote.dto.CreatePostRequest
+import ru.fet1sov.akinorev.data.remote.dto.PaymentStatusDto
+import ru.fet1sov.akinorev.data.remote.dto.TopUpRequest
 import ru.fet1sov.akinorev.data.remote.dto.FollowPayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.PostCommentPayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.PostCommentsPayloadDto
@@ -125,6 +128,10 @@ class FakeAcinorevApi : AcinorevApi {
     var onEquipBadge: suspend (String, EquipBadgeRequest) -> Response<ApiEnvelope<EquipPayloadDto>> = { _, _ -> error(404) }
     var onUnequipBadge: suspend (String) -> Response<ApiEnvelope<EquipPayloadDto>> = { error(404) }
     var onReorderBadges: suspend (ReorderBadgesRequest) -> Response<Unit> = { error(404) }
+    var onCreateCrystalPayment: suspend () -> Response<ApiEnvelope<CreatedPaymentDto>> = { error(404) }
+    var onCreateTopUpPayment: suspend (TopUpRequest) -> Response<ApiEnvelope<CreatedPaymentDto>> =
+        { error(404) }
+    var onGetPayment: suspend (String) -> Response<ApiEnvelope<PaymentStatusDto>> = { error(404) }
     var onGetEmojiByName: suspend (String) -> Response<ApiEnvelope<EmojiPayloadDto>> = { error(404) }
     var onUpdateProfile: suspend (UpdateProfileRequest) -> Response<ApiEnvelope<ProfilePayloadDto>> = { error(404) }
     var onUpdateLocale: suspend (UpdateLocaleRequest) -> Response<ApiEnvelope<LocaleDto>> = { error(404) }
@@ -620,6 +627,15 @@ class FakeAcinorevApi : AcinorevApi {
 
     override suspend fun reorderBadges(body: ReorderBadgesRequest): Response<Unit> =
         onReorderBadges(body)
+
+    override suspend fun createCrystalPayment(): Response<ApiEnvelope<CreatedPaymentDto>> =
+        onCreateCrystalPayment()
+
+    override suspend fun createTopUpPayment(body: TopUpRequest): Response<ApiEnvelope<CreatedPaymentDto>> =
+        onCreateTopUpPayment(body)
+
+    override suspend fun getPayment(id: String): Response<ApiEnvelope<PaymentStatusDto>> =
+        onGetPayment(id)
 }
 
 object ApiFixtures {

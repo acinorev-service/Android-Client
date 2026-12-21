@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -60,7 +61,6 @@ import ru.fet1sov.akinorev.ui.format.parseAmountInput
 import ru.fet1sov.akinorev.ui.format.quickTopUpAmounts
 import ru.fet1sov.akinorev.ui.icons.AppIcon
 import ru.fet1sov.akinorev.ui.icons.AppIconKind
-import ru.fet1sov.akinorev.ui.navigation.NavigationBarContentPadding
 import ru.fet1sov.akinorev.ui.navigation.NavigationPalette
 import ru.fet1sov.akinorev.ui.navigation.navigationPalette
 import ru.fet1sov.akinorev.ui.theme.ErrorRed
@@ -86,36 +86,38 @@ fun WalletScreen(
         viewModel.onPaymentLaunched()
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(bottom = NavigationBarContentPadding),
-    ) {
-        WalletHeader(palette = palette, onBack = onBack)
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .navigationBarsPadding(),
+        ) {
+            WalletHeader(palette = palette, onBack = onBack)
 
-        when {
-            uiState.isAuthPending -> WalletSkeleton(palette = palette)
+            when {
+                uiState.isAuthPending -> WalletSkeleton(palette = palette)
 
-            !uiState.isAuthenticated -> Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                UnauthorizedAccess(
-                    title = stringResource(R.string.wallet_auth_title),
-                    description = stringResource(R.string.wallet_auth_description),
-                    buttonLabel = stringResource(R.string.wallet_auth_button),
-                    icon = AppIconKind.Wallet,
-                    onAction = {},
-                    hideButton = true,
+                !uiState.isAuthenticated -> Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    UnauthorizedAccess(
+                        title = stringResource(R.string.wallet_auth_title),
+                        description = stringResource(R.string.wallet_auth_description),
+                        buttonLabel = stringResource(R.string.wallet_auth_button),
+                        icon = AppIconKind.Wallet,
+                        onAction = {},
+                        hideButton = true,
+                    )
+                }
+
+                else -> WalletContent(
+                    uiState = uiState,
+                    palette = palette,
+                    viewModel = viewModel,
                 )
             }
-
-            else -> WalletContent(
-                uiState = uiState,
-                palette = palette,
-                viewModel = viewModel,
-            )
         }
     }
 }
@@ -188,6 +190,7 @@ private fun WalletContent(
     uiState: WalletUiState,
     palette: NavigationPalette,
     viewModel: WalletViewModel,
+    modifier: Modifier = Modifier,
 ) {
     val currency = uiState.currency
     val parsedAmount = parseAmountInput(uiState.amountInput)
@@ -200,8 +203,8 @@ private fun WalletContent(
     val quickAmounts = quickTopUpAmounts(currency)
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = modifier
+            .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -468,7 +471,7 @@ private fun WalletContent(
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 

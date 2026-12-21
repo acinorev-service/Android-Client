@@ -21,10 +21,12 @@ import ru.fet1sov.akinorev.model.LegalTermsDestination
 import ru.fet1sov.akinorev.model.MenuDestination
 import ru.fet1sov.akinorev.model.MessagesDestination
 import ru.fet1sov.akinorev.model.NotificationsDestination
+import ru.fet1sov.akinorev.model.PaymentDestination
 import ru.fet1sov.akinorev.model.PlayDestination
 import ru.fet1sov.akinorev.model.ProfileDestination
 import ru.fet1sov.akinorev.model.SettingsDestination
 import ru.fet1sov.akinorev.model.TopLevelDestination
+import ru.fet1sov.akinorev.model.WalletDestination
 
 fun NavDestination.toTopLevelDestination(): TopLevelDestination? = when {
     hasRoute<HomeDestination>() -> HomeDestination
@@ -34,6 +36,8 @@ fun NavDestination.toTopLevelDestination(): TopLevelDestination? = when {
     hasRoute<GamesDestination>() -> GamesDestination
     hasRoute<PlayDestination>() -> null
     hasRoute<ChatDestination>() -> null
+    hasRoute<WalletDestination>() -> null
+    hasRoute<PaymentDestination>() -> null
     hasRoute<NotificationsDestination>() -> MenuDestination
     hasRoute<CommunityDestination>() -> MenuDestination
     hasRoute<EmojisDestination>() -> MenuDestination

@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,6 +49,7 @@ import ru.fet1sov.akinorev.feature.profile.ComposerImageUi
 import ru.fet1sov.akinorev.feature.profile.ProfileUiState
 import ru.fet1sov.akinorev.feature.profile.ReportDialogUiState
 import ru.fet1sov.akinorev.feature.profile.RepostDialogUiState
+import ru.fet1sov.akinorev.feature.profile.components.chatRequestErrorText
 import ru.fet1sov.akinorev.feature.profile.components.postActionErrorText
 import ru.fet1sov.akinorev.ui.components.StyledName
 import ru.fet1sov.akinorev.ui.components.UserAvatar
@@ -73,6 +76,9 @@ fun ProfileDialogs(
     onReportReasonChange: (String) -> Unit,
     onReportCommentChange: (String) -> Unit,
     onSubmitReport: () -> Unit,
+    onChatGreetingChange: (String) -> Unit,
+    onSubmitChatRequest: () -> Unit,
+    onDismissChatRequest: () -> Unit,
 ) {
     if (uiState.pendingDeletePostId != null) {
         DeletePostDialog(
@@ -111,6 +117,186 @@ fun ProfileDialogs(
             onCommentChange = onReportCommentChange,
             onSubmit = onSubmitReport,
         )
+    }
+
+    if (uiState.chatRequest.isOpen) {
+        ChatRequestDialog(
+            uiState = uiState,
+            onGreetingChange = onChatGreetingChange,
+            onSubmit = onSubmitChatRequest,
+            onDismiss = onDismissChatRequest,
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ChatRequestDialog(
+    uiState: ProfileUiState,
+    onGreetingChange: (String) -> Unit,
+    onSubmit: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val palette = navigationPalette()
+    val profile = uiState.profile
+    val request = uiState.chatRequest
+    val displayName = profile?.username ?: uiState.username
+    val username = displayName
+
+    ProfileDialogCard(
+        title = stringResource(R.string.community_chat_request_title),
+        onDismiss = onDismiss,
+        dismissEnabled = !request.isSending,
+    ) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.community_chat_request_message_prefix),
+                color = palette.textPrimary,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(horizontal = 2.dp),
+            ) {
+                if (profile != null) {
+                    UserAvatar(
+                        avatar = profile.avatarPath,
+                        userId = profile.id,
+                        username = username,
+                        size = 20.dp,
+                        isSubscribed = profile.isSubscribed,
+                        showSubscriptionBadge = false,
+                        shape = RoundedCornerShape(4.dp),
+                    )
+                }
+                StyledName(
+                    text = displayName,
+                    nameColor = if (profile?.isSubscribed == true) profile.nameColor else "",
+                    nameAnimation = if (profile?.isSubscribed == true) profile.nameAnimation else "",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fallbackColor = palette.textPrimary,
+                    maxLines = 1,
+                )
+            }
+            Text(
+                text = stringResource(R.string.community_chat_request_message_suffix),
+                color = palette.textPrimary,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+            )
+        }
+
+        Text(
+            text = stringResource(R.string.community_chat_request_message_label),
+            color = palette.textPrimary,
+            fontSize = 14.sp,
+        )
+
+        OutlinedTextField(
+            value = request.greeting,
+            onValueChange = onGreetingChange,
+            modifier = Modifier.fillMaxWidth(),
+            minLines = 3,
+            maxLines = 5,
+            enabled = !request.isSending,
+            placeholder = {
+                Text(
+                    text = stringResource(R.string.community_chat_request_placeholder),
+                    color = palette.textMuted,
+                    fontSize = 12.sp,
+                )
+            },
+            textStyle = TextStyle(
+                color = palette.textPrimary,
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+            ),
+            shape = RoundedCornerShape(10.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = palette.textMuted,
+                unfocusedBorderColor = palette.barBorder,
+                focusedContainerColor = palette.screen,
+                unfocusedContainerColor = palette.screen,
+                cursorColor = palette.textPrimary,
+                focusedTextColor = palette.textPrimary,
+                unfocusedTextColor = palette.textPrimary,
+            ),
+        )
+
+        Text(
+            text = stringResource(R.string.community_chat_request_hint),
+            color = palette.textPrimary.copy(alpha = 0.8f),
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+        )
+
+        request.error?.let { error ->
+            Text(
+                text = chatRequestErrorText(error),
+                color = DangerColor,
+                fontSize = 13.sp,
+            )
+        }
+
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Surface(
+                onClick = onSubmit,
+                enabled = !request.isSending,
+                shape = RoundedCornerShape(10.dp),
+                color = palette.idleContent,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (request.isSending) {
+                                R.string.community_chat_request_sending
+                            } else {
+                                R.string.community_chat_request_confirm
+                            },
+                        ),
+                        color = palette.bar,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+            Surface(
+                onClick = onDismiss,
+                enabled = !request.isSending,
+                shape = RoundedCornerShape(10.dp),
+                color = Color.Transparent,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.community_chat_request_cancel),
+                        color = palette.textPrimary,
+                        fontSize = 14.sp,
+                    )
+                }
+            }
+        }
     }
 }
 

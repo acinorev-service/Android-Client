@@ -23,7 +23,18 @@ enum class ProfileActionError {
     NotFound,
     RateLimited,
     Banned,
+    ChatMessageFailed,
     Generic,
+}
+
+enum class ChatRequestError {
+    BadRequest,
+    Unauthorized,
+    Forbidden,
+    UserNotFound,
+    RateLimited,
+    MessageFailed,
+    Unknown,
 }
 
 enum class ProfileEditError {
@@ -102,6 +113,19 @@ data class ReportDialogUiState(
         get() = reason.isNotBlank() && !isSubmitting
 }
 
+data class ChatRequestDialogUiState(
+    val isOpen: Boolean = false,
+    val greeting: String = "",
+    val isSending: Boolean = false,
+    val error: ChatRequestError? = null,
+)
+
+enum class ChatRequestAction {
+    None,
+    OpenDialog,
+    OpenIncoming,
+}
+
 data class ProfileEditUiState(
     val isActive: Boolean = false,
     val username: String = "",
@@ -149,6 +173,10 @@ data class ProfileUiState(
     val postError: PostActionError? = null,
     val reportedPostIds: Set<String> = emptySet(),
     val renamedTo: String? = null,
+    val isChatStateLoaded: Boolean = false,
+    val chatConversation: Pair<String, String>? = null,
+    val chatRequest: ChatRequestDialogUiState = ChatRequestDialogUiState(),
+    val chatAction: ChatRequestAction = ChatRequestAction.None,
 ) {
     val displayUsername: String
         get() = profile?.username ?: username
@@ -166,4 +194,33 @@ data class ProfileUiState(
 
     val isNotFound: Boolean
         get() = loadError == ProfileLoadError.NotFound
+
+    val hasActiveChat: Boolean
+        get() = chatConversation?.second == "active"
+
+    val isChatRequestWaiting: Boolean
+        get() = chatConversation?.second == "pending" && !isChatRequestIncoming
+
+    val isChatRequestIncoming: Boolean
+        get() = chatConversation?.second == "pending_incoming"
+
+    val chatRequestTitle: ChatRequestTitle
+        get() = when {
+            isChatRequestWaiting -> ChatRequestTitle.Waiting
+            isChatRequestIncoming -> ChatRequestTitle.Incoming
+            else -> ChatRequestTitle.Title
+        }
+
+    val canRequestChat: Boolean
+        get() = isChatStateLoaded &&
+            isAuthenticated &&
+            !isSelf &&
+            !isBlocked &&
+            !hasActiveChat
+}
+
+enum class ChatRequestTitle {
+    Title,
+    Waiting,
+    Incoming,
 }

@@ -13,6 +13,10 @@ import ru.fet1sov.akinorev.MainDispatcherRule
 import ru.fet1sov.akinorev.data.community.PostsPageSize
 import ru.fet1sov.akinorev.data.remote.AuthError
 import ru.fet1sov.akinorev.data.remote.AuthResult
+import ru.fet1sov.akinorev.model.Conversation
+import ru.fet1sov.akinorev.model.ConversationBlockState
+import ru.fet1sov.akinorev.model.ConversationKind
+import ru.fet1sov.akinorev.model.ConversationStatus
 import ru.fet1sov.akinorev.model.FollowResult
 import ru.fet1sov.akinorev.model.PostLikeResult
 import ru.fet1sov.akinorev.model.PostsPage
@@ -20,6 +24,7 @@ import ru.fet1sov.akinorev.model.ProfileRelation
 import ru.fet1sov.akinorev.testing.FakeAuthRepository
 import ru.fet1sov.akinorev.testing.FakeCommunityRepository
 import ru.fet1sov.akinorev.testing.FakeEmojisRepository
+import ru.fet1sov.akinorev.testing.FakeMessengerSession
 import ru.fet1sov.akinorev.testing.FakeRealtimeSocket
 import ru.fet1sov.akinorev.testing.authorizedSession
 import ru.fet1sov.akinorev.testing.authorizedUser
@@ -33,6 +38,7 @@ class ProfileViewModelTest {
     private val auth = FakeAuthRepository(authorizedSession(authorizedUser()))
     private val emojis = FakeEmojisRepository()
     private val realtime = FakeRealtimeSocket()
+    private val messenger = FakeMessengerSession()
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule(mainDispatcher)
@@ -43,7 +49,33 @@ class ProfileViewModelTest {
         authRepository = auth,
         emojisRepository = emojis,
         realtimeSocket = realtime,
+        messengerSession = messenger,
         languageTagProvider = { "ru" },
+    )
+
+    private fun conversation(
+        id: String = "chat-1",
+        peer: String = "other",
+        status: ConversationStatus = ConversationStatus.Pending,
+        incoming: Boolean = false,
+    ) = Conversation(
+        id = id,
+        peerUserId = "u-$peer",
+        peerUsername = peer,
+        peerAvatar = "",
+        peerDhPubKey = "",
+        peerLastSeenMillis = null,
+        peerLastSeenDevice = "",
+        peerIsSubscribed = false,
+        peerNameColor = "",
+        peerNameAnimation = "",
+        status = status,
+        lastAtMillis = 1_000L,
+        unread = 0,
+        requesterId = "u-1",
+        isIncoming = incoming,
+        blockState = ConversationBlockState.None,
+        kind = ConversationKind.Dm,
     )
 
     @Test
@@ -443,5 +475,126 @@ class ProfileViewModelTest {
         assertTrue(state.isBlocked)
         assertTrue(state.posts.isEmpty())
         assertFalse(state.isOnline)
+    }
+
+    @Test
+    fun chatRequest_submitsGreetingAndShowsWaitingState() = runTest(mainDispatcher) {
+        community.profileResult = AuthResult.Success(
+            fakeCommunityProfile(id = "user-2", username = "other"),
+        )
+        community.relationResult = AuthResult.Success(
+            ProfileRelation(isSelf = false, isFollowing = false, isBlocked = false, blockedMe = false),
+        )
+        messenger.requestResult = conversation(id = "chat-1")
+
+        val viewModel = viewModel("other")
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.canRequestChat)
+        viewModel.onChatRequestButton()
+        assertTrue(viewModel.uiState.value.chatRequest.isOpen)
+
+        viewModel.onGreetingChange("Привет")
+        viewModel.submitChatRequest()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals("Привет", messenger.lastSentText)
+        assertFalse(state.chatRequest.isOpen)
+        assertEquals("chat-1" to "pending", state.chatConversation)
+        assertTrue(state.isChatRequestWaiting)
+        assertTrue(state.canRequestChat)
+    }
+
+    @Test
+    fun chatRequest_incomingRequestOpensConversationAction() = runTest(mainDispatcher) {
+        community.profileResult = AuthResult.Success(
+            fakeCommunityProfile(id = "user-2", username = "other"),
+        )
+        community.relationResult = AuthResult.Success(
+            ProfileRelation(isSelf = false, isFollowing = false, isBlocked = false, blockedMe = false),
+        )
+        messenger.conversations.value = listOf(
+            conversation(id = "chat-2", status = ConversationStatus.Pending, incoming = true),
+        )
+
+        val viewModel = viewModel("other")
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertTrue(state.isChatRequestIncoming)
+        assertTrue(state.canRequestChat)
+
+        viewModel.onChatRequestButton()
+        assertEquals(ChatRequestAction.OpenIncoming, viewModel.uiState.value.chatAction)
+        viewModel.onChatActionHandled()
+        assertEquals(ChatRequestAction.None, viewModel.uiState.value.chatAction)
+    }
+
+    @Test
+    fun chatRequest_activeChatHidesRequestButton() = runTest(mainDispatcher) {
+        community.profileResult = AuthResult.Success(
+            fakeCommunityProfile(id = "user-2", username = "other"),
+        )
+        community.relationResult = AuthResult.Success(
+            ProfileRelation(isSelf = false, isFollowing = false, isBlocked = false, blockedMe = false),
+        )
+        messenger.conversations.value = listOf(
+            conversation(id = "chat-3", status = ConversationStatus.Active),
+        )
+
+        val viewModel = viewModel("other")
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertTrue(state.hasActiveChat)
+        assertFalse(state.canRequestChat)
+    }
+
+    @Test
+    fun chatRequest_errorKeepsDialogOpen() = runTest(mainDispatcher) {
+        community.profileResult = AuthResult.Success(
+            fakeCommunityProfile(id = "user-2", username = "other"),
+        )
+        community.relationResult = AuthResult.Success(
+            ProfileRelation(isSelf = false, isFollowing = false, isBlocked = false, blockedMe = false),
+        )
+        messenger.requestResult = null
+        messenger.lastError.value = "rate_limited"
+
+        val viewModel = viewModel("other")
+        advanceUntilIdle()
+        viewModel.onChatRequestButton()
+        viewModel.submitChatRequest()
+        advanceUntilIdle()
+
+        val request = viewModel.uiState.value.chatRequest
+        assertTrue(request.isOpen)
+        assertFalse(request.isSending)
+        assertEquals(ChatRequestError.RateLimited, request.error)
+    }
+
+    @Test
+    fun chatRequest_greetingFailureShowsActionError() = runTest(mainDispatcher) {
+        community.profileResult = AuthResult.Success(
+            fakeCommunityProfile(id = "user-2", username = "other"),
+        )
+        community.relationResult = AuthResult.Success(
+            ProfileRelation(isSelf = false, isFollowing = false, isBlocked = false, blockedMe = false),
+        )
+        messenger.requestResult = conversation(id = "chat-4")
+        messenger.sendResult = false
+
+        val viewModel = viewModel("other")
+        advanceUntilIdle()
+        viewModel.onChatRequestButton()
+        viewModel.onGreetingChange("Привет")
+        viewModel.submitChatRequest()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertFalse(state.chatRequest.isOpen)
+        assertEquals(ProfileActionError.ChatMessageFailed, state.actionError)
+        assertEquals("chat-4" to "pending", state.chatConversation)
     }
 }

@@ -529,7 +529,25 @@
     <string name="community_feed_loading_more">Loading…</string>
     <string name="community_feed_end">That\'s all the posts</string>
 
-    <string name="community_comments_title">Comments</string>
+    <string name="community_chat_request_title">Message request</string>
+<string name="community_chat_request_incoming">Incoming message request</string>
+<string name="community_chat_request_sent_waiting">Request sent, waiting for reply</string>
+<string name="community_chat_request_message_prefix">Send a message request to</string>
+<string name="community_chat_request_message_suffix">"? They will be able to accept it and reply to you."</string>
+<string name="community_chat_request_message_label">Greeting message</string>
+<string name="community_chat_request_placeholder">Say a few words...</string>
+<string name="community_chat_request_hint">Optional. Until the request is accepted you can send only one message.</string>
+<string name="community_chat_request_confirm">Send</string>
+<string name="community_chat_request_sending">Sending...</string>
+<string name="community_chat_request_cancel">Cancel</string>
+<string name="community_chat_request_error_bad_request">Could not send the request</string>
+<string name="community_chat_request_error_unauthorized">Please log in first</string>
+<string name="community_chat_request_error_forbidden">You cannot send a request to this user</string>
+<string name="community_chat_request_error_user_not_found">User not found</string>
+<string name="community_chat_request_error_rate_limited">Too many requests. Slow down</string>
+<string name="community_chat_request_error_message_failed">The request was sent, but the message could not be delivered</string>
+<string name="community_chat_request_error_unknown">Could not send the request. Try again later</string>
+<string name="community_comments_title">Comments</string>
     <string name="community_comments_empty">No comments yet</string>
     <string name="community_comments_loading">Loading comments…</string>
     <string name="community_comments_write">Write a comment</string>

@@ -534,7 +534,25 @@
     <string name="community_feed_loading_more">Загружаем…</string>
     <string name="community_feed_end">Это все посты</string>
 
-    <string name="community_comments_title">Комментарии</string>
+    <string name="community_chat_request_title">Запрос на переписку</string>
+<string name="community_chat_request_incoming">Входящий запрос на переписку</string>
+<string name="community_chat_request_sent_waiting">Запрос отправлен, ждём ответа</string>
+<string name="community_chat_request_message_prefix">Отправить</string>
+<string name="community_chat_request_message_suffix">запрос на переписку? Собеседник сможет принять его и ответить вам.</string>
+<string name="community_chat_request_message_label">Приветственное сообщение</string>
+<string name="community_chat_request_placeholder">Напишите пару слов...</string>
+<string name="community_chat_request_hint">Необязательно. Пока запрос не принят, отправить можно только одно сообщение.</string>
+<string name="community_chat_request_confirm">Отправить</string>
+<string name="community_chat_request_sending">Отправляем...</string>
+<string name="community_chat_request_cancel">Отмена</string>
+<string name="community_chat_request_error_bad_request">Не удалось отправить запрос</string>
+<string name="community_chat_request_error_unauthorized">Нужно войти в аккаунт</string>
+<string name="community_chat_request_error_forbidden">Отправить запрос этому пользователю нельзя</string>
+<string name="community_chat_request_error_user_not_found">Пользователь не найден</string>
+<string name="community_chat_request_error_rate_limited">Слишком много запросов. Подождите немного</string>
+<string name="community_chat_request_error_message_failed">Запрос отправлен, но сообщение доставить не удалось</string>
+<string name="community_chat_request_error_unknown">Не удалось отправить запрос. Попробуйте позже</string>
+<string name="community_comments_title">Комментарии</string>
     <string name="community_comments_empty">Комментариев пока нет</string>
     <string name="community_comments_loading">Загружаем комментарии…</string>
     <string name="community_comments_write">Написать комментарий</string>

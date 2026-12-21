@@ -89,6 +89,7 @@ fun ProfileScreen(
     onOpenProfile: (String) -> Unit,
     onProfileRenamed: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenChat: (String) -> Unit = {},
     viewModel: ProfileViewModel = viewModel(factory = ProfileViewModel.factory(username)),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -115,6 +116,14 @@ fun ProfileScreen(
         val renamed = uiState.renamedTo ?: return@LaunchedEffect
         onProfileRenamed(renamed)
         viewModel.onRenameHandled()
+    }
+
+    LaunchedEffect(uiState.chatAction) {
+        if (uiState.chatAction == ChatRequestAction.OpenIncoming) {
+            val conversationId = uiState.chatConversation?.first
+            viewModel.onChatActionHandled()
+            if (!conversationId.isNullOrBlank()) onOpenChat(conversationId)
+        }
     }
 
     LaunchedEffect(listState) {
@@ -213,6 +222,7 @@ fun ProfileScreen(
                 onCancelEdit = viewModel::cancelEditingProfile,
                 onFollow = viewModel::toggleFollow,
                 onBlock = viewModel::toggleBlock,
+                onChatRequest = viewModel::onChatRequestButton,
                 onRetryPosts = viewModel::refresh,
                 onLoadMore = viewModel::loadMorePosts,
                 onRetryLoadMore = viewModel::retryLoadMore,
@@ -254,6 +264,9 @@ fun ProfileScreen(
             onReportReasonChange = viewModel::onReportReasonChange,
             onReportCommentChange = viewModel::onReportCommentChange,
             onSubmitReport = viewModel::submitReport,
+            onChatGreetingChange = viewModel::onGreetingChange,
+            onSubmitChatRequest = viewModel::submitChatRequest,
+            onDismissChatRequest = viewModel::dismissChatRequest,
         )
 
         if (emojiPickerOpen) {
@@ -313,6 +326,7 @@ private fun ProfileContent(
     onCancelEdit: () -> Unit,
     onFollow: () -> Unit,
     onBlock: () -> Unit,
+    onChatRequest: () -> Unit,
     onRetryPosts: () -> Unit,
     onLoadMore: () -> Unit,
     onRetryLoadMore: () -> Unit,
@@ -373,6 +387,7 @@ private fun ProfileContent(
                             palette = palette,
                             onFollow = onFollow,
                             onBlock = onBlock,
+                            onChatRequest = onChatRequest,
                         )
                     }
 
@@ -503,6 +518,7 @@ private fun ProfileRelationActions(
     palette: NavigationPalette,
     onFollow: () -> Unit,
     onBlock: () -> Unit,
+    onChatRequest: () -> Unit,
 ) {
     val relation = uiState.relation
     val following = relation?.isFollowing == true
@@ -543,6 +559,30 @@ private fun ProfileRelationActions(
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                 )
+            }
+        }
+
+        if (uiState.canRequestChat) {
+            val waiting = uiState.isChatRequestWaiting
+            val chatTitle = stringResource(chatRequestTitleRes(uiState.chatRequestTitle))
+            Surface(
+                onClick = onChatRequest,
+                enabled = enabled && !waiting,
+                shape = CircleShape,
+                color = Color.Transparent,
+                modifier = Modifier.alpha(if (waiting) 0.5f else 1f),
+            ) {
+                Box(
+                    modifier = Modifier.size(44.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AppIcon(
+                        kind = AppIconKind.UserAdd,
+                        tint = palette.textPrimary,
+                        contentDescription = chatTitle,
+                        size = 24.dp,
+                    )
+                }
             }
         }
 
@@ -608,6 +648,12 @@ private fun LoadMoreFooter(
 
     LaunchedEffect(Unit) { onLoadMore() }
     Spacer(modifier = Modifier.height(24.dp))
+}
+
+private fun chatRequestTitleRes(title: ChatRequestTitle): Int = when (title) {
+    ChatRequestTitle.Title -> R.string.community_chat_request_title
+    ChatRequestTitle.Waiting -> R.string.community_chat_request_sent_waiting
+    ChatRequestTitle.Incoming -> R.string.community_chat_request_incoming
 }
 
 private val DangerColor = Color(0xFFE5484D)

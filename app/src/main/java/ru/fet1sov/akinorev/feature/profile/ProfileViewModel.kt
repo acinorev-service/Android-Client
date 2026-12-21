@@ -21,6 +21,7 @@ import ru.fet1sov.akinorev.data.community.ImageUploadResult
 import ru.fet1sov.akinorev.data.community.MaxPostImages
 import ru.fet1sov.akinorev.data.community.PostsPageSize
 import ru.fet1sov.akinorev.data.emojis.EmojisRepository
+import ru.fet1sov.akinorev.data.messages.MessengerSession
 import ru.fet1sov.akinorev.data.realtime.RealtimeSocket
 import ru.fet1sov.akinorev.data.realtime.parseFollowersEvent
 import ru.fet1sov.akinorev.data.realtime.parsePresenceEvent
@@ -31,6 +32,8 @@ import ru.fet1sov.akinorev.data.realtime.watchPresenceMessage
 import ru.fet1sov.akinorev.data.remote.AuthError
 import ru.fet1sov.akinorev.data.remote.AuthResult
 import ru.fet1sov.akinorev.model.CommunityPost
+import ru.fet1sov.akinorev.model.Conversation
+import ru.fet1sov.akinorev.model.ConversationStatus
 import ru.fet1sov.akinorev.model.PostImage
 import ru.fet1sov.akinorev.model.PostLocales
 import ru.fet1sov.akinorev.model.ProfileRelation
@@ -48,6 +51,7 @@ class ProfileViewModel(
     private val authRepository: AuthRepository,
     private val emojisRepository: EmojisRepository,
     private val realtimeSocket: RealtimeSocket,
+    private val messengerSession: MessengerSession,
     private val languageTagProvider: () -> String = { Locale.getDefault().language },
 ) : ViewModel() {
     private val mutableUiState = MutableStateFlow(
@@ -65,6 +69,7 @@ class ProfileViewModel(
     private var loadJob: Job? = null
     private var postsJob: Job? = null
     private var emojiJob: Job? = null
+    private var chatLoadJob: Job? = null
 
     private val viewedPostIds = mutableSetOf<String>()
     private val pendingLikes = mutableSetOf<String>()
@@ -75,6 +80,7 @@ class ProfileViewModel(
         observeSession()
         observeRealtime()
         observeCreatedPosts()
+        observeConversations()
         load(keepContent = false)
     }
 
@@ -215,6 +221,175 @@ class ProfileViewModel(
                     )
                 }
             }
+        }
+    }
+
+    fun onChatRequestButton() {
+        val state = mutableUiState.value
+        if (state.isChatRequestWaiting) return
+        if (state.isChatRequestIncoming || state.isActionPending) {
+            mutableUiState.update { it.copy(chatAction = ChatRequestAction.OpenIncoming) }
+            return
+        }
+        mutableUiState.update {
+            it.copy(
+                chatRequest = ChatRequestDialogUiState(isOpen = true),
+            )
+        }
+    }
+
+    fun onGreetingChange(value: String) {
+        mutableUiState.update { state ->
+            state.copy(
+                chatRequest = state.chatRequest.copy(
+                    greeting = value.take(ChatGreetingMaxLength),
+                    error = null,
+                ),
+            )
+        }
+    }
+
+    fun dismissChatRequest() {
+        if (mutableUiState.value.chatRequest.isSending) return
+        mutableUiState.update { it.copy(chatRequest = ChatRequestDialogUiState()) }
+    }
+
+    fun onChatActionHandled() {
+        mutableUiState.update { it.copy(chatAction = ChatRequestAction.None) }
+    }
+
+    fun submitChatRequest() {
+        val state = mutableUiState.value
+        if (state.chatRequest.isSending || !state.isAuthenticated) return
+        val username = profileUsername()
+        val greeting = state.chatRequest.greeting.trim().take(ChatGreetingMaxLength)
+        mutableUiState.update {
+            it.copy(chatRequest = it.chatRequest.copy(isSending = true, error = null))
+        }
+
+        viewModelScope.launch {
+            val conversation = requestConversationSafely(username)
+            if (conversation == null) {
+                mutableUiState.update {
+                    it.copy(
+                        chatRequest = it.chatRequest.copy(
+                            isSending = false,
+                            error = lastChatRequestError ?: ChatRequestError.Unknown,
+                        ),
+                    )
+                }
+                return@launch
+            }
+
+            var greetingFailed = false
+            if (greeting.isNotBlank()) {
+                greetingFailed = runCatching {
+                    messengerSession.sendMessage(conversation.id, greeting)
+                }.getOrDefault(false).not()
+            }
+
+            mutableUiState.update {
+                it.copy(
+                    chatRequest = ChatRequestDialogUiState(),
+                    actionError = if (greetingFailed) ProfileActionError.ChatMessageFailed else it.actionError,
+                )
+            }
+            applyConversation(username, conversation)
+        }
+    }
+
+    private var lastChatRequestError: ChatRequestError? = null
+
+    private suspend fun requestConversationSafely(username: String): Conversation? {
+        lastChatRequestError = null
+        val result = runCatching {
+            messengerSession.requestConversation(username)
+        }
+        val conversation = result.getOrNull()
+        if (conversation == null) {
+            val code = messengerSession.lastError.value
+            lastChatRequestError = mapChatRequestError(code)
+        }
+        return conversation
+    }
+
+    private fun mapChatRequestError(code: String?): ChatRequestError {
+        val normalized = code.orEmpty().lowercase()
+        return when (normalized) {
+            "bad_request", "invalid_request" -> ChatRequestError.BadRequest
+            "unauthorized", "invalid_refresh" -> ChatRequestError.Unauthorized
+            "forbidden", "blocked", "user_self" -> ChatRequestError.Forbidden
+            "user_not_found", "not_found" -> ChatRequestError.UserNotFound
+            "rate_limited", "too_many_requests" -> ChatRequestError.RateLimited
+            else -> ChatRequestError.Unknown
+        }
+    }
+
+    private fun observeConversations() {
+        viewModelScope.launch {
+            messengerSession.conversations.collect {
+                refreshChatState()
+            }
+        }
+        viewModelScope.launch {
+            authRepository.session.collect { session ->
+                if (session is SessionState.Authorized) {
+                    loadChatState()
+                } else {
+                    mutableUiState.update {
+                        it.copy(isChatStateLoaded = false, chatConversation = null)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun loadChatState() {
+        val state = mutableUiState.value
+        val username = state.profile?.username ?: currentUsername
+        if (!isAuthenticated || state.isSelf || username.isBlank()) {
+            mutableUiState.update { it.copy(isChatStateLoaded = true, chatConversation = null) }
+            return
+        }
+        chatLoadJob?.cancel()
+        chatLoadJob = viewModelScope.launch {
+            runCatching { messengerSession.loadConversations() }
+            refreshChatState()
+            if (!mutableUiState.value.isChatStateLoaded) {
+                mutableUiState.update { it.copy(isChatStateLoaded = true) }
+            }
+        }
+    }
+
+    private fun refreshChatState() {
+        val state = mutableUiState.value
+        val username = (state.profile?.username ?: currentUsername).lowercase()
+        val conversation = messengerSession.conversations.value.firstOrNull { item ->
+            !item.isGroup && !item.isNotes && item.peerUsername.lowercase() == username
+        }
+        val marker = conversation?.let { chatConversationMarker(it) }
+        mutableUiState.update { current ->
+            current.copy(
+                isChatStateLoaded = true,
+                chatConversation = if (conversation == null) null else (conversation.id to marker.orEmpty()),
+            )
+        }
+    }
+
+    private fun chatConversationMarker(conversation: Conversation): String = when {
+        conversation.status == ConversationStatus.Active -> "active"
+        conversation.isIncoming -> "pending_incoming"
+        else -> "pending"
+    }
+
+    private fun applyConversation(username: String, conversation: Conversation) {
+        if (!profileUsername().equals(username, ignoreCase = true)) return
+        val marker = chatConversationMarker(conversation)
+        mutableUiState.update {
+            it.copy(
+                isChatStateLoaded = true,
+                chatConversation = conversation.id to marker,
+            )
         }
     }
 
@@ -993,6 +1168,11 @@ class ProfileViewModel(
                 hasMorePosts = if (keepContent) state.hasMorePosts else false,
             )
         }
+        if (!self && isAuthenticated) {
+            loadChatState()
+        } else {
+            mutableUiState.update { it.copy(isChatStateLoaded = true, chatConversation = null) }
+        }
 
         if (profile.isBlocked) {
             mutableUiState.update {
@@ -1107,6 +1287,9 @@ class ProfileViewModel(
                         loadRelation(profileUsername)
                     }
                     subscribePresence()
+                    if (!self && profileUsername != null) {
+                        loadChatState()
+                    }
                 }
             }
         }
@@ -1344,6 +1527,7 @@ class ProfileViewModel(
         private const val LinkMaxLength = 300
         private const val PostMaxLength = 4000
         private const val ReportCommentMaxLength = 500
+        private const val ChatGreetingMaxLength = 1000
         private const val DefaultNameColor = "#ffffff"
         private const val PresenceEventType = "presence"
         private const val FollowersEventType = "followers_update"
@@ -1361,6 +1545,7 @@ class ProfileViewModel(
                     authRepository = application.container.authRepository,
                     emojisRepository = application.container.emojisRepository,
                     realtimeSocket = application.container.realtimeSocket,
+                    messengerSession = application.container.messengerSession,
                 )
             }
         }

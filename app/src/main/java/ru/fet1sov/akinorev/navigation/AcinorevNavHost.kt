@@ -294,6 +294,9 @@ fun AcinorevNavHost(
                         launchSingleTop = true
                     }
                 },
+                onOpenChat = { conversationId ->
+                    navController.navigate(ChatDestination(conversationId = conversationId))
+                },
             )
         }
     }

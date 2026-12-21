@@ -64,6 +64,7 @@ enum class AppIconKind {
     Wrench,
     Pencil,
     GroupAdd,
+    UserAdd,
     Notes,
     Microphone,
     File,
@@ -121,6 +122,7 @@ private fun AppIconKind.toVector(): ImageVector? = when (this) {
     AppIconKind.Wrench -> AppIcons.Wrench
     AppIconKind.Pencil -> AppIcons.Pencil
     AppIconKind.GroupAdd -> AppIcons.GroupAdd
+    AppIconKind.UserAdd -> AppIcons.UserAdd
     AppIconKind.Notes -> AppIcons.Notes
     AppIconKind.Microphone -> AppIcons.Microphone
     AppIconKind.File -> AppIcons.File
@@ -480,6 +482,16 @@ object AppIcons {
         vector(
             viewport = 24f,
             GroupAddShape,
+        )
+    }
+
+    val UserAdd: ImageVector by lazy {
+        vector(
+            viewport = 24f,
+            UserAddHead,
+            UserAddPlusVertical,
+            UserAddPlusHorizontal,
+            UserAddBody,
         )
     }
 
@@ -1101,6 +1113,29 @@ private val PencilShape = VectorShape(
         "C0.797498 36.1087-0.110236 35.2002 0.00929512 34.1259L0.902264 26.0948L20.4421 6.55633Z" +
         "M35.0109 5.21617L30.7844 0.989685C29.466-0.328674 27.3278-0.328674 26.0095 0.989685" +
         "L22.0333 4.96586L31.0347 13.9673L35.0109 9.99109C36.3292 8.67203 36.3292 6.53453 35.0109 5.21617Z",
+)
+
+private val UserAddHead = VectorShape(
+    "M10 3C7.23858 3 5 5.23858 5 8C5 10.7614 7.23858 13 10 13" +
+        "C12.7614 13 15 10.7614 15 8C15 5.23858 12.7614 3 10 3Z",
+)
+
+private val UserAddPlusVertical = VectorShape(
+    "M19 10L19 16",
+    strokeWidth = 2f,
+)
+
+private val UserAddPlusHorizontal = VectorShape(
+    "M22 13L16 13",
+    strokeWidth = 2f,
+)
+
+private val UserAddBody = VectorShape(
+    "M17.1421 20.3825C17.6038 20.278 17.8806 19.7981 17.676 19.3713" +
+        "C17.1242 18.2203 16.2173 17.2088 15.0419 16.4465" +
+        "C13.5955 15.5085 11.8232 15 10 15C8.17681 15 6.40455 15.5085 4.95811 16.4465" +
+        "C3.78266 17.2088 2.87577 18.2202 2.32396 19.3713C2.11935 19.7981 2.39623 20.278 2.85786 20.3825" +
+        "C7.55976 21.4474 12.4402 21.4474 17.1421 20.3825Z",
 )
 
 private val GroupAddShape = VectorShape(

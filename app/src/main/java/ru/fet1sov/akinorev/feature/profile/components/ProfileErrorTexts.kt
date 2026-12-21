@@ -3,6 +3,7 @@ package ru.fet1sov.akinorev.feature.profile.components
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import ru.fet1sov.akinorev.R
+import ru.fet1sov.akinorev.feature.profile.ChatRequestError
 import ru.fet1sov.akinorev.feature.profile.PostActionError
 import ru.fet1sov.akinorev.feature.profile.ProfileActionError
 import ru.fet1sov.akinorev.feature.profile.ProfileEditError
@@ -27,7 +28,19 @@ fun profileActionErrorText(error: ProfileActionError): String = when (error) {
     ProfileActionError.NotFound -> stringResource(R.string.community_error_not_found)
     ProfileActionError.RateLimited -> stringResource(R.string.community_error_rate_limited)
     ProfileActionError.Banned -> stringResource(R.string.community_error_banned)
+    ProfileActionError.ChatMessageFailed -> stringResource(R.string.community_chat_request_error_message_failed)
     ProfileActionError.Generic -> stringResource(R.string.community_error_generic)
+}
+
+@Composable
+fun chatRequestErrorText(error: ChatRequestError): String = when (error) {
+    ChatRequestError.BadRequest -> stringResource(R.string.community_chat_request_error_bad_request)
+    ChatRequestError.Unauthorized -> stringResource(R.string.community_chat_request_error_unauthorized)
+    ChatRequestError.Forbidden -> stringResource(R.string.community_chat_request_error_forbidden)
+    ChatRequestError.UserNotFound -> stringResource(R.string.community_chat_request_error_user_not_found)
+    ChatRequestError.RateLimited -> stringResource(R.string.community_chat_request_error_rate_limited)
+    ChatRequestError.MessageFailed -> stringResource(R.string.community_chat_request_error_message_failed)
+    ChatRequestError.Unknown -> stringResource(R.string.community_chat_request_error_unknown)
 }
 
 @Composable

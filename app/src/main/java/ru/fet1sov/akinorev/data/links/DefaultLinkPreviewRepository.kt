@@ -38,5 +38,6 @@ private fun ru.fet1sov.akinorev.data.remote.dto.LinkPreviewDto.toDomain(): LinkP
         description = description.orEmpty().trim(),
         siteName = siteName.orEmpty().trim(),
         image = image.orEmpty().trim(),
+        video = video.orEmpty().trim(),
     )
 }

@@ -537,7 +537,10 @@
     <string name="community_comments_title">Комментарии</string>
     <string name="community_comments_empty">Комментариев пока нет</string>
     <string name="community_comments_loading">Загружаем комментарии…</string>
-    <string name="community_comments_placeholder">Написать комментарий…</string>
+    <string name="community_comments_write">Написать комментарий</string>
+<string name="community_comments_comment_title">Оставить комментарий</string>
+<string name="community_comments_reply_title">Ответить</string>
+<string name="community_comments_placeholder">Написать комментарий…</string>
     <string name="community_comments_reply_placeholder">Ответить…</string>
     <string name="community_comments_reply_to_placeholder">Ответить %1$s…</string>
     <string name="community_comments_send">Отправить</string>

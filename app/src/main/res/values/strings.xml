@@ -532,7 +532,10 @@
     <string name="community_comments_title">Comments</string>
     <string name="community_comments_empty">No comments yet</string>
     <string name="community_comments_loading">Loading comments…</string>
-    <string name="community_comments_placeholder">Write a comment…</string>
+    <string name="community_comments_write">Write a comment</string>
+<string name="community_comments_comment_title">Leave a comment</string>
+<string name="community_comments_reply_title">Reply</string>
+<string name="community_comments_placeholder">Write a comment…</string>
     <string name="community_comments_reply_placeholder">Reply…</string>
     <string name="community_comments_reply_to_placeholder">Reply to %1$s…</string>
     <string name="community_comments_send">Send</string>

@@ -29,7 +29,19 @@ import ru.fet1sov.akinorev.feature.profile.PostActionError
 import ru.fet1sov.akinorev.feature.profile.toPostActionError
 import ru.fet1sov.akinorev.model.PostComment
 import ru.fet1sov.akinorev.model.PostImage
+import ru.fet1sov.akinorev.model.ProfileBadge
 import ru.fet1sov.akinorev.model.collectEmojiNames
+
+@Immutable
+data class CommentComposerUser(
+    val id: String,
+    val username: String,
+    val avatar: String,
+    val isSubscribed: Boolean,
+    val nameColor: String,
+    val nameAnimation: String,
+    val topBadge: ProfileBadge? = null,
+)
 
 @Immutable
 data class PostCommentsUiState(
@@ -49,6 +61,7 @@ data class PostCommentsUiState(
     val actionError: PostActionError? = null,
     val emojiUrls: Map<String, String> = emptyMap(),
     val isAuthenticated: Boolean = false,
+    val currentUser: CommentComposerUser? = null,
     val pendingLikeIds: Set<String> = emptySet(),
 )
 
@@ -75,6 +88,8 @@ class PostCommentsViewModel(
 
     private var loadJob: Job? = null
     private var emojiJob: Job? = null
+    private var badgesJob: Job? = null
+    private var badgesFor: String? = null
 
     init {
         observeSession()
@@ -84,6 +99,13 @@ class PostCommentsViewModel(
     fun retry() {
         if (mutableUiState.value.isLoading) return
         load()
+    }
+
+    fun retryProfileBadge() {
+        val username = mutableUiState.value.currentUser?.username?.takeIf { it.isNotBlank() } ?: return
+        if (mutableUiState.value.currentUser?.topBadge != null) return
+        if (badgesFor == username) return
+        loadTopBadge(username)
     }
 
     fun loadMore() {
@@ -403,8 +425,58 @@ class PostCommentsViewModel(
     private fun observeSession() {
         viewModelScope.launch {
             authRepository.session.collect { session ->
-                mutableUiState.update {
-                    it.copy(isAuthenticated = session is SessionState.Authorized)
+                val user = (session as? SessionState.Authorized)?.user
+                mutableUiState.update { state ->
+                    state.copy(
+                        isAuthenticated = user != null,
+                        currentUser = if (user == null) {
+                            null
+                        } else {
+                            val existing = state.currentUser?.takeIf {
+                                it.id == user.id && it.username == user.username
+                            }
+                            CommentComposerUser(
+                                id = user.id,
+                                username = user.username,
+                                avatar = user.avatar,
+                                isSubscribed = user.isSubscribed,
+                                nameColor = user.nameColor,
+                                nameAnimation = user.nameAnimation,
+                                topBadge = existing?.topBadge,
+                            )
+                        },
+                    )
+                }
+                if (user != null && user.username.isNotBlank()) {
+                    loadTopBadge(user.username)
+                } else {
+                    badgesJob?.cancel()
+                    badgesFor = null
+                }
+            }
+        }
+    }
+
+    private fun loadTopBadge(username: String) {
+        if (badgesFor == username) return
+        badgesFor = username
+        badgesJob?.cancel()
+        badgesJob = viewModelScope.launch {
+            when (val result = communityRepository.fetchProfile(username)) {
+                is AuthResult.Success -> {
+                    val badge = result.value.badges.minByOrNull { it.order } ?: return@launch
+                    mutableUiState.update { state ->
+                        val current = state.currentUser
+                        if (current != null && current.username == username) {
+                            state.copy(currentUser = current.copy(topBadge = badge))
+                        } else {
+                            state
+                        }
+                    }
+                }
+
+                is AuthResult.Failure -> {
+                    badgesFor = null
                 }
             }
         }

@@ -6,7 +6,14 @@ sealed interface PostContentPart {
     data class Text(val value: String) : PostContentPart
 
     data class Images(val images: List<PostImage>) : PostContentPart
+
+    data class Video(val video: PostImage) : PostContentPart
 }
+
+private val VideoUrlRegex = Regex("\\.(mp4|webm|mov|m4v|ogv|mkv)(?:[?#]|$)", RegexOption.IGNORE_CASE)
+
+fun isVideoMedia(media: PostImage): Boolean =
+    media.mime.lowercase().startsWith("video/") || VideoUrlRegex.containsMatchIn(media.url)
 
 fun postLocaleTag(languageTag: String?): String {
     val tag = languageTag.orEmpty().lowercase().take(2)
@@ -45,7 +52,7 @@ fun splitPostContent(
         }
         val image = images.getOrNull(marker.index)
         if (image != null) {
-            tokens += PostContentPart.Images(listOf(image))
+            tokens += mediaPart(image)
         }
         last = marker.end
     }
@@ -53,12 +60,19 @@ fun splitPostContent(
         tokens += PostContentPart.Text(source.substring(last))
     }
     val trailing = if (hasMarker) emptyList() else images
-    if (trailing.isNotEmpty()) tokens += PostContentPart.Images(trailing)
+    if (trailing.isNotEmpty()) tokens += trailing.map(::mediaPart)
     if (tokens.isEmpty() && source.isNotBlank() && !hasMarker) {
         tokens += PostContentPart.Text(source)
     }
     return groupConsecutiveImages(tokens)
 }
+
+private fun mediaPart(image: PostImage): PostContentPart =
+    if (isVideoMedia(image)) {
+        PostContentPart.Video(image)
+    } else {
+        PostContentPart.Images(listOf(image))
+    }
 
 fun rebuildImageMarkers(
     content: Map<String, String>,
@@ -109,7 +123,7 @@ private fun groupConsecutiveImages(parts: List<PostContentPart>): List<PostConte
     parts.forEach { part ->
         when (part) {
             is PostContentPart.Images -> run += part.images
-            is PostContentPart.Text -> {
+            is PostContentPart.Text, is PostContentPart.Video -> {
                 flush()
                 result += part
             }

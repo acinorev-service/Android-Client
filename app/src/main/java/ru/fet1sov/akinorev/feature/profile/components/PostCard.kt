@@ -23,12 +23,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -42,9 +44,10 @@ import ru.fet1sov.akinorev.model.CommunityPost
 import ru.fet1sov.akinorev.model.PostAuthor
 import ru.fet1sov.akinorev.model.PostComment
 import ru.fet1sov.akinorev.model.localizedPostText
-import ru.fet1sov.akinorev.ui.components.CommunityRichText
+import ru.fet1sov.akinorev.ui.components.ExternalLinkDialog
 import ru.fet1sov.akinorev.ui.components.StyledName
 import ru.fet1sov.akinorev.ui.components.UserAvatar
+import ru.fet1sov.akinorev.ui.components.openExternalLinkUrl
 import ru.fet1sov.akinorev.ui.format.rememberCompactCount
 import ru.fet1sov.akinorev.ui.format.rememberPostTimestamp
 import ru.fet1sov.akinorev.ui.icons.AppIcon
@@ -72,6 +75,7 @@ fun PostCard(
     modifier: Modifier = Modifier,
 ) {
     val palette = navigationPalette()
+    val context = LocalContext.current
     val target = post.target
     val isRepost = post.isRepost && post.repostOf != null
     val language = Locale.getDefault().language
@@ -80,6 +84,7 @@ fun PostCard(
     val originalAuthor = post.repostOf?.author
     val headerAuthor = if (isRepost) (originalAuthor ?: post.author) else post.author
     var commentsOpen by rememberSaveable(post.id) { mutableStateOf(false) }
+    var pendingExternalLink by rememberSaveable { mutableStateOf<String?>(null) }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -170,11 +175,15 @@ fun PostCard(
                 }
             }
 
+            val openLink: (String) -> Unit = { pendingExternalLink = it }
+
             if (isRepost && (repostCaption.isNotBlank() || post.repostImages.isNotEmpty())) {
                 PostContent(
                     source = repostCaption,
                     images = post.repostImages,
                     emojiUrls = emojiUrls,
+                    onOpenProfile = onOpenProfile,
+                    onOpenLink = openLink,
                 )
             }
 
@@ -182,6 +191,8 @@ fun PostCard(
                 source = content,
                 images = target.images,
                 emojiUrls = emojiUrls,
+                onOpenProfile = onOpenProfile,
+                onOpenLink = openLink,
             )
 
             PostActions(
@@ -203,6 +214,7 @@ fun PostCard(
                     emojiUrls = emojiUrls,
                     total = target.commentsCount,
                     onOpenProfile = onOpenProfile,
+                    onOpenLink = openLink,
                     onShowAll = { commentsOpen = true },
                 )
             }
@@ -213,12 +225,26 @@ fun PostCard(
                     postId = target.id,
                     onCountChanged = onCommentsCountChanged,
                     onOpenProfile = onOpenProfile,
+                    onOpenLink = openLink,
                     onClose = { commentsOpen = false },
                 )
             }
         }
 
         PostFooter(post = post, views = target.views)
+    }
+
+    val externalLink = pendingExternalLink
+    if (externalLink != null) {
+        ExternalLinkDialog(
+            url = externalLink,
+            palette = palette,
+            onDismiss = { pendingExternalLink = null },
+            onConfirm = {
+                openExternalLinkUrl(context, externalLink)
+                pendingExternalLink = null
+            },
+        )
     }
 }
 
@@ -435,6 +461,7 @@ private fun CommentsPreview(
     emojiUrls: Map<String, String>,
     total: Int,
     onOpenProfile: (String) -> Unit,
+    onOpenLink: (String) -> Unit,
     onShowAll: () -> Unit,
 ) {
     val palette = navigationPalette()
@@ -455,6 +482,7 @@ private fun CommentsPreview(
                 comment = comment,
                 emojiUrls = emojiUrls,
                 onOpenProfile = onOpenProfile,
+                onOpenLink = onOpenLink,
             )
         }
         if (total > comments.size) {
@@ -480,10 +508,15 @@ private fun CommentPreviewItem(
     comment: PostComment,
     emojiUrls: Map<String, String>,
     onOpenProfile: (String) -> Unit,
+    onOpenLink: (String) -> Unit,
 ) {
     val palette = navigationPalette()
     val author = comment.author
     val authorUsername = author?.username.orEmpty()
+    val previewText = remember(comment.content) {
+        val text = comment.content
+        if (text.length > PreviewTextLimit) text.take(PreviewTextLimit) + "…" else text
+    }
 
     Row(verticalAlignment = Alignment.Top) {
         UserAvatar(
@@ -556,35 +589,20 @@ private fun CommentPreviewItem(
                 }
             }
 
-            if (comment.images.isEmpty()) {
-                CommunityRichText(
-                    text = comment.content,
-                    emojiUrls = emojiUrls,
-                    style = androidx.compose.ui.text.TextStyle(
-                        color = palette.textPrimary,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 1.dp),
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                    emojiSize = 13.sp,
-                )
-            } else {
-                PostContent(
-                    source = comment.content,
-                    images = comment.images,
-                    emojiUrls = emojiUrls,
-                    modifier = Modifier.padding(top = 1.dp),
-                    textSize = 12.sp,
-                    lineHeight = 16.sp,
-                    emojiSize = 13.sp,
-                    imageHeight = 180.dp,
-                    imageTileSize = 150.dp,
-                )
-            }
+            PostContent(
+                source = previewText,
+                images = comment.images,
+                emojiUrls = emojiUrls,
+                modifier = Modifier.padding(top = 1.dp),
+                textSize = 12.sp,
+                lineHeight = 16.sp,
+                emojiSize = 13.sp,
+                imageHeight = 200.dp,
+                imageTileSize = 54.dp,
+                linkPreview = false,
+                onOpenProfile = onOpenProfile,
+                onOpenLink = onOpenLink,
+            )
         }
     }
 }
@@ -622,3 +640,4 @@ private val RepostColor = Color(0xFF22C55E)
 private val ShareColor = Color(0xFF3B82F6)
 private val ReportColor = Color(0xFFB91C1C)
 private val PinnedColor = Color(0xFFF59E0B)
+private const val PreviewTextLimit = 180

@@ -62,6 +62,46 @@ class PostTextTest {
     }
 
     @Test
+    fun splitPostContent_separatesVideosFromImageGroups() {
+        val images = listOf(
+            PostImage("a.jpg", mime = "image/jpeg"),
+            PostImage("clip.mp4", mime = "video/mp4"),
+            PostImage("b.jpg"),
+            PostImage("https://cdn.example/movie.WEBM?token=1"),
+        )
+        val parts = splitPostContent("[[img:0]][[img:1]][[img:2]][[img:3]]", images)
+
+        assertEquals(4, parts.size)
+        assertEquals(1, (parts[0] as PostContentPart.Images).images.size)
+        assertEquals("clip.mp4", (parts[1] as PostContentPart.Video).video.url)
+        assertEquals(1, (parts[2] as PostContentPart.Images).images.size)
+        assertEquals(
+            "https://cdn.example/movie.WEBM?token=1",
+            (parts[3] as PostContentPart.Video).video.url,
+        )
+    }
+
+    @Test
+    fun splitPostContent_groupsTrailingImagesAroundVideo() {
+        val images = listOf(PostImage("a.jpg"), PostImage("clip.mov"), PostImage("b.jpg"))
+        val parts = splitPostContent("text", images)
+
+        assertEquals(4, parts.size)
+        assertTrue(parts[0] is PostContentPart.Text)
+        assertEquals(1, (parts[1] as PostContentPart.Images).images.size)
+        assertTrue(parts[2] is PostContentPart.Video)
+        assertEquals(1, (parts[3] as PostContentPart.Images).images.size)
+    }
+
+    @Test
+    fun isVideoMedia_checksMimeAndExtension() {
+        assertTrue(isVideoMedia(PostImage("https://cdn/f", mime = "video/mp4")))
+        assertTrue(isVideoMedia(PostImage("https://cdn/f.mp4")))
+        assertTrue(isVideoMedia(PostImage("https://cdn/f.webm?x=1")))
+        assertTrue(!isVideoMedia(PostImage("https://cdn/f.jpg")))
+    }
+
+    @Test
     fun rebuildImageMarkers_renumbersAndDropsExcessMarkers() {
         val content = mapOf(
             "ru" to "a [[img:0]] b [[img:1]] c [[img:2]]",

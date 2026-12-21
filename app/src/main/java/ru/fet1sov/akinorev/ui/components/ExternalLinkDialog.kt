@@ -1,5 +1,8 @@
 package ru.fet1sov.akinorev.ui.components
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -84,3 +87,9 @@ internal fun externalLinkDomain(url: String): String =
     runCatching { java.net.URI(url).host.orEmpty().removePrefix("www.") }
         .getOrDefault("")
         .ifBlank { url }
+
+fun openExternalLinkUrl(context: Context, url: String) {
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(intent) }
+}

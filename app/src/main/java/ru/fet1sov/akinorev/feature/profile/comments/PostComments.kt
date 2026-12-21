@@ -66,6 +66,7 @@ fun PostComments(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenProfile: (String) -> Unit = {},
+    onOpenLink: (String) -> Unit = {},
     viewModel: PostCommentsViewModel = viewModel(
         key = "comments-$postId",
         factory = PostCommentsViewModel.factory(username, postId),
@@ -74,28 +75,31 @@ fun PostComments(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val palette = navigationPalette()
 
-    var rootText by rememberSaveable { mutableStateOf("") }
-    var rootImages by remember { mutableStateOf<List<ComposerImageUi>>(emptyList()) }
-    var replyTargetId by rememberSaveable { mutableStateOf<String?>(null) }
-    var replyText by rememberSaveable { mutableStateOf("") }
-    var replyImages by remember { mutableStateOf<List<ComposerImageUi>>(emptyList()) }
+    var composerOpen by remember { mutableStateOf(false) }
+    var composerParentId by remember { mutableStateOf<String?>(null) }
+    var composerReplyTo by remember { mutableStateOf("") }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var editText by rememberSaveable { mutableStateOf("") }
     var editImages by remember { mutableStateOf<List<ComposerImageUi>>(emptyList()) }
     var deleteTarget by remember { mutableStateOf<PostComment?>(null) }
-    var emojiTarget by remember { mutableStateOf<CommentEmojiTarget?>(null) }
+    var emojiTargetId by remember { mutableStateOf<String?>(null) }
+
+    fun openComposer(parentId: String?, replyTo: String) {
+        viewModel.clearSubmitError()
+        viewModel.retryProfileBadge()
+        composerParentId = parentId
+        composerReplyTo = replyTo
+        composerOpen = true
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
                 is PostCommentsEvent.Submitted -> {
-                    if (event.parentId == null) {
-                        rootText = ""
-                        rootImages = emptyList()
-                    } else {
-                        replyText = ""
-                        replyImages = emptyList()
-                        replyTargetId = null
+                    if (composerOpen && event.parentId == composerParentId) {
+                        composerOpen = false
+                        composerParentId = null
+                        composerReplyTo = ""
                     }
                 }
 
@@ -164,40 +168,14 @@ fun PostComments(
                         isAuthenticated = state.isAuthenticated,
                         pendingLikeIds = state.pendingLikeIds,
                         updatingCommentId = state.updatingCommentId,
-                        isSubmitting = state.isSubmitting,
-                        submitError = state.submitError,
                         editError = state.editError,
-                        replyTargetId = replyTargetId,
-                        replyText = replyText,
-                        replyImages = replyImages,
                         editingId = editingId,
                         editText = editText,
                         editImages = editImages,
                         onOpenProfile = onOpenProfile,
-                        onReplyTextChange = { replyText = it.take(CommentMaxLength) },
-                        onReplyImagesPicked = { uris ->
-                            replyImages = addCommentImages(replyImages, uris)
-                        },
-                        onRemoveReplyImage = { id ->
-                            replyImages = replyImages.filterNot { it.id == id }
-                        },
-                        onStartReply = { id ->
-                            replyTargetId = id
-                            replyText = ""
-                            replyImages = emptyList()
-                            editingId = null
-                            editText = ""
-                            editImages = emptyList()
-                            viewModel.clearSubmitError()
-                        },
-                        onCancelReply = {
-                            replyTargetId = null
-                            replyText = ""
-                            replyImages = emptyList()
-                            viewModel.clearSubmitError()
-                        },
-                        onSendReply = { commentId ->
-                            viewModel.submit(replyText, commentId, replyImages)
+                        onOpenLink = onOpenLink,
+                        onReply = { target ->
+                            openComposer(target.id, target.author?.username.orEmpty())
                         },
                         onEditTextChange = { editText = it.take(CommentMaxLength) },
                         onEditImagesPicked = { uris ->
@@ -216,9 +194,6 @@ fun PostComments(
                                     mime = image.mime,
                                 )
                             }
-                            replyTargetId = null
-                            replyText = ""
-                            replyImages = emptyList()
                         },
                         onCancelEdit = {
                             editingId = null
@@ -231,7 +206,7 @@ fun PostComments(
                         },
                         onLike = viewModel::toggleLike,
                         onDeleteRequest = { deleteTarget = it },
-                        onOpenEmoji = { emojiTarget = it },
+                        onOpenEmoji = { emojiTargetId = it },
                     )
                 }
             }
@@ -286,72 +261,21 @@ fun PostComments(
         }
 
         if (state.isAuthenticated) {
-            PostComposer(
-                text = rootText,
-                placeholder = stringResource(R.string.community_comments_placeholder),
-                images = rootImages,
-                onTextChange = { rootText = it.take(CommentMaxLength) },
-                onImagesPicked = { uris -> rootImages = addCommentImages(rootImages, uris) },
-                onRemoveImage = { id -> rootImages = rootImages.filterNot { it.id == id } },
-                enabled = !state.isSubmitting,
-                compact = true,
-                onEmojiClick = { emojiTarget = CommentEmojiTarget.Root },
-            )
-
-            if (replyTargetId == null) {
-                state.submitError?.let { error ->
-                    Text(
-                        text = postActionErrorText(error),
-                        color = ErrorColor,
-                        fontSize = 12.sp,
-                    )
-                }
-            }
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Surface(
-                    onClick = {
-                        rootText = ""
-                        rootImages = emptyList()
-                        viewModel.clearSubmitError()
-                        onClose()
-                    },
-                    enabled = !state.isSubmitting,
+                    onClick = { openComposer(null, "") },
                     shape = RoundedCornerShape(8.dp),
                     color = Color.Transparent,
                 ) {
                     Text(
-                        text = stringResource(R.string.community_comments_cancel),
+                        text = stringResource(R.string.community_comments_write),
                         color = palette.textPrimary,
                         fontSize = 12.sp,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(6.dp))
-
-                Surface(
-                    onClick = { viewModel.submit(rootText, images = rootImages) },
-                    enabled = !state.isSubmitting && rootText.isNotBlank(),
-                    shape = RoundedCornerShape(8.dp),
-                    color = palette.idleContent,
-                ) {
-                    Text(
-                        text = stringResource(
-                            if (state.isSubmitting) {
-                                R.string.community_comments_sending
-                            } else {
-                                R.string.community_comments_send
-                            },
-                        ),
-                        color = palette.bar,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                     )
                 }
             }
@@ -425,30 +349,38 @@ fun PostComments(
         }
     }
 
-    val target = emojiTarget
-    if (target != null) {
+    if (composerOpen) {
+        CommentComposerModal(
+            parentId = composerParentId,
+            replyTo = composerReplyTo,
+            currentUser = state.currentUser,
+            isSubmitting = state.isSubmitting,
+            error = state.submitError,
+            onSubmit = { text, images ->
+                viewModel.submit(text, composerParentId, images)
+            },
+            onDismiss = {
+                if (!state.isSubmitting) {
+                    composerOpen = false
+                    composerParentId = null
+                    composerReplyTo = ""
+                    viewModel.clearSubmitError()
+                }
+            },
+            onClearError = viewModel::clearSubmitError,
+        )
+    }
+
+    val editTargetId = emojiTargetId
+    if (editTargetId != null) {
         BioEmojiPickerDialog(
             onSelect = { name ->
-                when (target) {
-                    CommentEmojiTarget.Root -> {
-                        rootText = appendEmojiMarker(rootText, name, CommentMaxLength)
-                    }
-
-                    is CommentEmojiTarget.Reply -> {
-                        if (replyTargetId == target.commentId) {
-                            replyText = appendEmojiMarker(replyText, name, CommentMaxLength)
-                        }
-                    }
-
-                    is CommentEmojiTarget.Edit -> {
-                        if (editingId == target.commentId) {
-                            editText = appendEmojiMarker(editText, name, CommentMaxLength)
-                        }
-                    }
+                if (editingId == editTargetId) {
+                    editText = appendEmojiMarker(editText, name, CommentMaxLength)
                 }
-                emojiTarget = null
+                emojiTargetId = null
             },
-            onDismiss = { emojiTarget = null },
+            onDismiss = { emojiTargetId = null },
         )
     }
 }
@@ -461,22 +393,13 @@ private fun CommentNode(
     isAuthenticated: Boolean,
     pendingLikeIds: Set<String>,
     updatingCommentId: String?,
-    isSubmitting: Boolean,
-    submitError: PostActionError?,
     editError: PostActionError?,
-    replyTargetId: String?,
-    replyText: String,
-    replyImages: List<ComposerImageUi>,
     editingId: String?,
     editText: String,
     editImages: List<ComposerImageUi>,
     onOpenProfile: (String) -> Unit,
-    onReplyTextChange: (String) -> Unit,
-    onReplyImagesPicked: (List<String>) -> Unit,
-    onRemoveReplyImage: (String) -> Unit,
-    onStartReply: (String) -> Unit,
-    onCancelReply: () -> Unit,
-    onSendReply: (String) -> Unit,
+    onOpenLink: (String) -> Unit,
+    onReply: (PostComment) -> Unit,
     onEditTextChange: (String) -> Unit,
     onEditImagesPicked: (List<String>) -> Unit,
     onRemoveEditImage: (String) -> Unit,
@@ -485,12 +408,11 @@ private fun CommentNode(
     onSaveEdit: (String) -> Unit,
     onLike: (String) -> Unit,
     onDeleteRequest: (PostComment) -> Unit,
-    onOpenEmoji: (CommentEmojiTarget) -> Unit,
+    onOpenEmoji: (String) -> Unit,
 ) {
     val palette = navigationPalette()
     var visibleReplies by rememberSaveable(comment.id) { mutableIntStateOf(RepliesPageSize) }
     val isEditing = editingId == comment.id
-    val isReplying = replyTargetId == comment.id
     val isUpdating = updatingCommentId == comment.id
     val authorUsername = comment.author?.username.orEmpty()
 
@@ -584,7 +506,7 @@ private fun CommentNode(
                         enabled = !isUpdating,
                         compact = true,
                         modifier = Modifier.padding(top = 4.dp),
-                        onEmojiClick = { onOpenEmoji(CommentEmojiTarget.Edit(comment.id)) },
+                        onEmojiClick = { onOpenEmoji(comment.id) },
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -634,6 +556,9 @@ private fun CommentNode(
                         emojiSize = 15.sp,
                         imageHeight = 220.dp,
                         imageTileSize = 180.dp,
+                        linkPreview = false,
+                        onOpenProfile = onOpenProfile,
+                        onOpenLink = onOpenLink,
                     )
 
                     FlowRow(
@@ -643,16 +568,8 @@ private fun CommentNode(
                     ) {
                         if (isAuthenticated) {
                             CommentAction(
-                                text = stringResource(
-                                    if (isReplying) {
-                                        R.string.community_comments_cancel
-                                    } else {
-                                        R.string.community_comments_reply
-                                    },
-                                ),
-                                onClick = {
-                                    if (isReplying) onCancelReply() else onStartReply(comment.id)
-                                },
+                                text = stringResource(R.string.community_comments_reply),
+                                onClick = { onReply(comment) },
                             )
                         }
 
@@ -699,63 +616,6 @@ private fun CommentNode(
                         }
                     }
                 }
-
-                if (isReplying) {
-                    val replyPlaceholder = if (authorUsername.isNotBlank()) {
-                        stringResource(R.string.community_comments_reply_to_placeholder, authorUsername)
-                    } else {
-                        stringResource(R.string.community_comments_reply_placeholder)
-                    }
-                    PostComposer(
-                        text = replyText,
-                        placeholder = replyPlaceholder,
-                        images = replyImages,
-                        onTextChange = onReplyTextChange,
-                        onImagesPicked = onReplyImagesPicked,
-                        onRemoveImage = onRemoveReplyImage,
-                        enabled = !isSubmitting,
-                        compact = true,
-                        modifier = Modifier.padding(top = 6.dp),
-                        onEmojiClick = { onOpenEmoji(CommentEmojiTarget.Reply(comment.id)) },
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        TextButton(onClick = onCancelReply, enabled = !isSubmitting) {
-                            Text(
-                                text = stringResource(R.string.community_comments_cancel),
-                                color = palette.textPrimary,
-                                fontSize = 12.sp,
-                            )
-                        }
-                        TextButton(
-                            onClick = { onSendReply(comment.id) },
-                            enabled = !isSubmitting && replyText.isNotBlank(),
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    if (isSubmitting) {
-                                        R.string.community_comments_sending
-                                    } else {
-                                        R.string.community_comments_send
-                                    },
-                                ),
-                                color = palette.textPrimary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                    }
-                    submitError?.let { error ->
-                        Text(
-                            text = postActionErrorText(error),
-                            color = ErrorColor,
-                            fontSize = 11.sp,
-                        )
-                    }
-                }
             }
         }
 
@@ -771,22 +631,13 @@ private fun CommentNode(
                         isAuthenticated = isAuthenticated,
                         pendingLikeIds = pendingLikeIds,
                         updatingCommentId = updatingCommentId,
-                        isSubmitting = isSubmitting,
-                        submitError = submitError,
                         editError = editError,
-                        replyTargetId = replyTargetId,
-                        replyText = replyText,
-                        replyImages = replyImages,
                         editingId = editingId,
                         editText = editText,
                         editImages = editImages,
                         onOpenProfile = onOpenProfile,
-                        onReplyTextChange = onReplyTextChange,
-                        onReplyImagesPicked = onReplyImagesPicked,
-                        onRemoveReplyImage = onRemoveReplyImage,
-                        onStartReply = onStartReply,
-                        onCancelReply = onCancelReply,
-                        onSendReply = onSendReply,
+                        onOpenLink = onOpenLink,
+                        onReply = onReply,
                         onEditTextChange = onEditTextChange,
                         onEditImagesPicked = onEditImagesPicked,
                         onRemoveEditImage = onRemoveEditImage,
@@ -829,7 +680,7 @@ private fun CommentAction(
     )
 }
 
-private fun addCommentImages(
+internal fun addCommentImages(
     current: List<ComposerImageUi>,
     uris: List<String>,
 ): List<ComposerImageUi> {
@@ -840,22 +691,14 @@ private fun addCommentImages(
     }
 }
 
-private fun appendEmojiMarker(text: String, name: String, limit: Int): String {
+internal fun appendEmojiMarker(text: String, name: String, limit: Int): String {
     val marker = ":$name:"
     val separator = if (text.isEmpty() || text.last().isWhitespace()) "" else " "
     val next = text + separator + marker
     return if (next.length > limit) text else next
 }
 
-private sealed interface CommentEmojiTarget {
-    data object Root : CommentEmojiTarget
-
-    data class Reply(val commentId: String) : CommentEmojiTarget
-
-    data class Edit(val commentId: String) : CommentEmojiTarget
-}
-
-private const val CommentMaxLength = 2000
 private const val RepliesPageSize = 2
+internal const val CommentMaxLength = 2000
 private val LikeColor = Color(0xFFEF4444)
 private val ErrorColor = Color(0xFFE5484D)

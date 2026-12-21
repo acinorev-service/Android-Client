@@ -11,5 +11,6 @@ data class LinkPreviewDto(
     val description: String? = null,
     @SerialName("site_name") val siteName: String? = null,
     val image: String? = null,
+    val video: String? = null,
     val icon: String? = null,
 )

@@ -36,6 +36,7 @@ import ru.fet1sov.akinorev.feature.profile.components.BioEmojiPickerDialog
 import ru.fet1sov.akinorev.feature.profile.components.PostComposer
 import ru.fet1sov.akinorev.feature.profile.components.ProfileBadges
 import ru.fet1sov.akinorev.feature.profile.components.postActionErrorText
+import ru.fet1sov.akinorev.model.PostAuthor
 import ru.fet1sov.akinorev.ui.components.StyledName
 import ru.fet1sov.akinorev.ui.components.UserAvatar
 import ru.fet1sov.akinorev.ui.navigation.navigationPalette
@@ -43,7 +44,7 @@ import ru.fet1sov.akinorev.ui.navigation.navigationPalette
 @Composable
 fun CommentComposerModal(
     parentId: String?,
-    replyTo: String,
+    replyAuthor: PostAuthor?,
     currentUser: CommentComposerUser?,
     isSubmitting: Boolean,
     error: PostActionError?,
@@ -56,13 +57,14 @@ fun CommentComposerModal(
     var images by remember { mutableStateOf<List<ComposerImageUi>>(emptyList()) }
     var emojiOpen by remember { mutableStateOf(false) }
     val isReply = parentId != null
+    val replyUsername = replyAuthor?.username.orEmpty()
     val title = stringResource(
         if (isReply) R.string.community_comments_reply_title else R.string.community_comments_comment_title,
     )
     val placeholder = when {
-        isReply && replyTo.isNotBlank() -> stringResource(
+        isReply && replyUsername.isNotBlank() -> stringResource(
             R.string.community_comments_reply_to_placeholder,
-            replyTo,
+            replyUsername,
         )
 
         isReply -> stringResource(R.string.community_comments_reply_placeholder)
@@ -94,6 +96,54 @@ fun CommentComposerModal(
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                 )
+
+                if (isReply) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(palette.barBorder.copy(alpha = 0.25f))
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        val target = replyAuthor
+                        if (target != null && replyUsername.isNotBlank()) {
+                            UserAvatar(
+                                avatar = target.avatarPath,
+                                userId = target.id,
+                                username = replyUsername,
+                                size = 20.dp,
+                                isSubscribed = target.isSubscribed,
+                                showSubscriptionBadge = false,
+                                shape = CircleShape,
+                            )
+                            Text(
+                                text = stringResource(R.string.community_comments_reply_to_label),
+                                color = palette.textMuted,
+                                fontSize = 12.sp,
+                            )
+                            StyledName(
+                                text = replyUsername,
+                                nameColor = if (target.isSubscribed) target.nameColor else "",
+                                nameAnimation = if (target.isSubscribed) target.nameAnimation else "",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                fallbackColor = palette.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                        } else {
+                            Text(
+                                text = stringResource(R.string.community_comments_deleted_author),
+                                color = palette.textMuted,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                }
 
                 currentUser?.let { user ->
                     Row(

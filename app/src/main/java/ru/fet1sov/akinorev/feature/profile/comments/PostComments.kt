@@ -48,6 +48,7 @@ import ru.fet1sov.akinorev.feature.profile.components.PostComposer
 import ru.fet1sov.akinorev.feature.profile.components.PostContent
 import ru.fet1sov.akinorev.feature.profile.components.ProfileInlineError
 import ru.fet1sov.akinorev.feature.profile.components.postActionErrorText
+import ru.fet1sov.akinorev.model.PostAuthor
 import ru.fet1sov.akinorev.model.PostComment
 import ru.fet1sov.akinorev.ui.components.StyledName
 import ru.fet1sov.akinorev.ui.components.UserAvatar
@@ -77,18 +78,18 @@ fun PostComments(
 
     var composerOpen by remember { mutableStateOf(false) }
     var composerParentId by remember { mutableStateOf<String?>(null) }
-    var composerReplyTo by remember { mutableStateOf("") }
+    var composerReplyAuthor by remember { mutableStateOf<PostAuthor?>(null) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var editText by rememberSaveable { mutableStateOf("") }
     var editImages by remember { mutableStateOf<List<ComposerImageUi>>(emptyList()) }
     var deleteTarget by remember { mutableStateOf<PostComment?>(null) }
     var emojiTargetId by remember { mutableStateOf<String?>(null) }
 
-    fun openComposer(parentId: String?, replyTo: String) {
+    fun openComposer(parentId: String?, replyAuthor: PostAuthor?) {
         viewModel.clearSubmitError()
         viewModel.retryProfileBadge()
         composerParentId = parentId
-        composerReplyTo = replyTo
+        composerReplyAuthor = replyAuthor
         composerOpen = true
     }
 
@@ -99,7 +100,7 @@ fun PostComments(
                     if (composerOpen && event.parentId == composerParentId) {
                         composerOpen = false
                         composerParentId = null
-                        composerReplyTo = ""
+                        composerReplyAuthor = null
                     }
                 }
 
@@ -175,7 +176,7 @@ fun PostComments(
                         onOpenProfile = onOpenProfile,
                         onOpenLink = onOpenLink,
                         onReply = { target ->
-                            openComposer(target.id, target.author?.username.orEmpty())
+                            openComposer(target.id, target.author)
                         },
                         onEditTextChange = { editText = it.take(CommentMaxLength) },
                         onEditImagesPicked = { uris ->
@@ -266,7 +267,7 @@ fun PostComments(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Surface(
-                    onClick = { openComposer(null, "") },
+                    onClick = { openComposer(null, null) },
                     shape = RoundedCornerShape(8.dp),
                     color = Color.Transparent,
                 ) {
@@ -352,7 +353,7 @@ fun PostComments(
     if (composerOpen) {
         CommentComposerModal(
             parentId = composerParentId,
-            replyTo = composerReplyTo,
+            replyAuthor = composerReplyAuthor,
             currentUser = state.currentUser,
             isSubmitting = state.isSubmitting,
             error = state.submitError,
@@ -363,7 +364,7 @@ fun PostComments(
                 if (!state.isSubmitting) {
                     composerOpen = false
                     composerParentId = null
-                    composerReplyTo = ""
+                    composerReplyAuthor = null
                     viewModel.clearSubmitError()
                 }
             },

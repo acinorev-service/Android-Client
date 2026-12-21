@@ -19,6 +19,7 @@ import ru.fet1sov.akinorev.data.auth.DefaultAuthRepository
 import ru.fet1sov.akinorev.data.auth.SessionManager
 import ru.fet1sov.akinorev.data.auth.asDomain
 import ru.fet1sov.akinorev.data.remote.dto.ProfilePayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.QrSessionDto
 import ru.fet1sov.akinorev.testing.ApiFixtures
 import ru.fet1sov.akinorev.testing.FakeAcinorevApi
 import ru.fet1sov.akinorev.testing.InMemorySessionStorage
@@ -143,5 +144,78 @@ class MenuViewModelTest {
             listOf(MenuEntry.LegalInfo, MenuEntry.Settings),
             groups.last().entries,
         )
+    }
+
+    @Test
+    fun qrScan_inspectsLoginSessionAndMovesToConfirm() = runTest(mainDispatcher) {
+        sessionManager.save(ApiFixtures.user.asDomain(), ApiFixtures.tokens.asDomain())
+        api.onGetProfile = { ApiFixtures.success(ProfilePayloadDto(user = ApiFixtures.user)) }
+        api.onInspectQrLogin = {
+            ApiFixtures.success(
+                QrSessionDto(status = "pending", mode = "login", ip = "1.1.1.1"),
+            )
+        }
+
+        val viewModel = MenuViewModel(repository)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
+        advanceUntilIdle()
+
+        viewModel.openQrScanner()
+        viewModel.inspectQr("token-token")
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value.qr
+        assertEquals(QrStage.Confirm, state.stage)
+        assertEquals("token-token", state.session?.token)
+        assertNull(state.error)
+    }
+
+    @Test
+    fun qrScan_invalidTokenShowsError() = runTest(mainDispatcher) {
+        sessionManager.save(ApiFixtures.user.asDomain(), ApiFixtures.tokens.asDomain())
+        api.onGetProfile = { ApiFixtures.success(ProfilePayloadDto(user = ApiFixtures.user)) }
+        api.onInspectQrLogin = { ApiFixtures.error(404, "qr_not_found") }
+
+        val viewModel = MenuViewModel(repository)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
+        advanceUntilIdle()
+
+        viewModel.openQrScanner()
+        viewModel.inspectQr("bad-token")
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value.qr
+        assertEquals(QrStage.Scan, state.stage)
+        assertEquals(QrLoginError.NotFound, state.error)
+    }
+
+    @Test
+    fun qrApprove_closesScanner() = runTest(mainDispatcher) {
+        sessionManager.save(ApiFixtures.user.asDomain(), ApiFixtures.tokens.asDomain())
+        api.onGetProfile = { ApiFixtures.success(ProfilePayloadDto(user = ApiFixtures.user)) }
+        api.onInspectQrLogin = {
+            ApiFixtures.success(
+                QrSessionDto(status = "pending", mode = "login", ip = "1.1.1.1"),
+            )
+        }
+        api.onApproveQrLogin = {
+            ApiFixtures.success(QrSessionDto(status = "approved"))
+        }
+
+        val viewModel = MenuViewModel(repository)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
+        advanceUntilIdle()
+
+        viewModel.openQrScanner()
+        viewModel.inspectQr("token-token")
+        advanceUntilIdle()
+        assertEquals(QrStage.Confirm, viewModel.uiState.value.qr.stage)
+
+        viewModel.approveQr()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value.qr
+        assertEquals(QrStage.Closed, state.stage)
+        assertNull(state.session)
     }
 }

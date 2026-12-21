@@ -5,10 +5,19 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import ru.fet1sov.akinorev.model.CommunityDestination
 import ru.fet1sov.akinorev.model.ChatDestination
 import ru.fet1sov.akinorev.model.CreateDestination
+import ru.fet1sov.akinorev.model.DevelopersApiDestination
+import ru.fet1sov.akinorev.model.DevelopersDestination
+import ru.fet1sov.akinorev.model.DevelopersGamesDestination
 import ru.fet1sov.akinorev.model.EmojiCreateDestination
 import ru.fet1sov.akinorev.model.EmojisDestination
 import ru.fet1sov.akinorev.model.GamesDestination
 import ru.fet1sov.akinorev.model.HomeDestination
+import ru.fet1sov.akinorev.model.LegalCommunityDestination
+import ru.fet1sov.akinorev.model.LegalDocumentsDestination
+import ru.fet1sov.akinorev.model.LegalInfoDestination
+import ru.fet1sov.akinorev.model.LegalOfferDestination
+import ru.fet1sov.akinorev.model.LegalPersonalDestination
+import ru.fet1sov.akinorev.model.LegalTermsDestination
 import ru.fet1sov.akinorev.model.MenuDestination
 import ru.fet1sov.akinorev.model.MessagesDestination
 import ru.fet1sov.akinorev.model.NotificationsDestination
@@ -31,5 +40,14 @@ fun NavDestination.toTopLevelDestination(): TopLevelDestination? = when {
     hasRoute<EmojiCreateDestination>() -> MenuDestination
     hasRoute<SettingsDestination>() -> MenuDestination
     hasRoute<ProfileDestination>() -> MenuDestination
+    hasRoute<LegalInfoDestination>() -> MenuDestination
+    hasRoute<LegalDocumentsDestination>() -> MenuDestination
+    hasRoute<LegalTermsDestination>() -> MenuDestination
+    hasRoute<LegalOfferDestination>() -> MenuDestination
+    hasRoute<LegalPersonalDestination>() -> MenuDestination
+    hasRoute<LegalCommunityDestination>() -> MenuDestination
+    hasRoute<DevelopersDestination>() -> MenuDestination
+    hasRoute<DevelopersApiDestination>() -> MenuDestination
+    hasRoute<DevelopersGamesDestination>() -> MenuDestination
     else -> null
 }

@@ -23,6 +23,7 @@ class AppIconsTest {
             AppIcons.Trashbin,
             AppIcons.Phone,
             AppIcons.Lock,
+            AppIcons.Qr,
         )
 
         vectors.forEach { vector ->

@@ -110,10 +110,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.Path
 import androidx.compose.foundation.border
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.ui.res.pluralStringResource
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import ru.fet1sov.akinorev.ui.format.rememberReleaseCountdown
 import ru.fet1sov.akinorev.ui.system.LocalUiAnimationsEnabled
 import androidx.compose.animation.core.animateFloat
 
@@ -1140,35 +1138,6 @@ private fun ReleaseBadge(label: String, value: String, modifier: Modifier = Modi
     }
 }
 
-private data class ReleaseCountdown(val pending: Boolean, val text: String)
-
-// Один тикер на карточку: точности в минуту хватает для отсчёта до релиза.
-@Composable
-private fun rememberReleaseCountdown(releaseAtMillis: Long?): ReleaseCountdown {
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(releaseAtMillis) {
-        while (releaseAtMillis != null) {
-            delay(ReleaseTickMillis)
-            now = System.currentTimeMillis()
-        }
-    }
-
-    val leftMs = (releaseAtMillis ?: 0L) - now
-    val pending = releaseAtMillis != null && leftMs > 0L
-    val totalMinutes = if (pending) ((leftMs + 59_999L) / 60_000L).toInt() else 0
-    val days = totalMinutes / 1440
-    val text = when {
-        !pending -> ""
-        days >= 1 -> pluralStringResource(R.plurals.release_days, days, days)
-        else -> stringResource(
-            R.string.release_hours_minutes,
-            (totalMinutes % 1440) / 60,
-            totalMinutes % 60,
-        )
-    }
-    return ReleaseCountdown(pending = pending, text = text)
-}
-
 @Composable
 private fun GameBannerPlaceholder(palette: NavigationPalette) {
     Box(
@@ -1293,7 +1262,6 @@ private val GameCardHeight = 260.dp
 private val GameCardShape = RoundedCornerShape(15.dp)
 private val GamePlayColor = Color(0xFF0EA800)
 private val ReleaseWaitColor = Color(0xFFF0A800)
-private const val ReleaseTickMillis = 30_000L
 private val ParallaxRangeDp = 18.dp
 private const val ParallaxScale = 1.22f
 private const val ParallaxSmoothMillis = 200

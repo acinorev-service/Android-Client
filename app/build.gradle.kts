@@ -10,6 +10,19 @@ val cdnBaseUrl = (project.findProperty("cdnBaseUrl") as String?) ?: "http://loca
 
 val siteUrl = ((project.findProperty("siteUrl") as String?) ?: "https://akinorev.su").trimEnd('/')
 
+val legalType = (project.findProperty("legalType") as String?)
+    ?: System.getenv("NUXT_PUBLIC_LEGALTYPE")
+    ?: "selfemployed"
+val legalName = (project.findProperty("legalName") as String?)
+    ?: System.getenv("NUXT_PUBLIC_LEGALNAME")
+    ?: "Akinorev"
+val legalTinn = (project.findProperty("legalTinn") as String?)
+    ?: System.getenv("NUXT_PUBLIC_TINN")
+    ?: "0000000000"
+val legalOgrn = (project.findProperty("legalOgrn") as String?)
+    ?: System.getenv("NUXT_PUBLIC_OGRN")
+    ?: "000000000000000"
+
 val firebaseAppId = (project.findProperty("firebaseAppId") as String?) ?: ""
 val firebaseProjectId = (project.findProperty("firebaseProjectId") as String?) ?: ""
 val firebaseApiKey = (project.findProperty("firebaseApiKey") as String?) ?: ""
@@ -33,6 +46,10 @@ android {
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
         buildConfigField("String", "CDN_BASE_URL", "\"$cdnBaseUrl\"")
         buildConfigField("String", "SITE_URL", "\"$siteUrl\"")
+        buildConfigField("String", "LEGAL_TYPE", "\"$legalType\"")
+        buildConfigField("String", "LEGAL_NAME", "\"$legalName\"")
+        buildConfigField("String", "LEGAL_TINN", "\"$legalTinn\"")
+        buildConfigField("String", "LEGAL_OGRN", "\"$legalOgrn\"")
         buildConfigField("String", "FIREBASE_APP_ID", "\"$firebaseAppId\"")
         buildConfigField("String", "FIREBASE_PROJECT_ID", "\"$firebaseProjectId\"")
         buildConfigField("String", "FIREBASE_API_KEY", "\"$firebaseApiKey\"")

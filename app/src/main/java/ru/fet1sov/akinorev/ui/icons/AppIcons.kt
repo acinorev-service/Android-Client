@@ -72,6 +72,7 @@ enum class AppIconKind {
     Music,
     Globe,
     Inventory,
+    Qr,
 }
 
 @Composable
@@ -156,6 +157,7 @@ private fun AppIconKind.toVector(): ImageVector? = when (this) {
     AppIconKind.Battery -> AppIcons.Battery
     AppIconKind.Globe -> AppIcons.Globe
     AppIconKind.Inventory -> AppIcons.Inventory
+    AppIconKind.Qr -> AppIcons.Qr
     AppIconKind.Home,
     AppIconKind.Logotype,
     -> null
@@ -669,6 +671,30 @@ object AppIcons {
                     "M8 10a1 1 0 1 0 0 2h8a1 1 0 1 0 0-2H8Z",
                 PathFillType.EvenOdd,
             ),
+        )
+    }
+
+    val Qr: ImageVector by lazy {
+        vector(
+            viewport = 36f,
+            VectorShape("M5.6 4A1.6 1.6 0 0 0 4 5.6V12h8V4ZM10 10H6V6h4Z"),
+            VectorShape("M4 30.4A1.6 1.6 0 0 0 5.6 32H12V24H4ZM6 26h4v4H6Z"),
+            VectorShape("M24 32h6.4A1.6 1.6 0 0 0 32 30.4V24H24Zm2-6h4v4H26Z"),
+            VectorShape("M30.4 4H24v8h8V5.6A1.6 1.6 0 0 0 30.4 4ZM30 10H26V6h4Z"),
+            VectorShape("M20 10L20 8L16 8L16 12L18 12L18 10Z"),
+            VectorShape("M12 12H14V14H12Z"),
+            VectorShape("M14 14H18V16H14Z"),
+            VectorShape("M20 6L20 8L22 8L22 4L14 4L14 8L16 8L16 6Z"),
+            VectorShape("M4 14H6V18H4Z"),
+            VectorShape("M12 16L12 18L10 18L10 14L8 14L8 18L6 18L6 20L4 20L4 22L8 22L8 20L10 20L10 22L12 22L12 20L14 20L14 16Z"),
+            VectorShape("M20 16L22 16L22 18L24 18L24 16L26 16L26 14L22 14L22 10L20 10L20 12L18 12L18 14L20 14Z"),
+            VectorShape("M18 30L14 30L14 32L22 32L22 30L20 30L20 28L18 28Z"),
+            VectorShape("M22 20L22 18L20 18L20 16L18 16L18 18L16 18L16 20L18 20L18 22L20 22L20 20Z"),
+            VectorShape("M30 20H32V22H30Z"),
+            VectorShape("M22 20H28V22H22Z"),
+            VectorShape("M30 14L28 14L28 16L26 16L26 18L28 18L28 20L30 20L30 18L32 18L32 16L30 16Z"),
+            VectorShape("M20 22H22V28H20Z"),
+            VectorShape("M14 28L16 28L16 26L18 26L18 24L16 24L16 20L14 20Z"),
         )
     }
 }

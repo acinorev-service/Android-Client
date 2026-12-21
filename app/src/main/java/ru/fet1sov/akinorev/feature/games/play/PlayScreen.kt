@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -56,6 +57,7 @@ import ru.fet1sov.akinorev.ui.components.RemoteImage
 import ru.fet1sov.akinorev.ui.components.resolveMediaUrl
 import ru.fet1sov.akinorev.ui.format.genreDisplayName
 import ru.fet1sov.akinorev.ui.format.genreIconKind
+import ru.fet1sov.akinorev.ui.format.rememberReleaseCountdown
 import ru.fet1sov.akinorev.ui.icons.AppIcon
 import ru.fet1sov.akinorev.ui.icons.AppIconKind
 import ru.fet1sov.akinorev.ui.navigation.DarkNavigationPalette
@@ -87,6 +89,15 @@ fun PlayScreen(
     var isInviteOpen by remember { mutableStateOf(false) }
     var isLinkCopied by remember { mutableStateOf(false) }
 
+    val release = rememberReleaseCountdown(uiState.game?.releaseAtMillis)
+    val playerMounted = uiState.game != null && !uiState.isReleasePending && !uiState.isUnavailable
+
+    LaunchedEffect(uiState.isReleasePending, release.pending) {
+        if (uiState.isReleasePending && !release.pending && uiState.game?.releaseAtMillis != null) {
+            viewModel.retry()
+        }
+    }
+
     BackHandler(enabled = uiState.isFullscreen) { viewModel.exitFullscreen() }
 
     PlayerSystemBarsEffect(
@@ -96,101 +107,125 @@ fun PlayScreen(
         navigationBarColor = palette.screen,
     )
 
-    Column(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(palette.screen),
     ) {
-        if (!uiState.isFullscreen) {
-            PlayHeader(
-                game = uiState.game,
-                title = uiState.title,
-                palette = palette,
-                onBack = onBack,
-                onToggleFullscreen = viewModel::toggleFullscreen,
-                fullscreenAvailable = uiState.game?.supportsMobile != false,
-            )
+        val isLandscape = maxWidth > maxHeight
+
+        LaunchedEffect(isLandscape, playerMounted) {
+            if (playerMounted) {
+                viewModel.onOrientationChanged(isLandscape = isLandscape)
+            } else {
+                viewModel.exitFullscreen()
+            }
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .background(Color.Black),
-        ) {
-            when {
-                uiState.isUnavailable -> PlayUnavailable(
-                    title = stringResource(R.string.play_not_found),
-                    hint = stringResource(R.string.play_not_found_description),
+        Column(modifier = Modifier.fillMaxSize()) {
+            if (!uiState.isFullscreen) {
+                PlayHeader(
+                    game = uiState.game,
+                    title = uiState.title,
                     palette = palette,
-                    action = stringResource(R.string.play_retry),
-                    onAction = viewModel::retry,
-                )
-
-                uiState.isLoading || uiState.gameUrl.isBlank() -> PlayLoading(palette = palette)
-
-                uiState.game?.supportsMobile == false -> PlayUnavailable(
-                    title = stringResource(R.string.play_unavailable_mobile),
-                    hint = stringResource(R.string.play_unavailable_description),
-                    palette = palette,
-                )
-
-                hasPageError -> PlayUnavailable(
-                    title = stringResource(R.string.play_load_error),
-                    palette = palette,
-                    action = stringResource(R.string.play_retry),
-                    onAction = {
-                        hasPageError = false
-                        isPageLoading = true
-                        viewModel.retry()
-                    },
-                )
-
-                else -> GameWebView(
-                    url = uiState.gameUrl,
-                    modifier = Modifier.fillMaxSize(),
-                    onPageStarted = {
-                        isPageLoading = true
-                        hasPageError = false
-                    },
-                    onPageFinished = { isPageLoading = false },
-                    onError = {
-                        isPageLoading = false
-                        hasPageError = true
-                    },
+                    onBack = onBack,
+                    onToggleFullscreen = viewModel::toggleFullscreen,
+                    fullscreenAvailable = uiState.game?.supportsMobile != false && !uiState.isReleasePending,
                 )
             }
 
-            if (isPageLoading && !uiState.isUnavailable && uiState.game?.supportsMobile != false) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.35f)),
-                    contentAlignment = Alignment.Center,
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .background(Color.Black),
+            ) {
+                when {
+                    uiState.isUnavailable -> PlayUnavailable(
+                        title = stringResource(R.string.play_not_found),
+                        hint = stringResource(R.string.play_not_found_description),
+                        palette = palette,
+                        action = stringResource(R.string.play_retry),
+                        onAction = viewModel::retry,
+                    )
+
+                    uiState.isReleasePending && release.pending -> PlayReleasePending(
+                        title = uiState.title,
+                        iconUrl = uiState.game?.iconPath.orEmpty(),
+                        countdown = release.text,
+                        palette = palette,
+                    )
+
+                    uiState.isLoading || uiState.gameUrl.isBlank() -> PlayLoading(palette = palette)
+
+                    uiState.game?.supportsMobile == false -> PlayUnavailable(
+                        title = stringResource(R.string.play_unavailable_mobile),
+                        hint = stringResource(R.string.play_unavailable_description),
+                        palette = palette,
+                    )
+
+                    hasPageError -> PlayUnavailable(
+                        title = stringResource(R.string.play_load_error),
+                        palette = palette,
+                        action = stringResource(R.string.play_retry),
+                        onAction = {
+                            hasPageError = false
+                            isPageLoading = true
+                            viewModel.retry()
+                        },
+                    )
+
+                    else -> GameWebView(
+                        url = uiState.gameUrl,
+                        modifier = Modifier.fillMaxSize(),
+                        onPageStarted = {
+                            isPageLoading = true
+                            hasPageError = false
+                        },
+                        onPageFinished = { isPageLoading = false },
+                        onError = {
+                            isPageLoading = false
+                            hasPageError = true
+                        },
+                    )
+                }
+
+                if (
+                    isPageLoading &&
+                    !uiState.isUnavailable &&
+                    !uiState.isReleasePending &&
+                    uiState.game?.supportsMobile != false
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator(color = Color.White)
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = stringResource(R.string.play_loading),
-                            color = Color.White,
-                            fontSize = 13.sp,
-                        )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.35f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            CircularProgressIndicator(color = Color.White)
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = stringResource(R.string.play_loading),
+                                color = Color.White,
+                                fontSize = 13.sp,
+                            )
+                        }
                     }
                 }
             }
-        }
 
-        if (!uiState.isFullscreen) {
-            PlayToolbar(
-                uiState = uiState,
-                palette = palette,
-                onInvite = {
-                    viewModel.ensureRoom()
-                    isLinkCopied = false
-                    isInviteOpen = true
-                },
-            )
+            if (!uiState.isFullscreen && !uiState.isReleasePending) {
+                PlayToolbar(
+                    uiState = uiState,
+                    palette = palette,
+                    onInvite = {
+                        viewModel.ensureRoom()
+                        isLinkCopied = false
+                        isInviteOpen = true
+                    },
+                )
+            }
         }
     }
 
@@ -395,6 +430,62 @@ private fun IconSurface(
         ) {
             content()
         }
+    }
+}
+
+@Composable
+private fun PlayReleasePending(
+    title: String,
+    iconUrl: String,
+    countdown: String,
+    palette: NavigationPalette,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(palette.screen)
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        if (iconUrl.isNotBlank()) {
+            RemoteImage(
+                url = resolveMediaUrl(iconUrl),
+                contentDescription = title,
+                modifier = Modifier.size(96.dp),
+                shape = RoundedCornerShape(15.dp),
+            )
+        } else {
+            AppIcon(
+                kind = AppIconKind.Games,
+                tint = palette.textMuted,
+                modifier = Modifier.size(72.dp),
+            )
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = title.uppercase(),
+            color = palette.textPrimary,
+            fontSize = 28.sp,
+            fontWeight = FontWeight.Black,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = stringResource(R.string.release_label).uppercase(),
+            color = palette.textMuted,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = countdown,
+            color = palette.textPrimary,
+            fontSize = 36.sp,
+            fontWeight = FontWeight.Black,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
     }
 }
 

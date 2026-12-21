@@ -34,6 +34,7 @@ data class PlayUiState(
     val roomCode: String = "",
     val gameUrl: String = "",
     val inviteLink: String = "",
+    val isReleasePending: Boolean = false,
     val isFullscreen: Boolean = false,
     val isSessionActive: Boolean = false,
 ) {
@@ -78,6 +79,10 @@ class PlayViewModel(
         mutableUiState.update { it.copy(isFullscreen = false) }
     }
 
+    fun onOrientationChanged(isLandscape: Boolean) {
+        mutableUiState.update { it.copy(isFullscreen = isLandscape) }
+    }
+
     fun ensureRoom(): String {
         val current = mutableUiState.value.roomCode
         if (current.isNotEmpty()) return current
@@ -102,23 +107,28 @@ class PlayViewModel(
 
             when (val result = catalogRepository.fetchGame(gameId)) {
                 is AuthResult.Success -> {
+                    val game = result.value
+                    val releaseAt = game.releaseAtMillis
+                    val releasePending = releaseAt != null && releaseAt > System.currentTimeMillis()
                     val room = mutableUiState.value.roomCode.takeIf { it.isNotEmpty() }
-                    val url = gameUrlResolver.resolve(gameId, room)
+                    val url = if (releasePending) "" else gameUrlResolver.resolve(gameId, room)
                     mutableUiState.update {
                         it.copy(
-                            game = result.value,
+                            game = game,
                             gameUrl = url,
                             isLoading = false,
                             isUnavailable = false,
+                            isReleasePending = releasePending,
                         )
                     }
                     playSessionRepository.watch(gameId)
                     val players = playSessionRepository.fetchPlayers(gameId)
                     mutableUiState.update { it.copy(players = players) }
+                    if (!releasePending) startSessionIfNeeded()
                 }
 
                 is AuthResult.Failure -> mutableUiState.update {
-                    it.copy(isLoading = false, isUnavailable = true)
+                    it.copy(isLoading = false, isUnavailable = true, isReleasePending = false)
                 }
             }
         }
@@ -144,7 +154,10 @@ class PlayViewModel(
     }
 
     private fun startSessionIfNeeded() {
+        val state = mutableUiState.value
         if (startedSession || gameId.isBlank()) return
+        if (authRepository.session.value !is SessionState.Authorized) return
+        if (state.isReleasePending || state.game == null || state.game?.supportsMobile == false) return
         startedSession = true
         playSessionRepository.start(gameId)
         mutableUiState.update { it.copy(isSessionActive = true) }

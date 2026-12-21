@@ -1,10 +1,20 @@
 package ru.fet1sov.akinorev.feature.menu
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,21 +27,28 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ru.fet1sov.akinorev.R
@@ -40,6 +57,7 @@ import ru.fet1sov.akinorev.ui.components.SkeletonBlock
 import ru.fet1sov.akinorev.ui.components.SubscriptionCard
 import ru.fet1sov.akinorev.ui.icons.AppIcon
 import ru.fet1sov.akinorev.ui.icons.AppIconKind
+import ru.fet1sov.akinorev.ui.navigation.NavigationBarContentPadding
 import ru.fet1sov.akinorev.ui.navigation.NavigationPalette
 import ru.fet1sov.akinorev.ui.navigation.navigationPalette
 import ru.fet1sov.akinorev.ui.theme.ErrorRed
@@ -55,6 +73,7 @@ fun MenuScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val palette = navigationPalette()
     val sheetState = rememberModalBottomSheetState()
+    val qrSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var isSubscriptionSheetVisible by rememberSaveable { mutableStateOf(false) }
 
     Column(
@@ -87,6 +106,11 @@ fun MenuScreen(
                     } else {
                         { isSubscriptionSheetVisible = true }
                     },
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                QrLoginRow(
+                    palette = palette,
+                    onClick = viewModel::openQrScanner,
                 )
             }
 
@@ -123,7 +147,7 @@ fun MenuScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(NavigationBarContentPadding))
     }
 
     if (isSubscriptionSheetVisible) {
@@ -147,6 +171,60 @@ fun MenuScreen(
                     lineHeight = 20.sp,
                 )
                 Spacer(modifier = Modifier.height(24.dp))
+            }
+        }
+    }
+
+    if (uiState.qr.stage != QrStage.Closed) {
+        QrLoginSheet(
+            qr = uiState.qr,
+            palette = palette,
+            sheetState = qrSheetState,
+            onDismiss = viewModel::closeQrScanner,
+            onTokenDetected = viewModel::inspectQr,
+            onApprove = viewModel::approveQr,
+            onReject = viewModel::rejectQr,
+            onLink = viewModel::linkQr,
+        )
+    }
+}
+
+@Composable
+private fun QrLoginRow(
+    palette: NavigationPalette,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        color = Color.Transparent,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 5.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AppIcon(
+                kind = AppIconKind.Qr,
+                tint = palette.textPrimary,
+                modifier = Modifier.size(28.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Column {
+                Text(
+                    text = stringResource(R.string.menu_qr_title),
+                    color = palette.textPrimary,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+                Text(
+                    text = stringResource(R.string.menu_qr_description),
+                    color = palette.textMuted,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                )
             }
         }
     }
@@ -180,6 +258,292 @@ private fun MenuRow(
                 text = stringResource(entry.labelRes),
                 color = palette.textPrimary,
                 fontSize = 18.sp,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun QrLoginSheet(
+    qr: QrLoginUiState,
+    palette: NavigationPalette,
+    sheetState: SheetState,
+    onDismiss: () -> Unit,
+    onTokenDetected: (String) -> Unit,
+    onApprove: () -> Unit,
+    onReject: () -> Unit,
+    onLink: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = palette.bar,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 30.dp)
+                .padding(bottom = 24.dp),
+        ) {
+            when (qr.stage) {
+                QrStage.Scan -> QrScanPane(
+                    qr = qr,
+                    palette = palette,
+                    onTokenDetected = onTokenDetected,
+                    onCancel = onDismiss,
+                )
+
+                QrStage.Confirm -> QrConfirmPane(
+                    qr = qr,
+                    palette = palette,
+                    onApprove = onApprove,
+                    onReject = onReject,
+                    onLink = onLink,
+                )
+
+                QrStage.Closed -> Unit
+            }
+        }
+    }
+}
+
+@Composable
+private fun QrScanPane(
+    qr: QrLoginUiState,
+    palette: NavigationPalette,
+    onTokenDetected: (String) -> Unit,
+    onCancel: () -> Unit,
+) {
+    val context = LocalContext.current
+    var hasCameraPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    var permissionDenied by rememberSaveable { mutableStateOf(false) }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        hasCameraPermission = granted
+        permissionDenied = !granted
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        hasCameraPermission =
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED
+    }
+
+    MenuSheetTitle(stringResource(R.string.menu_qr_scan_title))
+    MenuSheetDescription(stringResource(R.string.menu_qr_scan_hint))
+
+    if (hasCameraPermission) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp)
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(16.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            QrLoginScanner(onTokenDetected = onTokenDetected)
+            if (qr.isLoading) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.35f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(28.dp),
+                        strokeWidth = 2.dp,
+                        color = palette.accent,
+                    )
+                }
+            }
+        }
+    } else {
+        if (permissionDenied) {
+            Text(
+                text = stringResource(R.string.menu_qr_camera_denied),
+                color = ErrorRed,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 10.dp),
+            )
+            MenuActionButton(
+                text = stringResource(R.string.menu_qr_camera_open_settings),
+                onClick = {
+                    context.startActivity(
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                            data = Uri.fromParts("package", context.packageName, null)
+                        },
+                    )
+                },
+                palette = palette,
+            )
+        }
+        MenuActionButton(
+            text = stringResource(R.string.menu_qr_scan),
+            onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) },
+            palette = palette,
+        )
+    }
+
+    qr.error?.let { error ->
+        Text(
+            text = qrErrorText(error),
+            color = ErrorRed,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(top = 10.dp),
+        )
+    }
+
+    MenuActionButton(
+        text = stringResource(R.string.menu_qr_cancel),
+        onClick = onCancel,
+        palette = palette,
+    )
+}
+
+@Composable
+private fun QrConfirmPane(
+    qr: QrLoginUiState,
+    palette: NavigationPalette,
+    onApprove: () -> Unit,
+    onReject: () -> Unit,
+    onLink: () -> Unit,
+) {
+    val session = qr.session
+    val isLink = session?.isLink == true
+
+    MenuSheetTitle(
+        stringResource(
+            if (isLink) R.string.menu_qr_link_confirm_title
+            else R.string.menu_qr_confirm_title,
+        ),
+    )
+    MenuSheetDescription(
+        stringResource(
+            if (isLink) R.string.menu_qr_link_confirm_description
+            else R.string.menu_qr_confirm_description,
+        ),
+    )
+
+    if (session != null) {
+        val ip = session.ip.ifBlank { "—" }
+        val created = session.createdAt.ifBlank { "—" }
+        Text(
+            text = stringResource(R.string.menu_qr_confirm_ip) + ": $ip\n" +
+                stringResource(R.string.menu_qr_confirm_time) + ": $created",
+            color = palette.textMuted,
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            modifier = Modifier.padding(top = 12.dp),
+        )
+    }
+
+    qr.error?.let { error ->
+        Text(
+            text = qrErrorText(error),
+            color = ErrorRed,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(top = 10.dp),
+        )
+    }
+
+    MenuActionButton(
+        text = stringResource(
+            if (isLink) R.string.menu_qr_link_confirm_approve
+            else R.string.menu_qr_confirm_approve,
+        ),
+        onClick = if (isLink) onLink else onApprove,
+        palette = palette,
+        enabled = !qr.isLoading,
+        loading = qr.isLoading,
+    )
+    MenuActionButton(
+        text = stringResource(R.string.menu_qr_confirm_cancel),
+        onClick = onReject,
+        palette = palette,
+        enabled = !qr.isLoading,
+    )
+}
+
+@Composable
+private fun qrErrorText(error: QrLoginError): String = when (error) {
+    QrLoginError.Invalid -> stringResource(R.string.menu_qr_invalid)
+    QrLoginError.Expired -> stringResource(R.string.menu_qr_expired)
+    QrLoginError.Used -> stringResource(R.string.menu_qr_used)
+    QrLoginError.NotFound -> stringResource(R.string.menu_qr_not_found)
+    QrLoginError.LoginRequired -> stringResource(R.string.menu_qr_login_required)
+    QrLoginError.InspectFailed -> stringResource(R.string.menu_qr_inspect_failed)
+    QrLoginError.ApproveFailed -> stringResource(R.string.menu_qr_confirm_failed)
+    QrLoginError.RejectFailed -> stringResource(R.string.menu_qr_inspect_failed)
+    QrLoginError.LinkFailed -> stringResource(R.string.menu_qr_link_failed)
+}
+
+@Composable
+private fun MenuSheetTitle(text: String) {
+    Text(
+        text = text,
+        color = navigationPalette().textPrimary,
+        fontSize = 20.sp,
+        fontWeight = FontWeight.Bold,
+    )
+}
+
+@Composable
+private fun MenuSheetDescription(text: String) {
+    Text(
+        text = text,
+        color = navigationPalette().textMuted,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        modifier = Modifier.padding(top = 2.dp),
+    )
+}
+
+@Composable
+private fun MenuActionButton(
+    text: String,
+    onClick: () -> Unit,
+    palette: NavigationPalette,
+    enabled: Boolean = true,
+    loading: Boolean = false,
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled && !loading,
+        shape = RoundedCornerShape(12.dp),
+        color = palette.bar,
+        border = BorderStroke(1.dp, palette.barBorder),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (loading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = palette.accent,
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+            }
+            Text(
+                text = text,
+                color = if (enabled && !loading) palette.textPrimary else palette.textMuted,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
             )
         }

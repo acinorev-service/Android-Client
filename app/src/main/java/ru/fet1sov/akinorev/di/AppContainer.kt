@@ -21,6 +21,8 @@ import ru.fet1sov.akinorev.data.files.ContentResolverImageFileSource
 import ru.fet1sov.akinorev.data.files.ImageFileSource
 import ru.fet1sov.akinorev.data.inventory.DefaultInventoryRepository
 import ru.fet1sov.akinorev.data.inventory.InventoryRepository
+import ru.fet1sov.akinorev.data.legal.DefaultLegalRepository
+import ru.fet1sov.akinorev.data.legal.LegalRepository
 import ru.fet1sov.akinorev.data.library.DefaultLibraryRepository
 import ru.fet1sov.akinorev.data.library.LibraryRepository
 import ru.fet1sov.akinorev.data.links.DefaultLinkPreviewRepository
@@ -86,6 +88,7 @@ interface AppContainer {
     val pinnedChatsStore: PinnedChatsStore
     val linkPreviewRepository: LinkPreviewRepository
     val inventoryRepository: InventoryRepository
+    val legalRepository: LegalRepository
 }
 
 class DefaultAppContainer(
@@ -274,6 +277,10 @@ class DefaultAppContainer(
             api = networkModule.api,
             client = apiClient,
         )
+    }
+
+    override val legalRepository: LegalRepository by lazy {
+        DefaultLegalRepository(applicationContext)
     }
 
     private fun currentBatteryLevel(): Int? {

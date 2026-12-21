@@ -134,5 +134,39 @@ class PlayViewModelTest {
         viewModel.exitFullscreen()
         assertFalse(viewModel.uiState.value.isFullscreen)
     }
+
+    @Test
+    fun orientationChange_entersFullscreenInLandscapeAndExitsInPortrait() = runTest(mainDispatcher) {
+        api.onGetGame = { ApiFixtures.success(CatalogGamePayloadDto(game = ApiFixtures.catalogGame())) }
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.onOrientationChanged(isLandscape = true)
+        assertTrue(viewModel.uiState.value.isFullscreen)
+
+        viewModel.onOrientationChanged(isLandscape = false)
+        assertFalse(viewModel.uiState.value.isFullscreen)
+    }
+
+    @Test
+    fun pendingRelease_skipsGameSessionUntilRelease() = runTest(mainDispatcher) {
+        sessionManager.save(ApiFixtures.user.asDomain(), ApiFixtures.tokens.asDomain())
+        val future = java.time.Instant.now().plusSeconds(3600).toString()
+        api.onGetGame = {
+            ApiFixtures.success(
+                CatalogGamePayloadDto(game = ApiFixtures.catalogGame().copy(releaseAt = future)),
+            )
+        }
+        api.onGetGamePlayers = { ApiFixtures.success(ApiFixtures.gamePlayers("game-1", 0)) }
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertTrue(state.isReleasePending)
+        assertEquals("", state.gameUrl)
+        assertFalse(playSessionRepository.started.contains("game-1"))
+    }
 }
 

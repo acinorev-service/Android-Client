@@ -20,7 +20,6 @@ import ru.fet1sov.akinorev.data.auth.asDomain
 import ru.fet1sov.akinorev.data.notifications.DefaultNotificationPreferencesRepository
 import ru.fet1sov.akinorev.data.remote.ApiClient
 import ru.fet1sov.akinorev.data.remote.dto.ProfilePayloadDto
-import ru.fet1sov.akinorev.data.remote.dto.QrSessionDto
 import ru.fet1sov.akinorev.data.settings.AppSettingsRepository
 import ru.fet1sov.akinorev.model.AppLanguage
 import ru.fet1sov.akinorev.model.AppSettings
@@ -194,76 +193,6 @@ class SettingsViewModelTest {
         viewModel.selectTab(SettingsTab.Account)
 
         assertEquals(SettingsTab.Account, viewModel.uiState.value.activeTab)
-    }
-
-    @Test
-    fun qrScan_inspectsLoginSessionAndMovesToConfirm() = runTest(mainDispatcher) {
-        authorize()
-        api.onGetNotificationPreferences = { ApiFixtures.success(ApiFixtures.notificationPreferences()) }
-        api.onInspectQrLogin = {
-            ApiFixtures.success(
-                QrSessionDto(status = "pending", mode = "login", ip = "1.1.1.1"),
-            )
-        }
-
-        val viewModel = viewModel()
-        advanceUntilIdle()
-
-        viewModel.openQrScanner()
-        viewModel.inspectQr("token-token")
-        advanceUntilIdle()
-
-        val state = viewModel.uiState.value
-        assertEquals(QrStage.Confirm, state.qrStage)
-        assertEquals("token-token", state.qrSession?.token)
-        assertNull(state.qrError)
-    }
-
-    @Test
-    fun qrScan_invalidTokenShowsError() = runTest(mainDispatcher) {
-        authorize()
-        api.onGetNotificationPreferences = { ApiFixtures.success(ApiFixtures.notificationPreferences()) }
-        api.onInspectQrLogin = { ApiFixtures.error(404, "qr_not_found") }
-
-        val viewModel = viewModel()
-        advanceUntilIdle()
-
-        viewModel.openQrScanner()
-        viewModel.inspectQr("bad-token")
-        advanceUntilIdle()
-
-        val state = viewModel.uiState.value
-        assertEquals(QrStage.Scan, state.qrStage)
-        assertEquals(QrLoginError.NotFound, state.qrError)
-    }
-
-    @Test
-    fun qrApprove_closesScanner() = runTest(mainDispatcher) {
-        authorize()
-        api.onGetNotificationPreferences = { ApiFixtures.success(ApiFixtures.notificationPreferences()) }
-        api.onInspectQrLogin = {
-            ApiFixtures.success(
-                QrSessionDto(status = "pending", mode = "login", ip = "1.1.1.1"),
-            )
-        }
-        api.onApproveQrLogin = {
-            ApiFixtures.success(QrSessionDto(status = "approved"))
-        }
-
-        val viewModel = viewModel()
-        advanceUntilIdle()
-
-        viewModel.openQrScanner()
-        viewModel.inspectQr("token-token")
-        advanceUntilIdle()
-        assertEquals(QrStage.Confirm, viewModel.uiState.value.qrStage)
-
-        viewModel.approveQr()
-        advanceUntilIdle()
-
-        val state = viewModel.uiState.value
-        assertEquals(QrStage.Closed, state.qrStage)
-        assertNull(state.qrSession)
     }
 }
 

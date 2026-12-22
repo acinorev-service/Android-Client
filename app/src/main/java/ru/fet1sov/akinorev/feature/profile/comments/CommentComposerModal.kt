@@ -47,6 +47,7 @@ import ru.fet1sov.akinorev.ui.navigation.navigationPalette
 fun CommentComposerModal(
     parentId: String?,
     replyAuthor: PostAuthor?,
+    postAuthor: PostAuthor?,
     currentUser: CommentComposerUser?,
     isSubmitting: Boolean,
     error: PostActionError?,
@@ -60,6 +61,9 @@ fun CommentComposerModal(
     var emojiOpen by remember { mutableStateOf(false) }
     val isReply = parentId != null
     val replyUsername = replyAuthor?.username.orEmpty()
+    val postUsername = postAuthor?.username.orEmpty()
+    val recipient = if (isReply) replyAuthor else postAuthor
+    val recipientUsername = recipient?.username.orEmpty()
     val title = stringResource(
         if (isReply) R.string.community_comments_reply_title else R.string.community_comments_comment_title,
     )
@@ -80,7 +84,7 @@ fun CommentComposerModal(
     ) {
         ModalSheetTitle(text = title)
 
-                if (isReply) {
+                if (isReply || recipientUsername.isNotBlank()) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -90,26 +94,31 @@ fun CommentComposerModal(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        val target = replyAuthor
-                        if (target != null && replyUsername.isNotBlank()) {
+                        if (recipient != null && recipientUsername.isNotBlank()) {
                             UserAvatar(
-                                avatar = target.avatarPath,
-                                userId = target.id,
-                                username = replyUsername,
+                                avatar = recipient.avatarPath,
+                                userId = recipient.id,
+                                username = recipientUsername,
                                 size = 20.dp,
-                                isSubscribed = target.isSubscribed,
+                                isSubscribed = recipient.isSubscribed,
                                 showSubscriptionBadge = false,
                                 shape = CircleShape,
                             )
                             Text(
-                                text = stringResource(R.string.community_comments_reply_to_label),
+                                text = stringResource(
+                                    if (isReply) {
+                                        R.string.community_comments_reply_to_label
+                                    } else {
+                                        R.string.community_comments_to_label
+                                    },
+                                ),
                                 color = palette.textMuted,
                                 fontSize = 12.sp,
                             )
                             StyledName(
-                                text = replyUsername,
-                                nameColor = if (target.isSubscribed) target.nameColor else "",
-                                nameAnimation = if (target.isSubscribed) target.nameAnimation else "",
+                                text = recipientUsername,
+                                nameColor = if (recipient.isSubscribed) recipient.nameColor else "",
+                                nameAnimation = if (recipient.isSubscribed) recipient.nameAnimation else "",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 fallbackColor = palette.textPrimary,

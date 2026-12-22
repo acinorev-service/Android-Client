@@ -223,6 +223,7 @@ fun PostCard(
                 PostComments(
                     username = target.author.username,
                     postId = target.id,
+                    postAuthor = target.author,
                     onCountChanged = onCommentsCountChanged,
                     onOpenProfile = onOpenProfile,
                     onOpenLink = openLink,

@@ -65,6 +65,7 @@ import java.util.UUID
 fun PostComments(
     username: String,
     postId: String,
+    postAuthor: PostAuthor?,
     onCountChanged: (Int) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -351,6 +352,7 @@ fun PostComments(
         CommentComposerModal(
             parentId = composerParentId,
             replyAuthor = composerReplyAuthor,
+            postAuthor = postAuthor,
             currentUser = state.currentUser,
             isSubmitting = state.isSubmitting,
             error = state.submitError,

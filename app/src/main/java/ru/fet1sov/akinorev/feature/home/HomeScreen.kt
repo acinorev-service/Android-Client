@@ -618,6 +618,7 @@ private fun SearchResultRow(
                 userId = result.id,
                 username = result.username,
                 size = 44.dp,
+                isService = result.isService,
             )
             Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {

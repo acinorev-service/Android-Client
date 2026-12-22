@@ -738,6 +738,7 @@ private fun CustomerResultRow(
             username = user.username,
             size = 42.dp,
             shape = CircleShape,
+            isService = user.isService,
         )
         Column(modifier = Modifier.weight(1f)) {
             Row(
@@ -868,6 +869,7 @@ private fun ChatRow(
                     isSubscribed = chat.isSubscribed,
                     showSubscriptionBadge = false,
                     shape = CircleShape,
+                    isService = !chat.isGroup && chat.isService,
                 )
             }
             if (!chat.isNotes && !chat.isGroup && chat.online) {
@@ -1305,6 +1307,7 @@ private fun RequestRow(
                 username = request.peerUsername,
                 size = 48.dp,
                 shape = CircleShape,
+                isService = request.isService,
             )
             Column(modifier = Modifier.weight(1f)) {
                 if (request.isSubscribed) {
@@ -1497,6 +1500,7 @@ private fun ChatRequestDialog(
                         isSubscribed = profile.isSubscribed,
                         showSubscriptionBadge = false,
                         shape = CircleShape,
+                        isService = profile.isService,
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         if (profile.isSubscribed) {
@@ -1577,6 +1581,7 @@ private fun ChatRequestDialog(
                                         username = user.username,
                                         size = 34.dp,
                                         shape = RoundedCornerShape(10.dp),
+                                        isService = user.isService,
                                     )
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(

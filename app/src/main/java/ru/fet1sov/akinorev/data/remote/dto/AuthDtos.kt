@@ -25,6 +25,7 @@ data class UserDto(
     val avatar: String = "",
     @SerialName("dh_pub_key") val dhPubKey: String = "",
     @SerialName("is_subscribed") val isSubscribed: Boolean = false,
+    @SerialName("is_service") val isService: Boolean = false,
     @SerialName("subscription_expires_at") val subscriptionExpiresAt: String? = null,
     @SerialName("name_color") val nameColor: String = "",
     @SerialName("name_animation") val nameAnimation: String = "",

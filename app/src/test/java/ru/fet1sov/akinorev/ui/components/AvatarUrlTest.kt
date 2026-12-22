@@ -60,6 +60,28 @@ class AvatarUrlTest {
     }
 
     @Test
+    fun resolveAvatarUrl_serviceAccountAlwaysUsesOfficialAvatar() {
+        assertEquals(
+            ServiceAccountAvatar,
+            resolveAvatarUrl("", "service-id", isService = true),
+        )
+        assertEquals(
+            ServiceAccountAvatar,
+            resolveAvatarUrl("https://cdn.akinorev.ru/f/avatar.png", "service-id", isService = true),
+        )
+    }
+
+    @Test
+    fun resolveAvatarUrl_regularUserUsesAvatarOrEmpty() {
+        assertEquals("", resolveAvatarUrl("", "user-id"))
+        assertEquals("", resolveAvatarUrl("   ", "user-id"))
+        assertEquals(
+            "https://cdn.akinorev.ru/f/avatar.png",
+            resolveAvatarUrl("https://cdn.akinorev.ru/f/avatar.png", "user-id", isService = false),
+        )
+    }
+
+    @Test
     fun resolveMediaUrl_rewritesEmojiCdnUrl() {
         assertEquals(
             "http://192.168.1.142:8090/f/emoji.gif",

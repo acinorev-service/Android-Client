@@ -248,6 +248,7 @@ data class ForwardTargetUi(
     val peerUserId: String,
     val isGroup: Boolean = false,
     val isNotes: Boolean = false,
+    val isService: Boolean = false,
 )
 
 sealed interface ChatEffect {

@@ -765,6 +765,7 @@ class ChatViewModel(
                     peerUserId = it.peerUserId,
                     isGroup = it.isGroup,
                     isNotes = it.isNotes,
+                    isService = !it.isGroup && it.peerIsService,
                 )
             }
         mutableUiState.update {
@@ -1495,7 +1496,7 @@ class ChatViewModel(
                                     username = profile.username.ifBlank { name },
                                     avatar = profile.avatarPath,
                                     bio = profile.bio,
-                                    isService = false,
+                                    isService = profile.isService,
                                     isSubscribed = profile.isSubscribed,
                                     nameColor = profile.nameColor,
                                     nameAnimation = profile.nameAnimation,

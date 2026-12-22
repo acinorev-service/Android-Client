@@ -169,6 +169,7 @@ private fun ChatRequestDialog(
                         isSubscribed = profile.isSubscribed,
                         showSubscriptionBadge = false,
                         shape = RoundedCornerShape(4.dp),
+                        isService = profile.isService,
                     )
                 }
                 StyledName(

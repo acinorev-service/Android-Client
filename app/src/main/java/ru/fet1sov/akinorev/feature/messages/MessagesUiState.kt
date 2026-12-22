@@ -49,6 +49,7 @@ data class RequestListUi(
     val isSubscribed: Boolean,
     val nameColor: String,
     val nameAnimation: String,
+    val isService: Boolean = false,
 )
 
 data class UserSearchResultUi(

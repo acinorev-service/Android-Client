@@ -770,6 +770,7 @@ class MessagesViewModel(
                     isSubscribed = conversation.peerIsSubscribed,
                     nameColor = conversation.peerNameColor,
                     nameAnimation = conversation.peerNameAnimation,
+                    isService = conversation.peerIsService,
                 )
             }
 

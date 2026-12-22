@@ -893,6 +893,7 @@ private fun ChatHeaderBar(
                     username = if (header.isGroup) header.title else header.peerUsername,
                     size = 40.dp,
                     shape = CircleShape,
+                    isService = !header.isGroup && header.isService,
                 )
             }
         }
@@ -1048,6 +1049,7 @@ private fun ScheduledViewHeader(
                 username = header?.peerUsername.orEmpty(),
                 size = 40.dp,
                 shape = CircleShape,
+                isService = header != null && !header.isGroup && header.isService,
             )
         }
         Spacer(modifier = Modifier.width(10.dp))
@@ -1820,6 +1822,7 @@ private fun ForwardDialog(
                                     username = target.peerUsername,
                                     size = 40.dp,
                                     shape = CircleShape,
+                                    isService = target.isService,
                                 )
                             }
                             Spacer(modifier = Modifier.width(10.dp))

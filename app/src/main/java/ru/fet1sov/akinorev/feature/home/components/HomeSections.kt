@@ -359,6 +359,7 @@ private fun QuickSearchResultRow(
                     isSubscribed = result.isSubscribed,
                     showSubscriptionBadge = false,
                     shape = RoundedCornerShape(8.dp),
+                    isService = result.isService,
                 )
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {

@@ -90,6 +90,7 @@ fun ProfileHeaderSection(
                     isSubscribed = profile.isSubscribed,
                     showSubscriptionBadge = false,
                     shape = CircleShape,
+                    isService = profile.isService,
                 )
             }
         }

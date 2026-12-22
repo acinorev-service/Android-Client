@@ -534,6 +534,7 @@ private fun MentionCard(
             username = profile.username,
             size = 28.dp,
             shape = CircleShape,
+            isService = profile.isService,
         )
         Column(modifier = Modifier.widthIn(max = 170.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {

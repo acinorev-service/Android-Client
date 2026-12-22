@@ -31,30 +31,42 @@ fun UserAvatar(
     isSubscribed: Boolean = false,
     showSubscriptionBadge: Boolean = true,
     shape: Shape = RoundedCornerShape(10.dp),
+    isService: Boolean = false,
 ) {
     val palette = navigationPalette()
-    val url = remember(avatar, userId) { resolveAvatarUrl(avatar, userId) }
+    val url = remember(avatar, userId, isService) { resolveAvatarUrl(avatar, userId, isService) }
 
     Box(
         modifier = modifier.size(size),
         contentAlignment = Alignment.Center,
     ) {
-        RemoteImage(
-            url = url,
-            contentDescription = username,
-            modifier = Modifier.size(size),
-            shape = shape,
-            placeholder = {
-                Image(
-                    painter = painterResource(R.drawable.no_avatar_user),
-                    contentDescription = username,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(size)
-                        .clip(shape),
-                )
-            },
-        )
+        if (url == ServiceAccountAvatar) {
+            Image(
+                painter = painterResource(R.drawable.veronica_avatar),
+                contentDescription = username,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(size)
+                    .clip(shape),
+            )
+        } else {
+            RemoteImage(
+                url = url,
+                contentDescription = username,
+                modifier = Modifier.size(size),
+                shape = shape,
+                placeholder = {
+                    Image(
+                        painter = painterResource(R.drawable.no_avatar_user),
+                        contentDescription = username,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(size)
+                            .clip(shape),
+                    )
+                },
+            )
+        }
 
         if (isSubscribed && showSubscriptionBadge) {
             Box(
@@ -75,7 +87,10 @@ fun UserAvatar(
     }
 }
 
-fun resolveAvatarUrl(avatar: String, userId: String): String {
+const val ServiceAccountAvatar = "asset://veronica-avatar"
+
+fun resolveAvatarUrl(avatar: String, userId: String, isService: Boolean = false): String {
+    if (isService) return ServiceAccountAvatar
     val trimmed = avatar.trim()
     if (trimmed.isEmpty() || userId.isBlank()) return ""
     if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {

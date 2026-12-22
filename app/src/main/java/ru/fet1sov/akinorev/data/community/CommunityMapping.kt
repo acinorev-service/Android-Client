@@ -34,6 +34,7 @@ internal fun UserDto.toCommunityProfile(): CommunityProfile = CommunityProfile(
     nameAnimation = nameAnimation,
     badges = equippedBadges.orEmpty().mapNotNull(EquippedBadgeDto::toDomain),
     links = links.orEmpty().filter { it.isNotBlank() },
+    isService = isService,
 )
 
 private fun EquippedBadgeDto.toDomain(): ProfileBadge? {

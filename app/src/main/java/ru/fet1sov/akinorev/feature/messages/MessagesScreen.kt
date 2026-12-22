@@ -510,7 +510,7 @@ private fun TabButton(
     Row(
         modifier = modifier
             .clip(CircleShape)
-            .background(if (selected) palette.textPrimary else palette.activePill)
+            .background(if (selected) palette.textPrimary else palette.activePill.copy(alpha = 0.72f))
             .clickable(onClick = onClick)
             .padding(vertical = 9.dp, horizontal = 14.dp),
         horizontalArrangement = Arrangement.Center,

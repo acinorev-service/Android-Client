@@ -433,22 +433,26 @@ fun ChatComposer(
         }
         Row(verticalAlignment = Alignment.Bottom) {
             if (!recording) {
-                RoundIconButton(
-                    kind = AppIconKind.Emojis,
-                    palette = palette,
-                    enabled = !state.isSending,
-                    onClick = onToggleEmojiPicker,
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                if (!isEditing) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                     RoundIconButton(
-                        kind = AppIconKind.Plus,
+                        kind = AppIconKind.Emojis,
                         palette = palette,
                         enabled = !state.isSending,
-                        onClick = { filePicker.launch(arrayOf("*/*")) },
+                        onClick = onToggleEmojiPicker,
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    if (!isEditing) {
+                        RoundIconButton(
+                            kind = AppIconKind.Plus,
+                            palette = palette,
+                            enabled = !state.isSending,
+                            onClick = { filePicker.launch(arrayOf("*/*")) },
+                        )
+                    }
                 }
+                Spacer(modifier = Modifier.width(6.dp))
             }
 
             if (recording) {

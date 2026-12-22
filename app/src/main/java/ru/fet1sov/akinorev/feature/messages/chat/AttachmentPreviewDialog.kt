@@ -1,4 +1,4 @@
-package ru.fet1sov.akinorev.feature.messages.chat
+﻿package ru.fet1sov.akinorev.feature.messages.chat
 
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
@@ -56,6 +56,7 @@ import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ru.fet1sov.akinorev.R
+import ru.fet1sov.akinorev.ui.components.ModalSheet
 import ru.fet1sov.akinorev.ui.icons.AppIcon
 import ru.fet1sov.akinorev.ui.icons.AppIconKind
 import ru.fet1sov.akinorev.ui.navigation.NavigationPalette
@@ -103,83 +104,73 @@ internal fun AttachmentPreviewDialog(
 
     val rotated = remember(bitmap, rotation) { bitmap?.rotated(rotation) }
 
-    Dialog(
+    ModalSheet(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        scrollable = false,
     ) {
-        Column(
+        Row(
             modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black)
-                .systemBarsPadding(),
+                .fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(onClick = onDismiss) {
-                    Text(
-                        text = stringResource(R.string.messages_attachment_cancel),
-                        color = Color.White,
-                        fontSize = 14.sp,
-                    )
-                }
-                Spacer(modifier = Modifier.weight(1f))
-                TextButton(
-                    onClick = {
-                        val source = rotated ?: return@TextButton
-                        val cropped = source.cropped(crop) ?: return@TextButton
-                        val file = context.saveToCache(cropped)
-                        if (file != null) onApply(Uri.fromFile(file))
-                    },
-                ) {
-                    Text(
-                        text = stringResource(R.string.messages_attachment_apply),
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = stringResource(R.string.messages_attachment_cancel),
+                    color = Color.White,
+                    fontSize = 14.sp,
+                )
             }
+            Spacer(modifier = Modifier.weight(1f))
+            TextButton(
+                onClick = {
+                    val source = rotated ?: return@TextButton
+                    val cropped = source.cropped(crop) ?: return@TextButton
+                    val file = context.saveToCache(cropped)
+                    if (file != null) onApply(Uri.fromFile(file))
+                },
+            ) {
+                Text(
+                    text = stringResource(R.string.messages_attachment_apply),
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
 
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .padding(horizontal = 12.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                val source = rotated
-                if (source != null) {
-                    CropEditor(
-                        bitmap = source,
-                        crop = crop,
-                        onChange = { crop = it },
-                    )
-                } else {
-                    CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp)
-                }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(420.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            val source = rotated
+            if (source != null) {
+                CropEditor(
+                    bitmap = source,
+                    crop = crop,
+                    onChange = { crop = it },
+                )
+            } else {
+                CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp)
             }
+        }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 10.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ToolButton(
-                    kind = AppIconKind.Reply,
-                    label = stringResource(R.string.messages_attachment_rotate),
-                ) { rotation = (rotation + 90) % 360 }
-                Spacer(modifier = Modifier.width(24.dp))
-                ToolButton(
-                    kind = AppIconKind.Cross,
-                    label = stringResource(R.string.messages_attachment_reset),
-                ) { crop = CropRect.Default }
-            }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ToolButton(
+                kind = AppIconKind.Reply,
+                label = stringResource(R.string.messages_attachment_rotate),
+            ) { rotation = (rotation + 90) % 360 }
+            Spacer(modifier = Modifier.width(24.dp))
+            ToolButton(
+                kind = AppIconKind.Cross,
+                label = stringResource(R.string.messages_attachment_reset),
+            ) { crop = CropRect.Default }
         }
     }
 }

@@ -47,6 +47,8 @@ import ru.fet1sov.akinorev.R
 import ru.fet1sov.akinorev.data.emojis.EmojisRepository
 import ru.fet1sov.akinorev.data.remote.AuthResult
 import ru.fet1sov.akinorev.model.Emoji
+import ru.fet1sov.akinorev.ui.components.ModalSheet
+import ru.fet1sov.akinorev.ui.components.ModalSheetTitle
 import ru.fet1sov.akinorev.ui.components.RemoteImage
 import ru.fet1sov.akinorev.ui.components.resolveMediaUrl
 import ru.fet1sov.akinorev.ui.icons.AppIcon
@@ -117,56 +119,11 @@ fun BioEmojiPickerDialog(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val palette = navigationPalette()
 
-    Dialog(
+    ModalSheet(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = palette.bar,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.emojis_title),
-                            color = palette.textPrimary,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Surface(
-                            onClick = onDismiss,
-                            shape = CircleShape,
-                            color = androidx.compose.ui.graphics.Color.Transparent,
-                        ) {
-                            Box(
-                                modifier = Modifier.size(32.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                AppIcon(
-                                    kind = AppIconKind.Close,
-                                    tint = palette.textPrimary,
-                                    contentDescription = null,
-                                    size = 18.dp,
-                                )
-                            }
-                        }
-                    }
+        ModalSheetTitle(text = stringResource(R.string.emojis_title))
 
                     when {
                         state.isLoading -> Box(
@@ -230,8 +187,5 @@ fun BioEmojiPickerDialog(
                             }
                         }
                     }
-                }
-            }
-        }
     }
 }

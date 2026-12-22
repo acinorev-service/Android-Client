@@ -20,7 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -53,6 +54,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ru.fet1sov.akinorev.AcinorevApplication
 import ru.fet1sov.akinorev.R
 import ru.fet1sov.akinorev.model.CatalogGame
+import ru.fet1sov.akinorev.ui.components.ModalSheet
+import ru.fet1sov.akinorev.ui.components.ModalSheetTitle
 import ru.fet1sov.akinorev.ui.components.RemoteImage
 import ru.fet1sov.akinorev.ui.components.resolveMediaUrl
 import ru.fet1sov.akinorev.ui.format.genreDisplayName
@@ -63,6 +66,7 @@ import ru.fet1sov.akinorev.ui.icons.AppIconKind
 import ru.fet1sov.akinorev.ui.navigation.DarkNavigationPalette
 import ru.fet1sov.akinorev.ui.navigation.LightNavigationPalette
 import ru.fet1sov.akinorev.ui.navigation.NavigationPalette
+import ru.fet1sov.akinorev.ui.navigation.navigationPalette
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -569,54 +573,80 @@ private fun InviteDialog(
     onShare: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    val palette = navigationPalette()
+    ModalSheet(
         onDismissRequest = onDismiss,
-        title = { Text(text = stringResource(R.string.play_invite_title)) },
-        text = {
-            Column {
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        ModalSheetTitle(text = stringResource(R.string.play_invite_title))
+        Text(
+            text = stringResource(R.string.play_invite_hint),
+            color = palette.textMuted,
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(palette.barBorder.copy(alpha = 0.25f))
+                .padding(14.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.play_room),
+                color = palette.textMuted,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = roomCode,
+                color = palette.textPrimary,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Black,
+                modifier = Modifier.padding(vertical = 4.dp),
+            )
+            Text(
+                text = inviteLink,
+                color = palette.textMuted,
+                fontSize = 12.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (isCopied) {
+            Text(
+                text = stringResource(R.string.play_link_copied),
+                color = palette.accent,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+        ) {
+            TextButton(onClick = onCopy) {
                 Text(
-                    text = stringResource(R.string.play_invite_hint),
-                    fontSize = 13.sp,
+                    text = stringResource(R.string.play_copy_link),
+                    color = palette.textPrimary,
+                    fontWeight = FontWeight.SemiBold,
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+            }
+            Button(
+                onClick = onShare,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = palette.idleContent,
+                    contentColor = palette.bar,
+                ),
+            ) {
                 Text(
-                    text = stringResource(R.string.play_room),
-                    fontSize = 11.sp,
+                    text = stringResource(R.string.play_share_link),
                     fontWeight = FontWeight.Bold,
                 )
-                Text(
-                    text = roomCode,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Black,
-                    modifier = Modifier.padding(vertical = 4.dp),
-                )
-                Text(
-                    text = inviteLink,
-                    fontSize = 12.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (isCopied) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = stringResource(R.string.play_link_copied),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onShare) {
-                Text(text = stringResource(R.string.play_share_link))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onCopy) {
-                Text(text = stringResource(R.string.play_copy_link))
-            }
-        },
-    )
+        }
+    }
 }
 
 @Composable

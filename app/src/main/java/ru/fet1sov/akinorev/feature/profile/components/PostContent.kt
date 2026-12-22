@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -59,6 +60,7 @@ import ru.fet1sov.akinorev.model.PostContentPart
 import ru.fet1sov.akinorev.model.PostImage
 import ru.fet1sov.akinorev.model.splitPostContent
 import ru.fet1sov.akinorev.ui.components.MarkdownText
+import ru.fet1sov.akinorev.ui.components.ModalSheet
 import ru.fet1sov.akinorev.ui.components.RemoteImage
 import ru.fet1sov.akinorev.ui.components.resolveMediaUrl
 import ru.fet1sov.akinorev.ui.icons.AppIcon
@@ -515,53 +517,55 @@ private fun PostImageViewer(
     val start = initialIndex.coerceIn(0, urls.lastIndex)
     val pagerState = rememberPagerState(initialPage = start) { urls.size }
 
-    Dialog(
+    ModalSheet(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        scrollable = false,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.fillMaxSize(),
-            ) { page ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clickable(onClick = onDismiss),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    RemoteImage(
-                        url = resolveMediaUrl(urls[page]),
-                        contentDescription = null,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(8.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        contentScale = ContentScale.Fit,
-                    )
-                }
-            }
-
+            Spacer(modifier = Modifier.weight(1f))
             Surface(
                 onClick = onDismiss,
                 shape = RoundedCornerShape(50),
                 color = Color.Black.copy(alpha = 0.55f),
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(20.dp),
             ) {
                 Box(
-                    modifier = Modifier.size(40.dp),
+                    modifier = Modifier.size(36.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     AppIcon(
                         kind = AppIconKind.Close,
                         tint = Color.White,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color.Black),
+        ) {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxWidth().height(440.dp),
+            ) { page ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable(onClick = onDismiss)
+                        .padding(6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    RemoteImage(
+                        url = resolveMediaUrl(urls[page]),
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        shape = RoundedCornerShape(10.dp),
+                        contentScale = ContentScale.Fit,
                     )
                 }
             }

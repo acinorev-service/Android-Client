@@ -35,6 +35,8 @@ import ru.fet1sov.akinorev.feature.profile.components.PostComposer
 import ru.fet1sov.akinorev.feature.profile.components.PostLocaleSelector
 import ru.fet1sov.akinorev.feature.profile.components.postActionErrorText
 import ru.fet1sov.akinorev.ui.format.rememberScheduledAtLabel
+import ru.fet1sov.akinorev.ui.components.ModalSheet
+import ru.fet1sov.akinorev.ui.components.ModalSheetTitle
 import ru.fet1sov.akinorev.ui.icons.AppIcon
 import ru.fet1sov.akinorev.ui.icons.AppIconKind
 import ru.fet1sov.akinorev.ui.navigation.navigationPalette
@@ -58,59 +60,12 @@ fun CreatePostDialog(
     var emojiPickerOpen by remember { mutableStateOf(false) }
     val scheduled = state.scheduledAtMillis != null
 
-    Dialog(
+    ModalSheet(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        dismissEnabled = !state.isPublishing,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(20.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = palette.bar,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 640.dp)
-                        .verticalScroll(rememberScrollState())
-                        .padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.community_posts_create_title),
-                            color = palette.textPrimary,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Surface(
-                            onClick = onDismiss,
-                            enabled = !state.isPublishing,
-                            shape = CircleShape,
-                            color = Color.Transparent,
-                        ) {
-                            Box(
-                                modifier = Modifier.size(32.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                AppIcon(
-                                    kind = AppIconKind.Close,
-                                    tint = palette.textPrimary,
-                                    contentDescription = null,
-                                    size = 18.dp,
-                                )
-                            }
-                        }
-                    }
+        ModalSheetTitle(text = stringResource(R.string.community_posts_create_title))
 
                     PostComposer(
                         text = state.content[state.activeLocale].orEmpty(),
@@ -219,9 +174,6 @@ fun CreatePostDialog(
                             )
                         }
                     }
-                }
-            }
-        }
     }
 
     if (emojiPickerOpen) {

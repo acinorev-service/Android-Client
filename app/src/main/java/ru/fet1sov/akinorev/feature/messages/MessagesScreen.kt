@@ -85,6 +85,8 @@ import ru.fet1sov.akinorev.R
 import ru.fet1sov.akinorev.model.ConversationBlockState
 import ru.fet1sov.akinorev.ui.components.EmojiRichText
 import ru.fet1sov.akinorev.ui.components.LocalImage
+import ru.fet1sov.akinorev.ui.components.ModalSheet
+import ru.fet1sov.akinorev.ui.components.ModalSheetTitle
 import ru.fet1sov.akinorev.ui.components.PresenceDot
 import ru.fet1sov.akinorev.ui.components.ProfileName
 import ru.fet1sov.akinorev.ui.components.SkeletonBlock
@@ -1477,22 +1479,12 @@ private fun ChatRequestDialog(
     onDismiss: () -> Unit,
 ) {
     val profile = uiState.requestProfile
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(palette.screen)
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.messages_new_request_title),
-                color = palette.textPrimary,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Black,
-            )
-            if (profile != null) {
+    ModalSheet(
+        onDismissRequest = onDismiss,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        ModalSheetTitle(text = stringResource(R.string.messages_new_request_title))
+        if (profile != null) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1622,11 +1614,11 @@ private fun ChatRequestDialog(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(onClick = onDismiss, enabled = !uiState.isRequestSending) {
-                    Text(text = stringResource(R.string.messages_cancel), color = palette.textPrimary)
-                }
-                TextButton(
-                    onClick = onSubmit,
+            TextButton(onClick = onDismiss, enabled = !uiState.isRequestSending) {
+                Text(text = stringResource(R.string.messages_cancel), color = palette.textPrimary)
+            }
+            TextButton(
+                onClick = onSubmit,
                     enabled = uiState.requestUsername.trim().isNotEmpty() && !uiState.isRequestSending,
                 ) {
                     Text(
@@ -1644,7 +1636,6 @@ private fun ChatRequestDialog(
                     )
                 }
             }
-        }
     }
 }
 
@@ -1657,32 +1648,21 @@ private fun ConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(palette.screen)
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    ModalSheet(
+        onDismissRequest = onDismiss,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        ModalSheetTitle(text = title)
+        Text(text = text, color = palette.textMuted, fontSize = 14.sp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
         ) {
-            Text(
-                text = title,
-                color = palette.textPrimary,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Black,
-            )
-            Text(text = text, color = palette.textMuted, fontSize = 14.sp)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-            ) {
-                TextButton(onClick = onDismiss) {
-                    Text(text = stringResource(R.string.messages_cancel), color = palette.textPrimary)
-                }
-                TextButton(onClick = onConfirm) {
-                    Text(text = confirmLabel, color = DeleteColor, fontWeight = FontWeight.Bold)
-                }
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.messages_cancel), color = palette.textPrimary)
+            }
+            TextButton(onClick = onConfirm) {
+                Text(text = confirmLabel, color = DeleteColor, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -1706,26 +1686,18 @@ private fun GroupCreateDialog(
     val avatarPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
     ) { uri -> onAvatarPicked(uri?.toString()) }
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(palette.screen)
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                text = if (state.step == 1) {
-                    stringResource(R.string.messages_group_create_title)
-                } else {
-                    stringResource(R.string.messages_group_step_members)
-                },
-                color = palette.textPrimary,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Black,
-            )
-            if (state.step == 1) {
+    ModalSheet(
+        onDismissRequest = onDismiss,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        ModalSheetTitle(
+            text = if (state.step == 1) {
+                stringResource(R.string.messages_group_create_title)
+            } else {
+                stringResource(R.string.messages_group_step_members)
+            },
+        )
+        if (state.step == 1) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -2006,7 +1978,6 @@ private fun GroupCreateDialog(
                     }
                 }
             }
-        }
     }
 }
 

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,7 +15,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
@@ -39,6 +39,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.collectLatest
 import ru.fet1sov.akinorev.R
+import ru.fet1sov.akinorev.ui.components.ModalSheet
+import ru.fet1sov.akinorev.ui.components.ModalSheetTitle
 import ru.fet1sov.akinorev.ui.icons.AppIcon
 import ru.fet1sov.akinorev.ui.icons.AppIconKind
 import ru.fet1sov.akinorev.ui.navigation.NavigationPalette
@@ -305,27 +307,30 @@ private fun DeleteEmojiDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    ModalSheet(
         onDismissRequest = onDismiss,
-        containerColor = palette.bar,
-        titleContentColor = palette.textPrimary,
-        textContentColor = palette.textMuted,
-        title = {
-            Text(
-                text = stringResource(R.string.emojis_delete_confirm_title),
-                fontWeight = FontWeight.Black,
-            )
-        },
-        text = {
-            Text(
-                text = stringResource(
-                    R.string.emojis_delete_confirm_message,
-                    ":${emoji.name}:",
-                ),
-                lineHeight = 20.sp,
-            )
-        },
-        confirmButton = {
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        ModalSheetTitle(text = stringResource(R.string.emojis_delete_confirm_title))
+        Text(
+            text = stringResource(
+                R.string.emojis_delete_confirm_message,
+                ":${emoji.name}:",
+            ),
+            color = palette.textMuted,
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+        ) {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = stringResource(R.string.emojis_cancel),
+                    color = palette.textMuted,
+                )
+            }
             TextButton(onClick = onConfirm) {
                 Text(
                     text = stringResource(R.string.emojis_delete),
@@ -333,16 +338,8 @@ private fun DeleteEmojiDialog(
                     fontWeight = FontWeight.Bold,
                 )
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(
-                    text = stringResource(R.string.emojis_cancel),
-                    color = palette.textMuted,
-                )
-            }
-        },
-    )
+        }
+    }
 }
 
 private val EmojiCellMinSize = 92.dp

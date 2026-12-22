@@ -93,6 +93,8 @@ import ru.fet1sov.akinorev.ui.components.EmojiRichText
 import ru.fet1sov.akinorev.ui.components.ExternalLinkDialog
 import ru.fet1sov.akinorev.ui.components.LocalImage
 import ru.fet1sov.akinorev.ui.components.LocalNameAnimationsEnabled
+import ru.fet1sov.akinorev.ui.components.ModalSheet
+import ru.fet1sov.akinorev.ui.components.ModalSheetTitle
 import ru.fet1sov.akinorev.ui.components.PresenceDot
 import ru.fet1sov.akinorev.ui.components.ProfileName
 import ru.fet1sov.akinorev.ui.components.SkeletonBlock
@@ -1671,11 +1673,14 @@ private fun ImageLightbox(
         }
     }
 
-    Dialog(onDismissRequest = onDismiss) {
+    ModalSheet(
+        onDismissRequest = onDismiss,
+        scrollable = false,
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(14.dp))
                 .background(Color.Black)
                 .clickable(onClick = onDismiss)
                 .padding(6.dp),
@@ -1711,39 +1716,28 @@ private fun ConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(palette.screen)
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    ModalSheet(
+        onDismissRequest = onDismiss,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        ModalSheetTitle(text = title)
+        Text(text = text, color = palette.textMuted, fontSize = 14.sp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
         ) {
-            Text(
-                text = title,
-                color = palette.textPrimary,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Black,
-            )
-            Text(text = text, color = palette.textMuted, fontSize = 14.sp)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-            ) {
-                TextButton(onClick = onDismiss) {
-                    Text(
-                        text = stringResource(R.string.messages_cancel),
-                        color = palette.textPrimary,
-                    )
-                }
-                TextButton(onClick = onConfirm) {
-                    Text(
-                        text = confirmLabel,
-                        color = ChatDangerColor,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = stringResource(R.string.messages_cancel),
+                    color = palette.textPrimary,
+                )
+            }
+            TextButton(onClick = onConfirm) {
+                Text(
+                    text = confirmLabel,
+                    color = ChatDangerColor,
+                    fontWeight = FontWeight.Bold,
+                )
             }
         }
     }
@@ -1764,23 +1758,13 @@ private fun ForwardDialog(
             target.peerUsername.lowercase().contains(q)
         }
     }
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(palette.screen)
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.messages_forward_title),
-                color = palette.textPrimary,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Black,
-            )
-            Text(
-                text = stringResource(R.string.messages_forward_hint),
+    ModalSheet(
+        onDismissRequest = onDismiss,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        ModalSheetTitle(text = stringResource(R.string.messages_forward_title))
+        Text(
+            text = stringResource(R.string.messages_forward_hint),
                 color = palette.textMuted,
                 fontSize = 12.sp,
             )
@@ -1878,7 +1862,6 @@ private fun ForwardDialog(
                     )
                 }
             }
-        }
     }
 }
 
@@ -1895,23 +1878,13 @@ private fun ScheduleMessageDialog(
     var millis by remember { mutableLongStateOf(initial.timeInMillis) }
     val formatter = remember { DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm") }
     val tooSoon = millis <= System.currentTimeMillis() + 60_000L
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(palette.screen)
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.messages_scheduled_schedule_title),
-                color = palette.textPrimary,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Black,
-            )
-            Text(
-                text = stringResource(R.string.messages_scheduled_hint),
+    ModalSheet(
+        onDismissRequest = onDismiss,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        ModalSheetTitle(text = stringResource(R.string.messages_scheduled_schedule_title))
+        Text(
+            text = stringResource(R.string.messages_scheduled_hint),
                 color = palette.textMuted,
                 fontSize = 12.sp,
             )
@@ -1999,7 +1972,6 @@ private fun ScheduleMessageDialog(
                     )
                 }
             }
-        }
     }
 }
 
@@ -2048,27 +2020,17 @@ private fun GroupInfoDialog(
     onRemoveMember: (String) -> Unit,
 ) {
     var removeTarget by remember { mutableStateOf<GroupMemberUi?>(null) }
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(palette.screen)
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+    ModalSheet(
+        onDismissRequest = onDismiss,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        ModalSheetTitle(text = stringResource(R.string.messages_group_info_title))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                text = stringResource(R.string.messages_group_info_title),
-                color = palette.textPrimary,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Black,
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                UserAvatar(
-                    avatar = header.groupAvatar,
+            UserAvatar(
+                avatar = header.groupAvatar,
                     userId = header.conversationId,
                     username = header.title,
                     size = 56.dp,
@@ -2221,7 +2183,6 @@ private fun GroupInfoDialog(
             TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
                 Text(text = stringResource(R.string.messages_cancel), color = palette.textMuted)
             }
-        }
     }
     removeTarget?.let { member ->
         ConfirmDialog(
@@ -2285,25 +2246,15 @@ private fun GroupEditDialog(
     val avatarPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
     ) { uri -> if (uri != null) avatarUri = uri.toString() }
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(palette.screen)
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+    ModalSheet(
+        onDismissRequest = onDismiss,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        ModalSheetTitle(text = stringResource(R.string.messages_group_edit_title))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                text = stringResource(R.string.messages_group_edit_title),
-                color = palette.textPrimary,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Black,
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
                 Box(
                     modifier = Modifier
                         .size(64.dp)
@@ -2399,7 +2350,6 @@ private fun GroupEditDialog(
                     )
                 }
             }
-        }
     }
 }
 
@@ -2429,23 +2379,13 @@ private fun GroupInviteDialog(
                 }
             }
     }
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(palette.screen)
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.messages_group_invite_title),
-                color = palette.textPrimary,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Black,
-            )
-            SimpleInputField(
-                value = query,
+    ModalSheet(
+        onDismissRequest = onDismiss,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        ModalSheetTitle(text = stringResource(R.string.messages_group_invite_title))
+        SimpleInputField(
+            value = query,
                 onValueChange = { query = it },
                 placeholder = stringResource(R.string.messages_group_search_placeholder),
                 palette = palette,
@@ -2568,7 +2508,6 @@ private fun GroupInviteDialog(
                     )
                 }
             }
-        }
     }
 }
 

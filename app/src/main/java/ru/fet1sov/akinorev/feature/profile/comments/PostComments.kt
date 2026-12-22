@@ -50,6 +50,8 @@ import ru.fet1sov.akinorev.feature.profile.components.ProfileInlineError
 import ru.fet1sov.akinorev.feature.profile.components.postActionErrorText
 import ru.fet1sov.akinorev.model.PostAuthor
 import ru.fet1sov.akinorev.model.PostComment
+import ru.fet1sov.akinorev.ui.components.ModalSheet
+import ru.fet1sov.akinorev.ui.components.ModalSheetTitle
 import ru.fet1sov.akinorev.ui.components.StyledName
 import ru.fet1sov.akinorev.ui.components.UserAvatar
 import ru.fet1sov.akinorev.ui.format.formatCommentDate
@@ -284,34 +286,44 @@ fun PostComments(
 
         val currentDelete = deleteTarget
         if (currentDelete != null) {
-            AlertDialog(
+            ModalSheet(
                 onDismissRequest = {
                     if (state.deletingCommentId == null) deleteTarget = null
                 },
-                title = {
+                dismissEnabled = state.deletingCommentId == null,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                ModalSheetTitle(text = stringResource(R.string.community_comments_delete_title))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = stringResource(R.string.community_comments_delete_title),
-                        color = palette.textPrimary,
-                        fontWeight = FontWeight.Bold,
+                        text = stringResource(R.string.community_comments_delete_message),
+                        color = palette.textMuted,
+                        fontSize = 14.sp,
                     )
-                },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    state.deleteError?.let { error ->
                         Text(
-                            text = stringResource(R.string.community_comments_delete_message),
-                            color = palette.textMuted,
-                            fontSize = 14.sp,
+                            text = postActionErrorText(error),
+                            color = ErrorColor,
+                            fontSize = 13.sp,
                         )
-                        state.deleteError?.let { error ->
-                            Text(
-                                text = postActionErrorText(error),
-                                color = ErrorColor,
-                                fontSize = 13.sp,
-                            )
-                        }
                     }
-                },
-                confirmButton = {
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                ) {
+                    TextButton(
+                        onClick = {
+                            deleteTarget = null
+                            viewModel.clearDeleteError()
+                        },
+                        enabled = state.deletingCommentId == null,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.community_comments_delete_cancel),
+                            color = palette.textPrimary,
+                        )
+                    }
                     TextButton(
                         onClick = {
                             viewModel.clearDeleteError()
@@ -330,23 +342,8 @@ fun PostComments(
                             color = ErrorColor,
                         )
                     }
-                },
-                dismissButton = {
-                    TextButton(
-                        onClick = {
-                            deleteTarget = null
-                            viewModel.clearDeleteError()
-                        },
-                        enabled = state.deletingCommentId == null,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.community_comments_delete_cancel),
-                            color = palette.textPrimary,
-                        )
-                    }
-                },
-                containerColor = palette.bar,
-            )
+                }
+            }
         }
     }
 

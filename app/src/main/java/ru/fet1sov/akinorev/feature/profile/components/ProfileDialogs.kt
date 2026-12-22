@@ -1,4 +1,4 @@
-package ru.fet1sov.akinorev.feature.profile.components
+﻿package ru.fet1sov.akinorev.feature.profile.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -12,16 +12,12 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -41,8 +37,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import ru.fet1sov.akinorev.R
 import ru.fet1sov.akinorev.data.community.MaxPostImages
 import ru.fet1sov.akinorev.feature.profile.ComposerImageUi
@@ -51,6 +45,8 @@ import ru.fet1sov.akinorev.feature.profile.ReportDialogUiState
 import ru.fet1sov.akinorev.feature.profile.RepostDialogUiState
 import ru.fet1sov.akinorev.feature.profile.components.chatRequestErrorText
 import ru.fet1sov.akinorev.feature.profile.components.postActionErrorText
+import ru.fet1sov.akinorev.ui.components.ModalSheet
+import ru.fet1sov.akinorev.ui.components.ModalSheetTitle
 import ru.fet1sov.akinorev.ui.components.StyledName
 import ru.fet1sov.akinorev.ui.components.UserAvatar
 import ru.fet1sov.akinorev.ui.icons.AppIcon
@@ -692,65 +688,13 @@ private fun ProfileDialogCard(
     dismissEnabled: Boolean,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val palette = navigationPalette()
-    Dialog(
-        onDismissRequest = { if (dismissEnabled) onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ModalSheet(
+        onDismissRequest = onDismiss,
+        dismissEnabled = dismissEnabled,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(20.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = palette.bar,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 620.dp)
-                        .verticalScroll(rememberScrollState())
-                        .padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = title,
-                            color = palette.textPrimary,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Surface(
-                            onClick = onDismiss,
-                            enabled = dismissEnabled,
-                            shape = CircleShape,
-                            color = Color.Transparent,
-                        ) {
-                            Box(
-                                modifier = Modifier.size(32.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                AppIcon(
-                                    kind = AppIconKind.Close,
-                                    tint = palette.textPrimary,
-                                    contentDescription = null,
-                                    size = 18.dp,
-                                )
-                            }
-                        }
-                    }
-
-                    content()
-                }
-            }
-        }
+        ModalSheetTitle(text = title)
+        content()
     }
 }
 

@@ -39,6 +39,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import ru.fet1sov.akinorev.R
+import ru.fet1sov.akinorev.ui.components.ModalSheet
+import ru.fet1sov.akinorev.ui.components.ModalSheetTitle
 import ru.fet1sov.akinorev.ui.format.formatScheduledAt
 import ru.fet1sov.akinorev.ui.icons.AppIcon
 import ru.fet1sov.akinorev.ui.icons.AppIconKind
@@ -108,7 +110,7 @@ fun SchedulePostDialog(
         formatScheduledAt(selectedDateTimeMillis, Locale.getDefault())
     }
 
-    Dialog(
+    ModalSheet(
         onDismissRequest = {
             if (isTimeStep) {
                 isTimeStep = false
@@ -116,56 +118,9 @@ fun SchedulePostDialog(
                 onDismiss()
             }
         },
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(20.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = palette.bar,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 720.dp)
-                        .verticalScroll(rememberScrollState())
-                        .padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.community_posts_schedule_title),
-                            color = palette.textPrimary,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Surface(
-                            onClick = onDismiss,
-                            shape = CircleShape,
-                            color = Color.Transparent,
-                        ) {
-                            Box(
-                                modifier = Modifier.size(32.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                AppIcon(
-                                    kind = AppIconKind.Close,
-                                    tint = palette.textPrimary,
-                                    contentDescription = null,
-                                    size = 18.dp,
-                                )
-                            }
-                        }
-                    }
+        ModalSheetTitle(text = stringResource(R.string.community_posts_schedule_title))
 
                     Text(
                         text = stringResource(
@@ -262,9 +217,6 @@ fun SchedulePostDialog(
                             )
                         }
                     }
-                }
-            }
-        }
     }
 }
 

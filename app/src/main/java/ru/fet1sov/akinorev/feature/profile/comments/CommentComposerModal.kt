@@ -38,6 +38,8 @@ import ru.fet1sov.akinorev.feature.profile.components.ProfileBadges
 import ru.fet1sov.akinorev.feature.profile.components.postActionErrorText
 import ru.fet1sov.akinorev.model.PostAuthor
 import ru.fet1sov.akinorev.ui.components.StyledName
+import ru.fet1sov.akinorev.ui.components.ModalSheet
+import ru.fet1sov.akinorev.ui.components.ModalSheetTitle
 import ru.fet1sov.akinorev.ui.components.UserAvatar
 import ru.fet1sov.akinorev.ui.navigation.navigationPalette
 
@@ -71,31 +73,12 @@ fun CommentComposerModal(
         else -> stringResource(R.string.community_comments_placeholder)
     }
 
-    Dialog(
-        onDismissRequest = { if (!isSubmitting) onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ModalSheet(
+        onDismissRequest = onDismiss,
+        dismissEnabled = !isSubmitting,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 560.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(palette.bar)
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(
-                    text = title,
-                    color = palette.textPrimary,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                )
+        ModalSheetTitle(text = title)
 
                 if (isReply) {
                     Row(
@@ -259,8 +242,6 @@ fun CommentComposerModal(
                         )
                     }
                 }
-            }
-        }
     }
 
     if (emojiOpen) {

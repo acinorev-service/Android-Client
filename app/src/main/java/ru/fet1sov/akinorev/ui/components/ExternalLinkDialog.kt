@@ -16,8 +16,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -38,46 +38,34 @@ fun ExternalLinkDialog(
     onDismiss: () -> Unit,
 ) {
     val site = externalLinkDomain(url)
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .widthIn(max = 340.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(palette.bar)
-                .padding(20.dp),
+    ModalSheet(
+        onDismissRequest = onDismiss,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        ModalSheetTitle(text = stringResource(R.string.messages_leave_site_title))
+        Text(
+            text = stringResource(R.string.messages_leave_site_text, site),
+            color = palette.textMuted,
+            fontSize = 14.sp,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
         ) {
-            Text(
-                text = stringResource(R.string.messages_leave_site_title),
-                color = palette.textPrimary,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = stringResource(R.string.messages_leave_site_text, site),
-                color = palette.textMuted,
-                fontSize = 14.sp,
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                TextButton(onClick = onDismiss) {
-                    Text(
-                        text = stringResource(R.string.messages_leave_site_cancel),
-                        color = palette.textPrimary,
-                        fontSize = 14.sp,
-                    )
-                }
-                TextButton(onClick = onConfirm) {
-                    Text(
-                        text = stringResource(R.string.messages_leave_site_confirm),
-                        color = palette.textPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = stringResource(R.string.messages_leave_site_cancel),
+                    color = palette.textPrimary,
+                    fontSize = 14.sp,
+                )
+            }
+            TextButton(onClick = onConfirm) {
+                Text(
+                    text = stringResource(R.string.messages_leave_site_confirm),
+                    color = palette.textPrimary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                )
             }
         }
     }

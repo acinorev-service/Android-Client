@@ -48,6 +48,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ru.fet1sov.akinorev.R
 import ru.fet1sov.akinorev.ui.components.LocalImage
+import ru.fet1sov.akinorev.ui.components.ModalSheet
+import ru.fet1sov.akinorev.ui.components.ModalSheetTitle
 import ru.fet1sov.akinorev.ui.icons.AppIcon
 import ru.fet1sov.akinorev.ui.icons.AppIconKind
 import ru.fet1sov.akinorev.ui.navigation.NavigationPalette
@@ -225,26 +227,27 @@ private fun DiscardChangesDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val titleColor = if (palette.bar.luminance() > 0.5f) WarningYellowOnLight else WarningYellowOnDark
-
-    AlertDialog(
+    ModalSheet(
         onDismissRequest = onDismiss,
-        containerColor = palette.bar,
-        titleContentColor = titleColor,
-        textContentColor = palette.textMuted,
-        title = {
-            Text(
-                text = stringResource(R.string.emojis_discard_title),
-                fontWeight = FontWeight.Black,
-            )
-        },
-        text = {
-            Text(
-                text = stringResource(R.string.emojis_discard_message),
-                lineHeight = 20.sp,
-            )
-        },
-        confirmButton = {
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        ModalSheetTitle(text = stringResource(R.string.emojis_discard_title))
+        Text(
+            text = stringResource(R.string.emojis_discard_message),
+            color = palette.textMuted,
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+        ) {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = stringResource(R.string.emojis_cancel),
+                    color = palette.textMuted,
+                )
+            }
             TextButton(onClick = onConfirm) {
                 Text(
                     text = stringResource(R.string.emojis_discard_confirm),
@@ -252,16 +255,8 @@ private fun DiscardChangesDialog(
                     fontWeight = FontWeight.Bold,
                 )
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(
-                    text = stringResource(R.string.emojis_cancel),
-                    color = palette.textMuted,
-                )
-            }
-        },
-    )
+        }
+    }
 }
 
 @Composable

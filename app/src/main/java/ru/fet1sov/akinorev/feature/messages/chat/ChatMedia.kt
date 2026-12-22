@@ -8,10 +8,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -38,6 +40,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import ru.fet1sov.akinorev.ui.components.ModalSheet
 import ru.fet1sov.akinorev.ui.icons.AppIcon
 import ru.fet1sov.akinorev.ui.icons.AppIconKind
 import java.io.File
@@ -261,15 +264,16 @@ fun VideoAttachmentDialog(
                 .absolutePath
         }
     }
-    Dialog(
+    ModalSheet(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        scrollable = false,
     ) {
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black)
-                .systemBarsPadding(),
+                .fillMaxWidth()
+                .height(420.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color.Black),
         ) {
             when {
                 failed -> CircularProgressIndicator(
@@ -304,18 +308,6 @@ fun VideoAttachmentDialog(
                     },
                     modifier = Modifier.fillMaxSize(),
                 )
-            }
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(10.dp)
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.55f))
-                    .clickable(onClick = onDismiss),
-                contentAlignment = Alignment.Center,
-            ) {
-                AppIcon(kind = AppIconKind.Cross, tint = Color.White, size = 16.dp)
             }
         }
     }

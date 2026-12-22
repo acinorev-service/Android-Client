@@ -57,6 +57,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ru.fet1sov.akinorev.R
 import ru.fet1sov.akinorev.model.PaymentErrorKind
 import ru.fet1sov.akinorev.model.PaymentLaunch
+import ru.fet1sov.akinorev.ui.components.ModalSheet
 import ru.fet1sov.akinorev.ui.components.ProfileHeader
 import ru.fet1sov.akinorev.ui.components.SkeletonBlock
 import ru.fet1sov.akinorev.ui.components.SubscriptionCard
@@ -78,8 +79,7 @@ fun MenuScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val palette = navigationPalette()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val qrSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
     var isSubscriptionSheetVisible by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(uiState.crystalPayment) {
@@ -163,15 +163,12 @@ fun MenuScreen(
     }
 
     if (isSubscriptionSheetVisible) {
-        ModalBottomSheet(
+        ModalSheet(
             onDismissRequest = {
                 isSubscriptionSheetVisible = false
                 viewModel.clearCrystalPaymentError()
             },
-            sheetState = sheetState,
-            containerColor = palette.bar,
         ) {
-            Column(modifier = Modifier.padding(horizontal = 30.dp)) {
                 Text(
                     text = stringResource(R.string.subscription_title),
                     color = palette.textPrimary,
@@ -272,16 +269,13 @@ fun MenuScreen(
                         fontWeight = FontWeight.Bold,
                     )
                 }
-                Spacer(modifier = Modifier.height(24.dp))
             }
         }
-    }
 
     if (uiState.qr.stage != QrStage.Closed) {
         QrLoginSheet(
             qr = uiState.qr,
             palette = palette,
-            sheetState = qrSheetState,
             onDismiss = viewModel::closeQrScanner,
             onTokenDetected = viewModel::inspectQr,
             onApprove = viewModel::approveQr,
@@ -414,48 +408,34 @@ private fun MenuRow(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun QrLoginSheet(
     qr: QrLoginUiState,
     palette: NavigationPalette,
-    sheetState: SheetState,
     onDismiss: () -> Unit,
     onTokenDetected: (String) -> Unit,
     onApprove: () -> Unit,
     onReject: () -> Unit,
     onLink: () -> Unit,
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = palette.bar,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 30.dp)
-                .padding(bottom = 24.dp),
-        ) {
-            when (qr.stage) {
-                QrStage.Scan -> QrScanPane(
-                    qr = qr,
-                    palette = palette,
-                    onTokenDetected = onTokenDetected,
-                    onCancel = onDismiss,
-                )
+    ModalSheet(onDismissRequest = onDismiss) {
+        when (qr.stage) {
+            QrStage.Scan -> QrScanPane(
+                qr = qr,
+                palette = palette,
+                onTokenDetected = onTokenDetected,
+                onCancel = onDismiss,
+            )
 
-                QrStage.Confirm -> QrConfirmPane(
-                    qr = qr,
-                    palette = palette,
-                    onApprove = onApprove,
-                    onReject = onReject,
-                    onLink = onLink,
-                )
+            QrStage.Confirm -> QrConfirmPane(
+                qr = qr,
+                palette = palette,
+                onApprove = onApprove,
+                onReject = onReject,
+                onLink = onLink,
+            )
 
-                QrStage.Closed -> Unit
-            }
+            QrStage.Closed -> Unit
         }
     }
 }

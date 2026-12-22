@@ -1,4 +1,4 @@
-package ru.fet1sov.akinorev.feature.messages.chat
+﻿package ru.fet1sov.akinorev.feature.messages.chat
 
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
@@ -880,7 +880,7 @@ private fun ChatHeaderBar(
                         modifier = Modifier
                             .fillMaxSize()
                             .clip(CircleShape)
-                            .background(palette.activePill),
+                            .background(palette.subtleSurface),
                         contentAlignment = Alignment.Center,
                     ) {
                         AppIcon(kind = AppIconKind.Community, tint = palette.textMuted, size = 22.dp)
@@ -1065,7 +1065,7 @@ private fun ScheduledViewHeader(
         Box(
             modifier = Modifier
                 .clip(CircleShape)
-                .background(palette.activePill)
+                .background(palette.subtleSurface)
                 .padding(horizontal = 8.dp, vertical = 2.dp),
         ) {
             Text(
@@ -1332,7 +1332,7 @@ private fun PinnedBar(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(palette.bar.copy(alpha = 0.94f))
+            .background(palette.subtleSurface.copy(alpha = 0.94f))
             .border(1.dp, palette.barBorder.copy(alpha = 0.5f)),
     ) {
         Box(
@@ -1442,7 +1442,7 @@ private fun DateSeparator(
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier
                 .clip(CircleShape)
-                .background(palette.activePill)
+                .background(palette.subtleSurface)
                 .padding(horizontal = 12.dp, vertical = 4.dp),
         )
     }
@@ -1458,7 +1458,7 @@ private fun TypingIndicator(palette: NavigationPalette) {
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 4.dp, bottomEnd = 16.dp))
-                .background(palette.activePill)
+                .background(palette.subtleSurface)
                 .padding(horizontal = 14.dp, vertical = 11.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1909,7 +1909,7 @@ private fun ScheduleMessageDialog(
                         ).show()
                     },
                     shape = RoundedCornerShape(10.dp),
-                    color = palette.activePill,
+                    color = palette.subtleSurface,
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(
@@ -1937,7 +1937,7 @@ private fun ScheduleMessageDialog(
                         ).show()
                     },
                     shape = RoundedCornerShape(10.dp),
-                    color = palette.activePill,
+                    color = palette.subtleSurface,
                 ) {
                     Text(
                         text = "🕒",
@@ -1991,7 +1991,7 @@ private fun SimpleInputField(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(palette.activePill)
+            .background(palette.subtleSurface)
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         if (value.isEmpty()) {
@@ -2215,7 +2215,7 @@ private fun DialogAction(
         onClick = onClick,
         enabled = enabled,
         shape = RoundedCornerShape(12.dp),
-        color = palette.activePill,
+        color = palette.subtleSurface,
         modifier = modifier,
     ) {
         Box(
@@ -2262,7 +2262,7 @@ private fun GroupEditDialog(
                     modifier = Modifier
                         .size(64.dp)
                         .clip(CircleShape)
-                        .background(palette.activePill)
+                        .background(palette.subtleSurface)
                         .clickable(enabled = !busy) {
                             avatarPicker.launch(
                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
@@ -2436,7 +2436,7 @@ private fun GroupInviteDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (selected) palette.activePill else Color.Transparent)
+                            .background(if (selected) palette.subtleSurface else Color.Transparent)
                             .clickable(enabled = candidate.canAdd) { onToggle(candidate.id) }
                             .padding(vertical = 6.dp, horizontal = 4.dp)
                             .graphicsLayer { alpha = if (candidate.canAdd) 1f else 0.5f },

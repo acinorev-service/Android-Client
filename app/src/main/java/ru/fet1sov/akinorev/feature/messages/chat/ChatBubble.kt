@@ -1,4 +1,4 @@
-package ru.fet1sov.akinorev.feature.messages.chat
+﻿package ru.fet1sov.akinorev.feature.messages.chat
 
 import android.graphics.BitmapFactory
 import androidx.compose.animation.core.Animatable
@@ -155,7 +155,7 @@ fun ChatBubble(
         }
     }
 
-    val bubbleColor = if (ui.isOwn) palette.textPrimary else palette.activePill
+    val bubbleColor = if (ui.isOwn) palette.textPrimary else palette.subtleSurface
     val contentColor = if (ui.isOwn) palette.bar else palette.textPrimary
     val shape = if (ui.isOwn) {
         RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 6.dp)
@@ -1336,7 +1336,7 @@ private fun ReactionCarousel(
             }
             .widthIn(max = PickerMaxWidth)
             .clip(RoundedCornerShape(50))
-            .background(palette.bar)
+            .background(palette.subtleSurface)
             .border(1.dp, palette.barBorder, RoundedCornerShape(50))
             .padding(horizontal = 4.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,

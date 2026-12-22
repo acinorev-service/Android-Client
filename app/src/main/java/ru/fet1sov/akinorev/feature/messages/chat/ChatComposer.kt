@@ -1,4 +1,4 @@
-package ru.fet1sov.akinorev.feature.messages.chat
+﻿package ru.fet1sov.akinorev.feature.messages.chat
 
 import android.Manifest
 import android.content.Context
@@ -141,7 +141,7 @@ fun ChatComposer(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(palette.activePill)
+                    .background(palette.subtleSurface)
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -163,7 +163,7 @@ fun ChatComposer(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(palette.activePill)
+                    .background(palette.subtleSurface)
                     .padding(horizontal = 12.dp, vertical = 10.dp),
             ) {
                 Text(
@@ -207,7 +207,7 @@ fun ChatComposer(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
-                    .background(palette.activePill)
+                    .background(palette.subtleSurface)
                     .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -259,7 +259,7 @@ fun ChatComposer(
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
-                    .background(palette.activePill)
+                    .background(palette.subtleSurface)
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -460,7 +460,7 @@ fun ChatComposer(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(18.dp))
-                        .background(palette.activePill)
+                        .background(palette.subtleSurface)
                         .padding(horizontal = 12.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -492,7 +492,7 @@ fun ChatComposer(
                     text = state.text,
                     emojiUrls = emojiUrls,
                     textStyle = TextStyle(fontSize = 15.sp, color = palette.textPrimary),
-                    containerColor = palette.activePill,
+                    containerColor = palette.subtleSurface,
                     cursorColor = palette.textPrimary,
                     placeholderColor = palette.textMuted,
                     placeholder = when {
@@ -714,7 +714,7 @@ private fun PendingAttachmentChip(
                     modifier = Modifier
                         .size(width = 110.dp, height = 72.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(palette.activePill)
+                        .background(palette.subtleSurface)
                         .padding(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -777,7 +777,7 @@ private fun ComposerLinkPreviewCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(palette.activePill)
+            .background(palette.subtleSurface)
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -876,7 +876,7 @@ private fun QuotePanel(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(palette.activePill)
+            .background(palette.subtleSurface)
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -922,7 +922,7 @@ private fun EmojiPanel(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(palette.activePill)
+            .background(palette.subtleSurface)
             .border(1.dp, palette.barBorder.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
             .padding(6.dp),
     ) {
@@ -990,7 +990,7 @@ private fun RoundIconButton(
         modifier = Modifier
             .size(ComposerButtonSize)
             .clip(CircleShape)
-            .background(if (filled) palette.textPrimary else palette.activePill)
+            .background(if (filled) palette.textPrimary else palette.subtleSurface)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

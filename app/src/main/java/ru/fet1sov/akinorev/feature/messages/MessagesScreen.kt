@@ -1,4 +1,4 @@
-package ru.fet1sov.akinorev.feature.messages
+﻿package ru.fet1sov.akinorev.feature.messages
 
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -433,7 +433,7 @@ private fun SearchField(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(palette.activePill)
+            .background(palette.subtleSurface)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -827,8 +827,8 @@ private fun ChatRow(
             .clip(shape)
             .background(
                 when {
-                    isDragging -> palette.activePill
-                    selected -> palette.activePill
+                    isDragging -> palette.subtleSurface
+                    selected -> palette.subtleSurface
                     else -> Color.Transparent
                 },
             )
@@ -861,7 +861,7 @@ private fun ChatRow(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(CircleShape)
-                        .background(palette.activePill),
+                        .background(palette.subtleSurface),
                     contentAlignment = Alignment.Center,
                 ) {
                     AppIcon(kind = AppIconKind.Community, tint = palette.textMuted, size = 22.dp)
@@ -1303,7 +1303,7 @@ private fun RequestRow(
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 8.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(palette.bar)
+            .background(palette.subtleSurface)
             .clickable(onClick = onOpen)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1377,7 +1377,7 @@ private fun RequestRow(
                 Surface(
                     onClick = onOpen,
                     shape = RoundedCornerShape(10.dp),
-                    color = palette.activePill,
+                    color = palette.subtleSurface,
                 ) {
                     Text(
                         text = stringResource(R.string.messages_open).uppercase(),
@@ -1437,7 +1437,7 @@ private fun EmptyState(
             modifier = Modifier
                 .size(72.dp)
                 .clip(CircleShape)
-                .background(palette.activePill),
+                .background(palette.subtleSurface),
             contentAlignment = Alignment.Center,
         ) {
             AppIcon(kind = AppIconKind.Messages, tint = palette.textMuted, size = 32.dp)
@@ -1564,10 +1564,10 @@ private fun ChatRequestDialog(
                 ) {
                     Column(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(palette.bar)
-                            .border(1.dp, palette.barBorder, RoundedCornerShape(14.dp)),
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(palette.subtleSurface)
+            .border(1.dp, palette.barBorder, RoundedCornerShape(14.dp)),
                     ) {
                         if (uiState.requestSuggestionsLoading && uiState.requestSuggestions.isEmpty()) {
                             Text(
@@ -1722,7 +1722,7 @@ private fun GroupCreateDialog(
                         modifier = Modifier
                             .size(74.dp)
                             .clip(CircleShape)
-                            .background(palette.activePill)
+                            .background(palette.subtleSurface)
                             .clickable(enabled = !state.avatarUploading) {
                                 avatarPicker.launch(
                                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
@@ -1868,7 +1868,7 @@ private fun GroupCreateDialog(
                         .fillMaxWidth()
                         .heightIn(max = 260.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(palette.activePill),
+                        .background(palette.subtleSurface),
                 ) {
                     if (state.candidates.isEmpty() && state.loading) {
                         item {
@@ -2010,7 +2010,7 @@ private fun SimpleInputField(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(palette.activePill)
+            .background(palette.subtleSurface)
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         if (value.isEmpty()) {

@@ -10,6 +10,7 @@ import ru.fet1sov.akinorev.ui.theme.DarkPrimaryPrimary
 import ru.fet1sov.akinorev.ui.theme.DarkSecondaryDark
 import ru.fet1sov.akinorev.ui.theme.DarkSecondaryLight
 import ru.fet1sov.akinorev.ui.theme.DarkSecondaryPrimary
+import ru.fet1sov.akinorev.ui.theme.DarkSubtleSurface
 import ru.fet1sov.akinorev.ui.theme.LightPrimaryDark
 import ru.fet1sov.akinorev.ui.theme.LightPrimaryPrimary
 import ru.fet1sov.akinorev.ui.theme.LightSecondaryDark
@@ -44,7 +45,7 @@ val DarkNavigationPalette = NavigationPalette(
     textMuted = DarkPrimaryDark,
     badge = DarkPrimaryPrimary,
     badgeText = DarkSecondaryPrimary,
-    subtleSurface = Color(0xFF2A2A2A),
+    subtleSurface = DarkSubtleSurface,
 )
 
 val LightNavigationPalette = NavigationPalette(

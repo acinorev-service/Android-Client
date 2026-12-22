@@ -61,6 +61,7 @@ class FakeMessengerSession : MessengerSession {
     var createGroupCalls = mutableListOf<List<String>>()
     var transcribeCalls = mutableListOf<Triple<String, String, Int>>()
     var savedDrafts = mutableListOf<Pair<String, String>>()
+    var loadConversationsBlock: (suspend () -> Unit)? = null
 
     override fun start() {
         started = true
@@ -74,7 +75,9 @@ class FakeMessengerSession : MessengerSession {
         activeConversationId = conversationId
     }
 
-    override suspend fun loadConversations() = Unit
+    override suspend fun loadConversations() {
+        loadConversationsBlock?.invoke()
+    }
 
     override suspend fun openConversation(conversationId: String) = Unit
 

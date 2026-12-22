@@ -105,6 +105,7 @@ data class MessagesUiState(
     val isAuthPending: Boolean = true,
     val isAuthenticated: Boolean = false,
     val isLoading: Boolean = false,
+    val isInitialLoading: Boolean = false,
     val panel: MessagesPanel = MessagesPanel.Chats,
     val chats: List<ChatListUi> = emptyList(),
     val requests: List<RequestListUi> = emptyList(),

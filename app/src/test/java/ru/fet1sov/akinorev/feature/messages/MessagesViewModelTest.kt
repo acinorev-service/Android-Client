@@ -1,5 +1,6 @@
 package ru.fet1sov.akinorev.feature.messages
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -13,7 +14,10 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import retrofit2.Response
 import ru.fet1sov.akinorev.MainDispatcherRule
+import ru.fet1sov.akinorev.data.remote.dto.ApiEnvelope
+import ru.fet1sov.akinorev.data.remote.dto.PinnedChatsDto
 import ru.fet1sov.akinorev.data.auth.SessionManager
 import ru.fet1sov.akinorev.data.messages.DefaultMessagesRepository
 import ru.fet1sov.akinorev.data.messages.PinnedChatsStore
@@ -185,6 +189,38 @@ class MessagesViewModelTest {
         assertEquals("voice", state.chats.first { it.id == "c3" }.preview)
         assertTrue(state.chats.first { it.id == "c3" }.previewFromMe)
         assertTrue(state.chats.first { it.id == "c4" }.isNotes)
+    }
+
+    @Test
+    fun initialLoadingWaitsForConversationsAndPinnedChats() = runTest(mainDispatcher) {
+        session.conversations.value = listOf(
+            conversation("c1", peer = "alice"),
+            conversation("c2", peer = "bob"),
+        )
+        val conversationsGate = CompletableDeferred<Unit>()
+        val pinnedGate = CompletableDeferred<Unit>()
+        session.loadConversationsBlock = { conversationsGate.await() }
+        api.onGetPinnedChats = {
+            pinnedGate.await()
+            Response.success(ApiEnvelope(data = PinnedChatsDto(pinned = listOf("c2"))))
+        }
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.isInitialLoading)
+
+        pinnedGate.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isInitialLoading)
+
+        conversationsGate.complete(Unit)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertFalse(state.isInitialLoading)
+        assertEquals(listOf("c2", "c1"), state.chats.map { it.id })
+        assertTrue(state.chats.first().isPinned)
     }
 
     @Test

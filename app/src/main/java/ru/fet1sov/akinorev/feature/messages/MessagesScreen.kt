@@ -231,6 +231,9 @@ fun MessagesScreen(
                 RequestsPage(
                     requests = uiState.requests,
                     query = uiState.searchQuery,
+                    loading = uiState.isAuthPending ||
+                        uiState.isInitialLoading ||
+                        (uiState.isLoading && uiState.requests.isEmpty()),
                     palette = palette,
                     onOpen = onOpenConversation,
                     onAccept = messagesViewModel::acceptRequest,
@@ -568,7 +571,10 @@ private fun ChatsPage(
     val globalUsers = uiState.userSearchResults
     val showSearchSection = query.isNotEmpty() && uiState.panel == MessagesPanel.Chats
 
-    if (uiState.isLoading && uiState.chats.isEmpty()) {
+    if (uiState.isAuthPending ||
+        uiState.isInitialLoading ||
+        (uiState.isLoading && uiState.chats.isEmpty())
+    ) {
         ChatListSkeleton(palette)
         return
     }
@@ -1246,11 +1252,16 @@ private fun GripDots(color: Color) {
 private fun RequestsPage(
     requests: List<RequestListUi>,
     query: String,
+    loading: Boolean,
     palette: NavigationPalette,
     onOpen: (String) -> Unit,
     onAccept: (String) -> Unit,
     onReject: (String) -> Unit,
 ) {
+    if (loading) {
+        ChatListSkeleton(palette)
+        return
+    }
     val q = query.trim().lowercase()
     val filtered = if (q.isEmpty()) requests else requests.filter { it.peerUsername.lowercase().contains(q) }
     if (filtered.isEmpty()) {

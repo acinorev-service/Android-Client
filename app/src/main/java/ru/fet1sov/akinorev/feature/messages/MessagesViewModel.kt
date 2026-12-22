@@ -7,6 +7,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -68,8 +70,11 @@ class MessagesViewModel(
 
     private val presenceByUsername = MutableStateFlow<Map<String, PeerPresence>>(emptyMap())
     private val emojiUrlsState = MutableStateFlow<Map<String, String>>(emptyMap())
+    private val emojiRequests = mutableSetOf<String>()
+    private val emojiJobs = mutableSetOf<Job>()
     private var watchedUsernames: Set<String> = emptySet()
     private var sessionStarted = false
+    private var initialLoadJob: Job? = null
     private var requestedUsername: String = ""
     private var userSearchJob: Job? = null
     private var userSearchSeq = 0
@@ -82,11 +87,6 @@ class MessagesViewModel(
     init {
         viewModelScope.launch {
             pinnedChatsStore.ids.collect { rebuild() }
-        }
-        viewModelScope.launch {
-            authRepository.session.collect { state ->
-                if (state is SessionState.Authorized) loadPinned()
-            }
         }
         viewModelScope.launch {
             authRepository.session.collect { state ->
@@ -105,6 +105,8 @@ class MessagesViewModel(
                     }
 
                     state is SessionState.Guest -> {
+                        initialLoadJob?.cancel()
+                        initialLoadJob = null
                         sessionStarted = false
                         session.stop()
                         mutableUiState.value = MessagesUiState(isAuthPending = false)
@@ -170,7 +172,39 @@ class MessagesViewModel(
 
     fun refresh() {
         if (authRepository.session.value !is SessionState.Authorized) return
-        viewModelScope.launch { session.loadConversations() }
+        if (initialLoadJob == null) {
+            mutableUiState.update { it.copy(isInitialLoading = true) }
+            initialLoadJob = viewModelScope.launch {
+                try {
+                    loadInitialData()
+                } finally {
+                    initialLoadJob = null
+                    mutableUiState.update { it.copy(isInitialLoading = false) }
+                }
+            }
+        }
+    }
+
+    private suspend fun loadInitialData() {
+        coroutineScope {
+            launch { session.loadConversations() }
+            launch {
+                when (val result = repository.fetchPinnedChats()) {
+                    is AuthResult.Success -> pinnedChatsStore.setAll(result.value)
+                    is AuthResult.Failure -> Unit
+                }
+            }
+        }
+        rebuild()
+        var batch = 0
+        while (batch < EmojiInitialBatches) {
+            resolveEmojiUrls(currentEmojiTexts())
+            val jobs = emojiJobs.toList()
+            if (jobs.isEmpty()) break
+            jobs.joinAll()
+            batch++
+        }
+        rebuild()
     }
 
     fun selectPanel(panel: MessagesPanel) {
@@ -500,15 +534,6 @@ class MessagesViewModel(
         viewModelScope.launch { repository.savePinnedChats(ids) }
     }
 
-    private fun loadPinned() {
-        viewModelScope.launch {
-            when (val result = repository.fetchPinnedChats()) {
-                is AuthResult.Success -> pinnedChatsStore.setAll(result.value)
-                is AuthResult.Failure -> Unit
-            }
-        }
-    }
-
     fun requestDeleteConversation(conversationId: String) {
         mutableUiState.update {
             it.copy(
@@ -736,11 +761,7 @@ class MessagesViewModel(
             val last = messages[conversation.id]?.lastOrNull()
             conversation.id to buildPreview(conversation, last, myId)
         }
-        val emojiTexts = buildList {
-            previews.values.forEach { add(it.text) }
-            drafts.values.forEach { add(it) }
-        }
-        resolveEmojiUrls(emojiTexts)
+        resolveEmojiUrls(currentEmojiTexts())
 
         val chats = conversations
             .filterNot { it.isPending }
@@ -787,6 +808,20 @@ class MessagesViewModel(
                 requests = requests,
                 incomingRequests = requests.count { it.isIncoming },
             )
+        }
+    }
+
+    private fun currentEmojiTexts(): List<String> {
+        val conversations = session.conversations.value
+        val messages = session.messages.value
+        val drafts = session.drafts.value
+        val myId = session.currentUserId.orEmpty()
+        return buildList {
+            conversations.forEach { conversation ->
+                val last = messages[conversation.id]?.lastOrNull()
+                add(buildPreview(conversation, last, myId).text)
+            }
+            drafts.values.forEach { add(it) }
         }
     }
 
@@ -861,14 +896,18 @@ class MessagesViewModel(
         val names = buildSet {
             texts.forEach { text -> addAll(findEmojiNames(text)) }
         }
-        val missing = (names - emojiUrlsState.value.keys).take(EmojiLookupLimit)
+        val missing = (names - emojiUrlsState.value.keys - emojiRequests).take(EmojiLookupLimit)
         if (missing.isEmpty()) return
-        viewModelScope.launch {
-            val resolved = emojisRepository.resolveUrls(missing)
+        emojiRequests += missing
+        val job = viewModelScope.launch {
+            val resolved = runCatching { emojisRepository.resolveUrls(missing) }.getOrElse { emptyMap() }
+            emojiRequests -= missing
             if (resolved.isNotEmpty()) {
                 emojiUrlsState.value = emojiUrlsState.value + resolved
             }
         }
+        emojiJobs += job
+        job.invokeOnCompletion { emojiJobs -= job }
     }
 
     private data class PeerPresence(
@@ -908,7 +947,8 @@ class MessagesViewModel(
 
 private val ImageMarkerPattern = Regex("\\[\\[img:\\d+]]")
 
-private const val EmojiLookupLimit = 24
+        private const val EmojiLookupLimit = 24
+        private const val EmojiInitialBatches = 3
 
 internal fun stripImageMarkers(text: String): String =
     text.replace(ImageMarkerPattern, "").trim()

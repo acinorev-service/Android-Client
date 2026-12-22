@@ -396,7 +396,7 @@ private fun HeaderAction(
         modifier = Modifier
             .size(36.dp)
             .clip(CircleShape)
-            .background(if (active) palette.textPrimary else palette.activePill.copy(alpha = 0.72f))
+            .background(if (active) palette.textPrimary else palette.subtleSurface)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -510,7 +510,7 @@ private fun TabButton(
     Row(
         modifier = modifier
             .clip(CircleShape)
-            .background(if (selected) palette.textPrimary else palette.activePill.copy(alpha = 0.72f))
+            .background(if (selected) palette.textPrimary else palette.subtleSurface)
             .clickable(onClick = onClick)
             .padding(vertical = 9.dp, horizontal = 14.dp),
         horizontalArrangement = Arrangement.Center,

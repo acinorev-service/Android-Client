@@ -29,6 +29,7 @@ data class NavigationPalette(
     val textMuted: Color,
     val badge: Color,
     val badgeText: Color,
+    val subtleSurface: Color = activePill,
 )
 
 val DarkNavigationPalette = NavigationPalette(
@@ -43,6 +44,7 @@ val DarkNavigationPalette = NavigationPalette(
     textMuted = DarkPrimaryDark,
     badge = DarkPrimaryPrimary,
     badgeText = DarkSecondaryPrimary,
+    subtleSurface = Color(0xFF2A2A2A),
 )
 
 val LightNavigationPalette = NavigationPalette(

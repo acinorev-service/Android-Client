@@ -396,7 +396,7 @@ private fun HeaderAction(
         modifier = Modifier
             .size(36.dp)
             .clip(CircleShape)
-            .background(if (active) palette.textPrimary else palette.activePill)
+            .background(if (active) palette.textPrimary else palette.activePill.copy(alpha = 0.72f))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

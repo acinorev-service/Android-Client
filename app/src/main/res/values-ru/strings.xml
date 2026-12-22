@@ -444,6 +444,9 @@
     <string name="community_profile_edit_error_generic">Не удалось сохранить профиль</string>
     <string name="community_profile_banned_title">Профиль заблокирован</string>
     <string name="community_profile_banned_body">Этот профиль получил блокировку сообщества Akinorev и временно недоступен.</string>
+    <string name="community_profile_service_title">Сервисный аккаунт</string>
+    <string name="community_profile_service_description">Это официальный сервисный аккаунт Veronica. От его имени приходят уведомления о модерации игр, публикации и работе платформы. Написать ему можно — сообщения попадают в центр поддержки.</string>
+    <string name="community_profile_service_messages">Принимает сообщения</string>
     <string name="community_profile_not_found_title">Профиль не найден</string>
     <string name="community_profile_not_found_body">Возможно, пользователь изменил имя или удалил аккаунт.</string>
     <string name="community_profile_load_error">Не удалось загрузить профиль</string>

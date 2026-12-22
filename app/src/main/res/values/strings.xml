@@ -439,6 +439,9 @@
     <string name="community_profile_edit_error_generic">Failed to save profile</string>
     <string name="community_profile_banned_title">Profile banned</string>
     <string name="community_profile_banned_body">This profile received a community ban from Akinorev and is temporarily unavailable.</string>
+    <string name="community_profile_service_title">Service account</string>
+    <string name="community_profile_service_description">This is the official Veronica service account. It sends notifications about game moderation, releases and platform updates. You can write to it — messages go to the support inbox.</string>
+    <string name="community_profile_service_messages">Accepts messages</string>
     <string name="community_profile_not_found_title">Profile not found</string>
     <string name="community_profile_not_found_body">The user may have changed the username or deleted the account.</string>
     <string name="community_profile_load_error">Failed to load the profile</string>

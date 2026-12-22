@@ -186,11 +186,14 @@ data class ProfileUiState(
             relation?.isBlocked == true ||
             relation?.blockedMe == true
 
+    val isServiceProfile: Boolean
+        get() = profile?.isService == true
+
     val canManagePosts: Boolean
         get() = isSelf && isAuthenticated
 
     val showPresence: Boolean
-        get() = profile != null && !isBlocked && !isBanned
+        get() = profile != null && !isBlocked && !isBanned && !isServiceProfile
 
     val isNotFound: Boolean
         get() = loadError == ProfileLoadError.NotFound

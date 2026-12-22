@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,6 +48,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -376,11 +378,15 @@ private fun ProfileContent(
                         onCancelEdit = onCancelEdit,
                     )
 
-                    Spacer(modifier = Modifier.height(18.dp))
+                    if (!uiState.isServiceProfile) {
+                        Spacer(modifier = Modifier.height(18.dp))
 
-                    ProfileFollowers(count = uiState.profile?.followersCount ?: 0)
+                        ProfileFollowers(count = uiState.profile?.followersCount ?: 0)
+                    }
 
-                    if (uiState.isAuthenticated && !uiState.isSelf) {
+                    if (uiState.isAuthenticated && !uiState.isSelf &&
+                        (!uiState.isServiceProfile || uiState.canRequestChat)
+                    ) {
                         Spacer(modifier = Modifier.height(14.dp))
                         ProfileRelationActions(
                             uiState = uiState,
@@ -422,7 +428,14 @@ private fun ProfileContent(
             }
 
             if (!uiState.isBlocked) {
-                if (uiState.isSelf && uiState.scheduledPosts.isNotEmpty()) {
+                if (uiState.isServiceProfile) {
+                    item(key = ServiceCardKey) {
+                        ServiceAccountCard(
+                            modifier = Modifier.padding(horizontal = 15.dp, vertical = 6.dp),
+                        )
+                    }
+                } else {
+                    if (uiState.isSelf && uiState.scheduledPosts.isNotEmpty()) {
                     items(
                         items = uiState.scheduledPosts,
                         key = { post -> "scheduled-${post.id}" },
@@ -507,8 +520,53 @@ private fun ProfileContent(
                         )
                     }
                 }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun ServiceAccountCard(modifier: Modifier = Modifier) {
+    val palette = navigationPalette()
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(palette.barBorder.copy(alpha = 0.1f))
+            .border(1.dp, palette.barBorder, shape)
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.community_profile_service_title),
+                color = palette.textPrimary,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Black,
+            )
+            AppIcon(
+                kind = AppIconKind.Wrench,
+                tint = palette.textPrimary,
+                contentDescription = null,
+                size = 20.dp,
+            )
+        }
+        Text(
+            text = stringResource(R.string.community_profile_service_description),
+            color = palette.textPrimary,
+            fontSize = 14.sp,
+        )
+        Text(
+            text = stringResource(R.string.community_profile_service_messages).uppercase(),
+            color = palette.textPrimary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+        )
     }
 }
 
@@ -525,40 +583,43 @@ private fun ProfileRelationActions(
     val blocked = relation?.isBlocked == true
     val enabled = !uiState.isActionPending
 
+    val serviceProfile = uiState.isServiceProfile
     Column(
         modifier = Modifier.alpha(if (enabled) 1f else 0.6f),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Surface(
-            onClick = onFollow,
-            enabled = enabled,
-            shape = RoundedCornerShape(14.dp),
-            color = palette.idleContent,
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+        if (!serviceProfile) {
+            Surface(
+                onClick = onFollow,
+                enabled = enabled,
+                shape = RoundedCornerShape(14.dp),
+                color = palette.idleContent,
             ) {
-                AppIcon(
-                    kind = AppIconKind.Heart,
-                    tint = palette.bar,
-                    contentDescription = null,
-                    size = 20.dp,
-                )
-                Text(
-                    text = stringResource(
-                        if (following) {
-                            R.string.community_profile_unfollow
-                        } else {
-                            R.string.community_profile_follow
-                        },
-                    ),
-                    color = palette.bar,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    AppIcon(
+                        kind = AppIconKind.Heart,
+                        tint = palette.bar,
+                        contentDescription = null,
+                        size = 20.dp,
+                    )
+                    Text(
+                        text = stringResource(
+                            if (following) {
+                                R.string.community_profile_unfollow
+                            } else {
+                                R.string.community_profile_follow
+                            },
+                        ),
+                        color = palette.bar,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
         }
 
@@ -590,28 +651,30 @@ private fun ProfileRelationActions(
                 }
             }
 
-            Surface(
-                onClick = onBlock,
-                enabled = enabled,
-                shape = CircleShape,
-                color = Color.Transparent,
-            ) {
-                Box(
-                    modifier = Modifier.size(44.dp),
-                    contentAlignment = Alignment.Center,
+            if (!serviceProfile) {
+                Surface(
+                    onClick = onBlock,
+                    enabled = enabled,
+                    shape = CircleShape,
+                    color = Color.Transparent,
                 ) {
-                    AppIcon(
-                        kind = AppIconKind.Block,
-                        tint = if (blocked) DangerColor else palette.textPrimary,
-                        contentDescription = stringResource(
-                            if (blocked) {
-                                R.string.community_profile_unblock
-                            } else {
-                                R.string.community_profile_block
-                            },
-                        ),
-                        size = 22.dp,
-                    )
+                    Box(
+                        modifier = Modifier.size(44.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AppIcon(
+                            kind = AppIconKind.Block,
+                            tint = if (blocked) DangerColor else palette.textPrimary,
+                            contentDescription = stringResource(
+                                if (blocked) {
+                                    R.string.community_profile_unblock
+                                } else {
+                                    R.string.community_profile_block
+                                },
+                            ),
+                            size = 22.dp,
+                        )
+                    }
                 }
             }
         }
@@ -665,5 +728,6 @@ private val DangerColor = Color(0xFFE5484D)
 private const val SkeletonPosts = 3
 private const val HeaderKey = "profile-header"
 private const val PostsErrorKey = "profile-posts-error"
+private const val ServiceCardKey = "profile-service-card"
 private const val EmptyKey = "profile-posts-empty"
 private const val LoadMoreKey = "profile-load-more"

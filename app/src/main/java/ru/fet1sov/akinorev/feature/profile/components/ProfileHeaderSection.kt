@@ -146,9 +146,10 @@ fun ProfileHeaderSection(
                 ),
             )
         } else {
-            Box(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center,
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 ProfileName(
                     username = profile.username,
@@ -157,6 +158,15 @@ fun ProfileHeaderSection(
                     fontSize = 34.sp,
                     fontWeight = FontWeight.Black,
                 )
+                if (profile.isService) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    AppIcon(
+                        kind = AppIconKind.Wrench,
+                        tint = palette.textPrimary,
+                        contentDescription = stringResource(R.string.community_profile_service_title),
+                        size = 26.dp,
+                    )
+                }
             }
         }
 

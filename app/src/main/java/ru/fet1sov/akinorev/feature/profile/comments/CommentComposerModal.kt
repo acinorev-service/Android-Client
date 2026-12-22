@@ -1,6 +1,5 @@
 package ru.fet1sov.akinorev.feature.profile.comments
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -61,9 +59,7 @@ fun CommentComposerModal(
     var emojiOpen by remember { mutableStateOf(false) }
     val isReply = parentId != null
     val replyUsername = replyAuthor?.username.orEmpty()
-    val postUsername = postAuthor?.username.orEmpty()
     val recipient = if (isReply) replyAuthor else postAuthor
-    val recipientUsername = recipient?.username.orEmpty()
     val title = stringResource(
         if (isReply) R.string.community_comments_reply_title else R.string.community_comments_comment_title,
     )
@@ -84,88 +80,69 @@ fun CommentComposerModal(
     ) {
         ModalSheetTitle(text = title)
 
-                if (isReply || recipientUsername.isNotBlank()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(palette.barBorder.copy(alpha = 0.25f))
-                            .padding(horizontal = 10.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        if (recipient != null && recipientUsername.isNotBlank()) {
-                            UserAvatar(
-                                avatar = recipient.avatarPath,
-                                userId = recipient.id,
-                                username = recipientUsername,
-                                size = 20.dp,
-                                isSubscribed = recipient.isSubscribed,
-                                showSubscriptionBadge = false,
-                                shape = CircleShape,
-                            )
-                            Text(
-                                text = stringResource(
-                                    if (isReply) {
-                                        R.string.community_comments_reply_to_label
-                                    } else {
-                                        R.string.community_comments_to_label
-                                    },
-                                ),
-                                color = palette.textMuted,
-                                fontSize = 12.sp,
-                            )
-                            StyledName(
-                                text = recipientUsername,
-                                nameColor = if (recipient.isSubscribed) recipient.nameColor else "",
-                                nameAnimation = if (recipient.isSubscribed) recipient.nameAnimation else "",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                fallbackColor = palette.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                        } else {
-                            Text(
-                                text = stringResource(R.string.community_comments_deleted_author),
-                                color = palette.textMuted,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                    }
-                }
-
-                currentUser?.let { user ->
+                if (recipient != null && recipient.username.isNotBlank()) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         UserAvatar(
-                            avatar = user.avatar,
-                            userId = user.id,
-                            username = user.username,
+                            avatar = recipient.avatarPath,
+                            userId = recipient.id,
+                            username = recipient.username,
                             size = 24.dp,
-                            isSubscribed = user.isSubscribed,
+                            isSubscribed = recipient.isSubscribed,
                             showSubscriptionBadge = false,
                             shape = CircleShape,
                         )
                         StyledName(
-                            text = user.username,
-                            nameColor = if (user.isSubscribed) user.nameColor else "",
-                            nameAnimation = if (user.isSubscribed) user.nameAnimation else "",
+                            text = recipient.username,
+                            nameColor = if (recipient.isSubscribed) recipient.nameColor else "",
+                            nameAnimation = if (recipient.isSubscribed) recipient.nameAnimation else "",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             fallbackColor = palette.textPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        user.topBadge?.let { badge ->
-                            ProfileBadges(
-                                badges = listOf(badge),
-                                size = 16.dp,
+                    }
+                } else if (isReply) {
+                    Text(
+                        text = stringResource(R.string.community_comments_deleted_author),
+                        color = palette.textMuted,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                } else {
+                    currentUser?.let { user ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            UserAvatar(
+                                avatar = user.avatar,
+                                userId = user.id,
+                                username = user.username,
+                                size = 24.dp,
+                                isSubscribed = user.isSubscribed,
+                                showSubscriptionBadge = false,
+                                shape = CircleShape,
                             )
+                            StyledName(
+                                text = user.username,
+                                nameColor = if (user.isSubscribed) user.nameColor else "",
+                                nameAnimation = if (user.isSubscribed) user.nameAnimation else "",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                fallbackColor = palette.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            user.topBadge?.let { badge ->
+                                ProfileBadges(
+                                    badges = listOf(badge),
+                                    size = 16.dp,
+                                )
+                            }
                         }
                     }
                 }

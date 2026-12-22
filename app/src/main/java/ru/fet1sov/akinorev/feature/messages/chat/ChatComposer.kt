@@ -431,10 +431,10 @@ fun ChatComposer(
             else if (scheduleMode) hasContent && !state.isSending
             else state.canSend && !state.isSending
         }
-        Row(verticalAlignment = Alignment.Bottom) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             if (!recording) {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(ComposerButtonGap),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     RoundIconButton(
@@ -452,7 +452,7 @@ fun ChatComposer(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(ComposerButtonGap))
             }
 
             if (recording) {
@@ -500,6 +500,7 @@ fun ChatComposer(
                         else -> stringResource(R.string.messages_placeholder)
                     },
                     modifier = Modifier.weight(1f),
+                    minHeight = if (isEditing) ComposerButtonSize else ComposerButtonSize * 2 + ComposerButtonGap,
                     onTextChange = onTextChange,
                 )
             }
@@ -985,9 +986,9 @@ private fun RoundIconButton(
     filled: Boolean = false,
     onClick: () -> Unit,
 ) {
-    Box(
+            Box(
         modifier = Modifier
-            .size(36.dp)
+            .size(ComposerButtonSize)
             .clip(CircleShape)
             .background(if (filled) palette.textPrimary else palette.activePill)
             .clickable(enabled = enabled, onClick = onClick),
@@ -1011,6 +1012,8 @@ private data class QuotePreview(
     val hasImage: Boolean,
 )
 
+private val ComposerButtonSize = 36.dp
+private val ComposerButtonGap = 4.dp
 private val RejectTint = Color(0xFFEF4444)
 private val VoiceAccent = Color(0xFF0EA800)
 private const val QuoteAnimationMillis = 220

@@ -40,7 +40,7 @@ class NetworkModule(
         .build()
 
     val api: AcinorevApi = Retrofit.Builder()
-        .baseUrl(baseUrl)
+        .baseUrl(apiRetrofitBaseUrl(baseUrl))
         .client(client)
         .addConverterFactory(AcinorevJson.instance.asConverterFactory(contentType))
         .build()
@@ -61,6 +61,11 @@ class NetworkModule(
             HttpLoggingInterceptor.Level.NONE
         }
     }
+}
+
+private fun apiRetrofitBaseUrl(raw: String): String {
+    val trimmed = raw.trim().trimEnd('/')
+    return if (trimmed.endsWith("/api")) "$trimmed/" else "$trimmed/api/"
 }
 
 internal object AcinorevJson {

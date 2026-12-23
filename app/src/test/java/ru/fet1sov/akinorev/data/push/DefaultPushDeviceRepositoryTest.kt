@@ -40,7 +40,7 @@ class DefaultPushDeviceRepositoryTest {
 
         assertTrue(result is AuthResult.Success)
         assertEquals("fcm-token", captured?.token)
-        assertEquals("android", captured?.platform)
+        assertEquals("android_mqtt", captured?.platform)
         assertEquals("1.0", captured?.appVersion)
         assertEquals("ru", captured?.locale)
     }

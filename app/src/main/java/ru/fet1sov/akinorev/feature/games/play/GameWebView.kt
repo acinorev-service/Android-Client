@@ -232,13 +232,18 @@ private fun resolveGameOrigin(url: Uri): String {
 
     val cdn = runCatching { Uri.parse(BuildConfig.CDN_BASE_URL) }.getOrNull()
     val cdnHost = cdn?.host
-    val fallbackHost = when {
-        !cdnHost.isNullOrBlank() && !isLoopbackHost(cdnHost) -> cdnHost
-        else -> runCatching { Uri.parse(BuildConfig.API_BASE_URL).host }.getOrNull() ?: host
+    val useCdnHost = !cdnHost.isNullOrBlank() && !isLoopbackHost(cdnHost)
+    val fallbackHost = if (useCdnHost) {
+        cdnHost!!
+    } else {
+        runCatching { Uri.parse(BuildConfig.API_BASE_URL).host }.getOrNull() ?: host
     }
-    val fallbackPort = cdn?.port?.takeIf { it > 0 }
-        ?: url.port.takeIf { it > 0 }
-        ?: DefaultCdnPort
+    val cdnPort = cdn?.port ?: -1
+    val fallbackPort = when {
+        cdnPort > 0 -> cdnPort
+        useCdnHost -> 0
+        else -> url.port.takeIf { it > 0 } ?: DefaultCdnPort
+    }
     val scheme = cdn?.scheme?.takeIf { it.isNotBlank() } ?: url.scheme ?: "http"
 
     return buildOrigin(scheme, fallbackHost, fallbackPort)

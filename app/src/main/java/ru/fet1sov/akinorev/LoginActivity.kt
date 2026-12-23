@@ -12,11 +12,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.awaitCancellation
 import ru.fet1sov.akinorev.feature.auth.login.LoginScreen
 import ru.fet1sov.akinorev.feature.auth.login.LoginViewModel
+import ru.fet1sov.akinorev.feature.update.UpdateDialog
+import ru.fet1sov.akinorev.feature.update.UpdateViewModel
 import ru.fet1sov.akinorev.ui.splash.SplashScreen
 import ru.fet1sov.akinorev.ui.system.AppLocale
 import ru.fet1sov.akinorev.ui.system.applyAcinorevEdgeToEdge
@@ -38,11 +44,22 @@ class LoginActivity : ComponentActivity() {
             AcinorevAppTheme(settingsRepository = container.appSettingsRepository) {
                 val viewModel: LoginViewModel = viewModel(factory = LoginViewModel.Factory)
                 val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+                val updateViewModel: UpdateViewModel = viewModel(factory = UpdateViewModel.Factory)
+                val updateState by updateViewModel.state.collectAsStateWithLifecycle()
+                val lifecycleOwner = LocalLifecycleOwner.current
                 var splashDone by rememberSaveable { mutableStateOf(false) }
 
                 LaunchedEffect(uiState.isAuthenticated, splashDone, uiState.isRestoring, uiState.isServerUnavailable) {
                     if (uiState.isAuthenticated && splashDone && !uiState.isRestoring && !uiState.isServerUnavailable) {
                         openNavigation()
+                    }
+                }
+
+                LaunchedEffect(lifecycleOwner, splashDone, uiState.isAuthenticated, updateViewModel) {
+                    if (!splashDone || uiState.isAuthenticated) return@LaunchedEffect
+                    lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                        updateViewModel.checkForUpdates(manual = false)
+                        awaitCancellation()
                     }
                 }
 
@@ -76,6 +93,15 @@ class LoginActivity : ComponentActivity() {
                             },
                         )
                     }
+                }
+
+                if (splashDone && !uiState.isAuthenticated) {
+                    UpdateDialog(
+                        state = updateState,
+                        onDismiss = updateViewModel::dismiss,
+                        onUpdate = updateViewModel::startUpdate,
+                        onOpenPermissionSettings = updateViewModel::openInstallPermissionSettings,
+                    )
                 }
             }
         }

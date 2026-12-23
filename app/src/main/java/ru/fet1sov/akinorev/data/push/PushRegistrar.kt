@@ -8,19 +8,28 @@ class PushRegistrar(
     private val store: PushTokenStore,
     private val tokenSource: PushTokenSource,
     private val repository: PushDeviceRepository,
+    private val connection: PushConnection = NoopPushConnection,
 ) {
     suspend fun sync(token: String? = null): Boolean {
         val resolved = token ?: tokenSource.currentToken() ?: store.token() ?: return false
         store.save(resolved)
 
-        return repository.register(
+        val registered = repository.register(
             token = resolved,
             appVersion = BuildConfig.VERSION_NAME,
             locale = Locale.getDefault().language,
         ) is AuthResult.Success
+        if (!registered) return false
+
+        when (val config = repository.config()) {
+            is AuthResult.Success -> connection.start(resolved, config.value)
+            is AuthResult.Failure -> Unit
+        }
+        return true
     }
 
     suspend fun unregister() {
+        connection.stop()
         val token = store.token() ?: tokenSource.currentToken() ?: return
         repository.unregister(token)
         store.clear()

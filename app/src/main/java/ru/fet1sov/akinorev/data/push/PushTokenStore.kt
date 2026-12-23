@@ -28,6 +28,6 @@ class SharedPreferencesPushTokenStore(
 
     private companion object {
         const val PreferencesName = "push_state"
-        const val TokenKey = "fcm_token"
+        const val TokenKey = "device_token"
     }
 }

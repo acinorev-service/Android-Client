@@ -6,11 +6,9 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-val localDevHost = "192.168.1.142"
+val apiBaseUrl = (project.findProperty("apiBaseUrl") as String?) ?: "https://api.akinorev.su"
 
-val apiBaseUrl = (project.findProperty("apiBaseUrl") as String?) ?: "http://$localDevHost:8080/api/"
-
-val cdnBaseUrl = (project.findProperty("cdnBaseUrl") as String?) ?: "http://$localDevHost:8090/"
+val cdnBaseUrl = (project.findProperty("cdnBaseUrl") as String?) ?: "https://cdn.akinorev.su"
 
 val siteUrl = ((project.findProperty("siteUrl") as String?) ?: "https://akinorev.su").trimEnd('/')
 
@@ -26,11 +24,6 @@ val legalTinn = (project.findProperty("legalTinn") as String?)
 val legalOgrn = (project.findProperty("legalOgrn") as String?)
     ?: System.getenv("NUXT_PUBLIC_OGRN")
     ?: "000000000000000"
-
-val firebaseAppId = (project.findProperty("firebaseAppId") as String?) ?: ""
-val firebaseProjectId = (project.findProperty("firebaseProjectId") as String?) ?: ""
-val firebaseApiKey = (project.findProperty("firebaseApiKey") as String?) ?: ""
-val firebaseSenderId = (project.findProperty("firebaseSenderId") as String?) ?: ""
 
 val appVersionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 1
 val appVersionName = (project.findProperty("appVersionName") as String?)?.trim()?.takeIf { it.isNotEmpty() } ?: "1.0"
@@ -78,10 +71,6 @@ android {
         buildConfigField("String", "LEGAL_NAME", "\"$legalName\"")
         buildConfigField("String", "LEGAL_TINN", "\"$legalTinn\"")
         buildConfigField("String", "LEGAL_OGRN", "\"$legalOgrn\"")
-        buildConfigField("String", "FIREBASE_APP_ID", "\"$firebaseAppId\"")
-        buildConfigField("String", "FIREBASE_PROJECT_ID", "\"$firebaseProjectId\"")
-        buildConfigField("String", "FIREBASE_API_KEY", "\"$firebaseApiKey\"")
-        buildConfigField("String", "FIREBASE_SENDER_ID", "\"$firebaseSenderId\"")
     }
 
     signingConfigs {
@@ -118,7 +107,6 @@ android {
 
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
-    implementation(platform(libs.firebase.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.animation)
     implementation(libs.androidx.compose.foundation)
@@ -137,7 +125,7 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
     implementation(libs.mlkit.barcode.scanning)
-    implementation(libs.firebase.messaging)
+    implementation(libs.paho.mqtt)
     implementation(libs.kotlinx.serialization.core)
     implementation(libs.kotlinx.serialization.json)
     implementation(platform(libs.okhttp.bom))

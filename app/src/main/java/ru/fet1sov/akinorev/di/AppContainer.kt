@@ -48,7 +48,7 @@ import ru.fet1sov.akinorev.data.play.DefaultPlaySessionRepository
 import ru.fet1sov.akinorev.data.play.GameUrlResolver
 import ru.fet1sov.akinorev.data.play.PlaySessionRepository
 import ru.fet1sov.akinorev.data.push.DefaultPushDeviceRepository
-import ru.fet1sov.akinorev.data.push.FirebasePushTokenSource
+import ru.fet1sov.akinorev.data.push.DevicePushTokenSource
 import ru.fet1sov.akinorev.data.push.PushRegistrar
 import ru.fet1sov.akinorev.data.push.PushTokenStore
 import ru.fet1sov.akinorev.data.push.SharedPreferencesPushTokenStore
@@ -67,6 +67,7 @@ import ru.fet1sov.akinorev.data.social.SuggestedUsersRepository
 import ru.fet1sov.akinorev.data.update.ApkUpdateInstaller
 import ru.fet1sov.akinorev.data.update.AppUpdateRepository
 import ru.fet1sov.akinorev.data.update.DefaultAppUpdateRepository
+import ru.fet1sov.akinorev.push.MqttPushConnection
 
 interface AppContainer {
     val navigationRepository: NavigationRepository
@@ -247,11 +248,12 @@ class DefaultAppContainer(
     override val pushRegistrar: PushRegistrar by lazy {
         PushRegistrar(
             store = pushTokenStore,
-            tokenSource = FirebasePushTokenSource(),
+            tokenSource = DevicePushTokenSource(pushTokenStore),
             repository = DefaultPushDeviceRepository(
                 api = networkModule.api,
                 client = apiClient,
             ),
+            connection = MqttPushConnection(applicationContext),
         )
     }
 

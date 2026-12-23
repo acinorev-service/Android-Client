@@ -86,8 +86,11 @@ fun AcinorevApp(
         pushViewModel.refreshToken()
     }
 
-    LaunchedEffect(updateViewModel) {
-        updateViewModel.checkForUpdates(manual = false)
+    LaunchedEffect(lifecycleOwner, updateViewModel) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            updateViewModel.checkForUpdates(manual = false)
+            awaitCancellation()
+        }
     }
 
     LaunchedEffect(Unit) {

@@ -88,6 +88,7 @@ import ru.fet1sov.akinorev.data.remote.dto.QrInspectRequest
 import ru.fet1sov.akinorev.data.remote.dto.QrLinkPayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.QrLoginRequest
 import ru.fet1sov.akinorev.data.remote.dto.QrSessionDto
+import ru.fet1sov.akinorev.data.remote.dto.PushConfigDto
 import ru.fet1sov.akinorev.data.remote.dto.PushDeviceResponse
 import ru.fet1sov.akinorev.data.remote.dto.RefreshRequest
 import ru.fet1sov.akinorev.data.remote.dto.RegisterPushDeviceRequest
@@ -311,6 +312,9 @@ interface AcinorevApi {
     suspend fun markNotificationsRead(
         @Body body: MarkNotificationsReadRequest,
     ): Response<ApiEnvelope<MarkNotificationsReadDto>>
+
+    @GET("push/vapid")
+    suspend fun getPushConfig(): Response<ApiEnvelope<PushConfigDto>>
 
     @POST("push/devices")
     suspend fun registerPushDevice(

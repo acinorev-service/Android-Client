@@ -202,6 +202,10 @@
     <string name="notifications_liked_post">liked your post</string>
     <string name="notifications_channel_name">Notifications</string>
     <string name="notifications_channel_description">New followers, posts, likes and announcements</string>
+    <string name="push_connection_channel_name">Push notifications</string>
+    <string name="push_connection_channel_description">Keeps connection for push notifications</string>
+    <string name="push_connection_notification_title">Akinorev</string>
+    <string name="push_connection_notification_text">Push notifications active</string>
     <string name="library_title">My games</string>
     <string name="library_subtitle">Games you have already played</string>
     <string name="library_games_count">Games: %1$d</string>

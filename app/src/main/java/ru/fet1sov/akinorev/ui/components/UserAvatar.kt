@@ -96,8 +96,8 @@ fun resolveAvatarUrl(avatar: String, userId: String, isService: Boolean = false)
     if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
         return rewriteLoopbackHost(trimmed)
     }
-    val base = BuildConfig.API_BASE_URL.trimEnd('/')
-    return "$base/user/avatar/${java.net.URLEncoder.encode(userId, "UTF-8")}"
+    val base = apiOrigin(BuildConfig.API_BASE_URL)
+    return "$base/api/user/avatar/${java.net.URLEncoder.encode(userId, "UTF-8")}"
 }
 
 internal fun rewriteLoopbackHost(

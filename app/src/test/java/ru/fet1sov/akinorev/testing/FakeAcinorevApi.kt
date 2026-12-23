@@ -70,6 +70,7 @@ import ru.fet1sov.akinorev.data.remote.dto.QrInspectRequest
 import ru.fet1sov.akinorev.data.remote.dto.QrLinkPayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.QrLoginRequest
 import ru.fet1sov.akinorev.data.remote.dto.QrSessionDto
+import ru.fet1sov.akinorev.data.remote.dto.PushConfigDto
 import ru.fet1sov.akinorev.data.remote.dto.PushDeviceResponse
 import ru.fet1sov.akinorev.data.remote.dto.RefreshRequest
 import ru.fet1sov.akinorev.data.remote.dto.RegisterPushDeviceRequest
@@ -149,6 +150,7 @@ class FakeAcinorevApi : AcinorevApi {
     var onMarkNotificationsRead: suspend (
         MarkNotificationsReadRequest,
     ) -> Response<ApiEnvelope<MarkNotificationsReadDto>> = { error(404) }
+    var onGetPushConfig: suspend () -> Response<ApiEnvelope<PushConfigDto>> = { error(404) }
     var onRegisterPushDevice: suspend (
         RegisterPushDeviceRequest,
     ) -> Response<ApiEnvelope<PushDeviceResponse>> = { error(404) }
@@ -343,6 +345,8 @@ class FakeAcinorevApi : AcinorevApi {
     override suspend fun markNotificationsRead(
         body: MarkNotificationsReadRequest,
     ): Response<ApiEnvelope<MarkNotificationsReadDto>> = onMarkNotificationsRead(body)
+
+    override suspend fun getPushConfig(): Response<ApiEnvelope<PushConfigDto>> = onGetPushConfig()
 
     override suspend fun registerPushDevice(
         body: RegisterPushDeviceRequest,

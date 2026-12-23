@@ -12,7 +12,6 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import com.google.firebase.messaging.RemoteMessage
 import kotlinx.coroutines.withTimeoutOrNull
 import ru.fet1sov.akinorev.NavigationActivity
 import ru.fet1sov.akinorev.R
@@ -23,15 +22,12 @@ import ru.fet1sov.akinorev.ui.components.resolveAvatarUrl
 object NotificationPresenter {
     private const val AvatarTimeoutMs = 2500L
 
-    suspend fun show(context: Context, message: RemoteMessage) {
+    suspend fun show(context: Context, data: Map<String, String>) {
         if (!canPostNotifications(context)) return
 
-        val data = message.data
-        val title = message.notification?.title
-            ?: data["title"]?.takeIf { it.isNotBlank() }
+        val title = data["title"]?.takeIf { it.isNotBlank() }
             ?: context.getString(R.string.app_name)
-        val body = message.notification?.body
-            ?: data["body"].orEmpty()
+        val body = data["body"].orEmpty()
         val tag = data["tag"]?.takeIf { it.isNotBlank() }
             ?: data["notification_id"]?.takeIf { it.isNotBlank() }
 

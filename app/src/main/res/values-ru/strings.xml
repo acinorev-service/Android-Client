@@ -13,12 +13,14 @@
     <string name="nav_menu_description">Сообщества, инвентарь, награды и всё остальное в одном месте.</string>
     <string name="nav_games_description">Игры студий, в которые можно играть прямо в приложении.</string>
 
-    <string name="auth_login_title">Добро пожаловать</string>
+    <string name="auth_login_title">С возвращением в Akinorev</string>
     <string name="auth_login_subtitle">Введите свои данные для входа в систему</string>
     <string name="auth_login_action">Войти</string>
     <string name="auth_login_switch">Впервые здесь? Создать аккаунт</string>
+    <string name="auth_qr_button">Войти по QR-коду</string>
+    <string name="auth_qr_confirm_heading">Войти как %1$s?</string>
 
-    <string name="auth_register_title">Создать аккаунт</string>
+    <string name="auth_register_title">Добро пожаловать в Akinorev</string>
     <string name="auth_register_subtitle">Начни свой путь</string>
     <string name="auth_register_action">Зарегистрироваться</string>
     <string name="auth_register_switch">Уже есть аккаунт? Войти</string>
@@ -320,6 +322,7 @@
         <item quantity="many">%d общих знакомых</item>
         <item quantity="other">%d общих знакомых</item>
     </plurals>
+    <string name="home_people_recommended">Рекомендуем</string>
     <string name="home_people_error">Не удалось загрузить рекомендации</string>
     <string name="ad_title">Здесь может быть</string>
     <string name="ad_accent">ваша реклама</string>
@@ -654,6 +657,12 @@
     <string name="messages_file_too_large">Файл слишком большой. Максимальный размер — %1$s</string>
     <string name="messages_max_file_size">5 МБ</string>
     <string name="messages_image_placeholder">Фото</string>
+    <string name="messages_download">Скачать</string>
+    <string name="messages_saved">Сохранено в Загрузки</string>
+    <string name="messages_download_failed">Не удалось сохранить файл</string>
+    <string name="messages_image_load_failed">Не удалось открыть изображение</string>
+    <string name="messages_video_play_failed">Не удалось воспроизвести видео</string>
+    <string name="messages_lightbox_counter">%1$d / %2$d</string>
     <string name="messages_no_messages">Сообщений пока нет. Напишите первым!</string>
     <string name="messages_delete_conversation_title">Удалить переписку</string>
     <string name="messages_delete_conversation_hint">Вы уверены, что хотите удалить эту переписку? Действие нельзя отменить.</string>
@@ -742,6 +751,12 @@
     <string name="messages_invite_join">Присоединиться</string>
     <string name="messages_invite_expired">Истекло</string>
     <string name="messages_invite_game_fallback">Игра</string>
+    <string name="messages_service_event_game_approved">Игра принята</string>
+    <string name="messages_service_event_game_rejected">Игра отклонена</string>
+    <string name="messages_service_event_version_approved">Версия прошла модерацию</string>
+    <string name="messages_service_event_version_rejected">Версия отклонена</string>
+    <string name="messages_service_event_game_fallback">Игра</string>
+    <string name="messages_service_event_open_game">Открыть игру</string>
     <string name="app_splash_slogan">Твоё место</string>
     <string-array name="splash_loading_messages">
         <item>Проверяем сессию…</item>
@@ -777,6 +792,8 @@
     <string name="messages_document_attachment">Документ</string>
     <string name="messages_play_audio">Воспроизвести</string>
     <string name="messages_pause_audio">Пауза</string>
+    <string name="messages_close_audio_player">Закрыть плеер</string>
+    <string name="messages_playback_speed">Скорость воспроизведения %1$s</string>
     <string name="messages_file_decrypt_failed">Не удалось открыть файл</string>
     <string name="messages_file_fallback">Файл</string>
     <string name="messages_voice_file_name">Голосовое сообщение</string>
@@ -799,6 +816,7 @@
     <string name="messages_scheduled_failed">Не удалось запланировать сообщение</string>
     <string name="messages_scheduled_cancelled_toast">Запланированное сообщение отменено</string>
     <string name="messages_scheduled_cancel_failed">Не удалось отменить сообщение</string>
+    <string name="messages_scheduled_cancel_send">Отменить отправку</string>
     <string name="messages_search_placeholder">Поиск по перепискам и людям</string>
     <string name="messages_search_people">Глобальный поиск</string>
     <string name="messages_search_show_more">Показать ещё</string>
@@ -916,6 +934,31 @@
     <string name="payment_pending_description">Баланс и подписка обновятся, как только платёж подтвердится.</string>
     <string name="payment_done">Готово</string>
     <string name="payment_close">Закрыть</string>
+
+    <string name="settings_updates_title">Обновления</string>
+    <string name="settings_updates_description">Текущая версия приложения и проверка обновлений</string>
+    <string name="settings_updates_current_version">Версия %1$s (%2$d)</string>
+    <string name="settings_updates_check">Проверить обновления</string>
+    <string name="settings_updates_checking">Проверяем обновления…</string>
+    <string name="settings_updates_up_to_date">Установлена последняя версия</string>
+    <string name="settings_updates_check_failed">Не удалось проверить обновления</string>
+
+    <string name="update_dialog_title">Доступно обновление</string>
+    <string name="update_dialog_version">Версия %1$s</string>
+    <string name="update_dialog_notes_title">Что нового</string>
+    <string name="update_dialog_update">Обновить</string>
+    <string name="update_dialog_later">Позже</string>
+    <string name="update_dialog_retry">Повторить</string>
+    <string name="update_dialog_downloading">Загрузка…</string>
+    <string name="update_dialog_downloading_percent">Загрузка… %1$d%%</string>
+    <string name="update_dialog_installing">Запускаем установщик…</string>
+    <string name="update_dialog_required_note">Это обновление обязательно для продолжения работы</string>
+    <string name="update_dialog_permission_text">Разрешите установку приложений из этого источника в системных настройках и попробуйте снова</string>
+    <string name="update_dialog_open_settings">Открыть настройки</string>
+    <string name="update_dialog_error_network">Не удалось проверить обновления. Проверьте подключение</string>
+    <string name="update_dialog_error_download">Не удалось скачать обновление</string>
+    <string name="update_dialog_error_verify">Скачанный файл повреждён или загружен не полностью</string>
+    <string name="update_dialog_error_install">Не удалось запустить установщик</string>
 </resources>
 
 

@@ -1,12 +1,16 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
 
-val apiBaseUrl = (project.findProperty("apiBaseUrl") as String?) ?: "http://localhost:8080/api/"
+val localDevHost = "192.168.1.142"
 
-val cdnBaseUrl = (project.findProperty("cdnBaseUrl") as String?) ?: "http://localhost:8090/"
+val apiBaseUrl = (project.findProperty("apiBaseUrl") as String?) ?: "http://$localDevHost:8080/api/"
+
+val cdnBaseUrl = (project.findProperty("cdnBaseUrl") as String?) ?: "http://$localDevHost:8090/"
 
 val siteUrl = ((project.findProperty("siteUrl") as String?) ?: "https://akinorev.su").trimEnd('/')
 
@@ -28,6 +32,30 @@ val firebaseProjectId = (project.findProperty("firebaseProjectId") as String?) ?
 val firebaseApiKey = (project.findProperty("firebaseApiKey") as String?) ?: ""
 val firebaseSenderId = (project.findProperty("firebaseSenderId") as String?) ?: ""
 
+val appVersionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 1
+val appVersionName = (project.findProperty("appVersionName") as String?)?.trim()?.takeIf { it.isNotEmpty() } ?: "1.0"
+
+val keystoreProperties = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.exists()) {
+        file.inputStream().use { load(it) }
+    }
+}
+
+fun signingValue(property: String, env: String): String? =
+    (keystoreProperties.getProperty(property) ?: System.getenv(env))?.trim()?.takeIf { it.isNotEmpty() }
+
+val releaseStoreFile = signingValue("storeFile", "ANDROID_KEYSTORE_PATH")
+val releaseStorePassword = signingValue("storePassword", "ANDROID_KEYSTORE_PASSWORD")
+val releaseKeyAlias = signingValue("keyAlias", "ANDROID_KEY_ALIAS")
+val releaseKeyPassword = signingValue("keyPassword", "ANDROID_KEY_PASSWORD")
+val hasReleaseSigning = listOf(
+    releaseStoreFile,
+    releaseStorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword,
+).all { !it.isNullOrBlank() }
+
 android {
     namespace = "ru.fet1sov.akinorev"
     compileSdk {
@@ -38,8 +66,8 @@ android {
         applicationId = "ru.fet1sov.akinorev"
         minSdk = 30
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -56,8 +84,22 @@ android {
         buildConfigField("String", "FIREBASE_SENDER_ID", "\"$firebaseSenderId\"")
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = rootProject.file(releaseStoreFile!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")

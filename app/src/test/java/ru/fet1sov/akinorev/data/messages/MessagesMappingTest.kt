@@ -1,5 +1,6 @@
 package ru.fet1sov.akinorev.data.messages
 
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -7,6 +8,7 @@ import ru.fet1sov.akinorev.data.remote.dto.ConversationDto
 import ru.fet1sov.akinorev.data.remote.dto.DmMessageDto
 import ru.fet1sov.akinorev.data.remote.dto.GroupMemberDto
 import ru.fet1sov.akinorev.data.remote.dto.MessageAttachmentDto
+import ru.fet1sov.akinorev.data.remote.dto.MessageServiceEventDto
 import ru.fet1sov.akinorev.data.remote.dto.MessageTranscriptDto
 import ru.fet1sov.akinorev.model.AttachmentKind
 import ru.fet1sov.akinorev.model.ConversationKind
@@ -76,6 +78,63 @@ class MessagesMappingTest {
         assertEquals("hello", domain.transcriptFor(0))
         assertEquals("", domain.transcriptFor(1))
         assertEquals("2026-12-18T10:00:00Z", formatIsoForTest(domain.scheduledAtMillis))
+    }
+
+    private val json = Json { ignoreUnknownKeys = true }
+
+    @Test
+    fun decodesServiceEventFromWire() {
+        val dto = json.decodeFromString<DmMessageDto>(
+            """
+            {
+              "id": "m4",
+              "conversation_id": "c1",
+              "sender_id": "service",
+              "service_event": {
+                "kind": "game_rejected",
+                "game_id": "g2",
+                "game_title": "Cool Game",
+                "game_icon": "https://cdn/icon.png",
+                "comment": "No"
+              }
+            }
+            """.trimIndent(),
+        )
+        val event = dto.toDomain()!!.serviceEvent!!
+        assertEquals("game_rejected", event.kind)
+        assertEquals("g2", event.gameId)
+        assertEquals("Cool Game", event.gameTitle)
+        assertEquals("https://cdn/icon.png", event.gameIcon)
+        assertEquals("No", event.comment)
+        assertTrue(event.isRejected)
+        assertTrue(!event.isVersion)
+    }
+
+    @Test
+    fun mapsServiceModerationEvent() {
+        val dto = DmMessageDto(
+            id = "m3",
+            conversationId = "c1",
+            senderId = "service",
+            serviceEvent = MessageServiceEventDto(
+                kind = "version_rejected",
+                gameId = "g1",
+                gameTitle = "My Game",
+                gameIcon = "https://cdn/icon.png",
+                versionName = "1.2.0",
+                comment = "Fix the store page",
+            ),
+        )
+        val event = dto.toDomain()!!.serviceEvent!!
+        assertEquals("version_rejected", event.kind)
+        assertEquals("g1", event.gameId)
+        assertEquals("My Game", event.gameTitle)
+        assertEquals("https://cdn/icon.png", event.gameIcon)
+        assertEquals("1.2.0", event.versionName)
+        assertEquals("Fix the store page", event.comment)
+        assertTrue(event.isVersion)
+        assertTrue(event.isRejected)
+        assertTrue(event.isSupported)
     }
 
     @Test

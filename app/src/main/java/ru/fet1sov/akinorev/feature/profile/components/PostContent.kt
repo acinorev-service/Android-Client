@@ -23,6 +23,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,15 +56,21 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 import ru.fet1sov.akinorev.AcinorevApplication
+import ru.fet1sov.akinorev.R
 import ru.fet1sov.akinorev.feature.messages.chat.extractFirstLink
 import ru.fet1sov.akinorev.model.LinkPreview
 import ru.fet1sov.akinorev.model.PostContentPart
 import ru.fet1sov.akinorev.model.PostImage
 import ru.fet1sov.akinorev.model.splitPostContent
+import ru.fet1sov.akinorev.ui.components.AvatarImage
 import ru.fet1sov.akinorev.ui.components.MarkdownText
-import ru.fet1sov.akinorev.ui.components.ModalSheet
+import ru.fet1sov.akinorev.ui.components.MediaLightboxScaffold
 import ru.fet1sov.akinorev.ui.components.RemoteImage
+import ru.fet1sov.akinorev.ui.components.RemoteImageLoader
+import ru.fet1sov.akinorev.ui.components.ZoomableLightboxImage
+import ru.fet1sov.akinorev.ui.components.rememberMediaDownload
 import ru.fet1sov.akinorev.ui.components.resolveMediaUrl
+import ru.fet1sov.akinorev.ui.components.saveMediaToDownloads
 import ru.fet1sov.akinorev.ui.icons.AppIcon
 import ru.fet1sov.akinorev.ui.icons.AppIconKind
 import ru.fet1sov.akinorev.ui.navigation.navigationPalette
@@ -507,6 +515,12 @@ private fun PostLinkPreview(
     }
 }
 
+private sealed interface PostLightboxImageState {
+    data object Loading : PostLightboxImageState
+    data object Failed : PostLightboxImageState
+    data class Ready(val image: AvatarImage) : PostLightboxImageState
+}
+
 @Composable
 private fun PostImageViewer(
     urls: List<String>,
@@ -516,58 +530,96 @@ private fun PostImageViewer(
     if (urls.isEmpty()) return
     val start = initialIndex.coerceIn(0, urls.lastIndex)
     val pagerState = rememberPagerState(initialPage = start) { urls.size }
+    val resolvedUrls = remember(urls) { urls.map { resolveMediaUrl(it) } }
+    var controlsVisible by remember { mutableStateOf(true) }
+    var zoomedPage by remember { mutableStateOf<Int?>(null) }
+    val currentPage = pagerState.currentPage.coerceIn(resolvedUrls.indices)
+    val currentUrl = resolvedUrls[currentPage]
+    val context = LocalContext.current
 
-    ModalSheet(
-        onDismissRequest = onDismiss,
-        scrollable = false,
+    val download = rememberMediaDownload {
+        val bytes = RemoteImageLoader.downloadBytes(currentUrl)
+        if (bytes == null || bytes.isEmpty()) {
+            false
+        } else {
+            val fileName = currentUrl
+                .substringBefore('?')
+                .substringAfterLast('/')
+                .ifBlank { "photo_${System.currentTimeMillis()}.jpg" }
+            saveMediaToDownloads(
+                context = context,
+                bytes = bytes,
+                fileName = fileName,
+                mimeType = "",
+            )
+        }
+    }
+    val title = if (resolvedUrls.size > 1) {
+        stringResource(R.string.messages_lightbox_counter, currentPage + 1, resolvedUrls.size)
+    } else {
+        stringResource(R.string.messages_image_placeholder)
+    }
+
+    MediaLightboxScaffold(
+        onDismiss = onDismiss,
+        title = title,
+        controlsVisible = controlsVisible,
+        onDownload = download.onDownload,
+        downloading = download.isSaving,
+        zoomed = zoomedPage != null,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Spacer(modifier = Modifier.weight(1f))
-            Surface(
-                onClick = onDismiss,
-                shape = RoundedCornerShape(50),
-                color = Color.Black.copy(alpha = 0.55f),
+        HorizontalPager(
+            state = pagerState,
+            userScrollEnabled = zoomedPage == null,
+            modifier = Modifier.fillMaxSize(),
+        ) { page ->
+            val url = resolvedUrls[page]
+            val imageState by produceState<PostLightboxImageState>(
+                initialValue = PostLightboxImageState.Loading,
+                url,
             ) {
-                Box(
-                    modifier = Modifier.size(36.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    AppIcon(
-                        kind = AppIconKind.Close,
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp),
-                    )
+                val image = RemoteImageLoader.loadLightbox(url)
+                value = if (image != null) {
+                    PostLightboxImageState.Ready(image)
+                } else {
+                    PostLightboxImageState.Failed
                 }
             }
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(Color.Black),
-        ) {
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.fillMaxWidth().height(440.dp),
-            ) { page ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clickable(onClick = onDismiss)
-                        .padding(6.dp),
+            when (val state = imageState) {
+                PostLightboxImageState.Loading -> Box(
+                    modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    RemoteImage(
-                        url = resolveMediaUrl(urls[page]),
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize(),
-                        shape = RoundedCornerShape(10.dp),
-                        contentScale = ContentScale.Fit,
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(28.dp),
+                        color = Color.White,
+                        strokeWidth = 2.dp,
                     )
                 }
+
+                PostLightboxImageState.Failed -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.messages_image_load_failed),
+                        color = Color.White.copy(alpha = 0.72f),
+                        fontSize = 14.sp,
+                    )
+                }
+
+                is PostLightboxImageState.Ready -> ZoomableLightboxImage(
+                    image = state.image,
+                    contentDescription = null,
+                    onTap = { controlsVisible = !controlsVisible },
+                    onZoomChanged = { zoomed ->
+                        if (zoomed) {
+                            zoomedPage = page
+                        } else if (zoomedPage == page) {
+                            zoomedPage = null
+                        }
+                    },
+                )
             }
         }
     }

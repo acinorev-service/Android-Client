@@ -2,7 +2,7 @@
 <resources>
     <color name="akinorev_background">#FF0F0F0F</color>
     <color name="akinorev_surface">#FF252525</color>
-    <color name="akinorev_outline">#FF3F3F3F</color>
+    <color name="akinorev_outline">#3E3E3E</color>
     <color name="akinorev_foreground">#FFFFFFFF</color>
-    <color name="akinorev_foreground_muted">#FFE7E7E7</color>
+    <color name="akinorev_foreground_muted">#ABABAB</color>
 </resources>

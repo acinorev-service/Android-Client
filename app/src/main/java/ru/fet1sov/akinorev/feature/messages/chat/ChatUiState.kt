@@ -3,6 +3,7 @@ package ru.fet1sov.akinorev.feature.messages.chat
 import ru.fet1sov.akinorev.model.AttachmentKind
 import ru.fet1sov.akinorev.model.DmMessage
 import ru.fet1sov.akinorev.model.DmReaction
+import ru.fet1sov.akinorev.model.DmServiceEvent
 import ru.fet1sov.akinorev.model.GroupMember
 import ru.fet1sov.akinorev.model.LinkPreview
 import ru.fet1sov.akinorev.model.MemberCandidate
@@ -126,6 +127,7 @@ data class ChatMessageUi(
     val undecryptable: Boolean,
     val linkPreview: LinkPreview?,
     val gameInvite: GameInviteUi? = null,
+    val serviceEvent: DmServiceEvent? = null,
     val mentionLinks: Boolean = false,
     val mentionCards: Boolean = false,
     val scheduled: Boolean = false,

@@ -12,14 +12,17 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -47,8 +50,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -325,47 +326,62 @@ fun ChatScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         items(uiState.scheduled.asReversed(), key = { it.id }) { message ->
-                            ChatBubble(
-                                ui = message,
-                                palette = palette,
-                                selectionMode = false,
-                                pickerEmojis = emojis,
-                                emojiUrls = emojiUrls,
-                                mentionProfiles = uiState.mentionProfiles,
-                                imageLoader = { index -> chatViewModel.loadAttachment(message.id, index) },
-                                audioState = audioState,
-                                onPlayAudio = { attachment ->
-                                    audioPlayer.toggle(message.id, attachment) {
-                                        chatViewModel.loadAttachment(message.id, attachment.index)
-                                    }
-                                },
-                                onSeekAudio = { attachment, fraction ->
-                                    audioPlayer.seek(message.id, attachment, fraction)
-                                },
-                                onOpenVideo = { attachment ->
-                                    openedVideo = OpenedVideo(message.id, attachment)
-                                },
-                                onOpenFile = { attachment ->
-                                    scope.launch {
-                                        val file = chatViewModel.loadFile(message.id, attachment.index)
-                                        if (file != null) openFileAttachment(context, file)
-                                    }
-                                },
-                                onTranscribe = { },
-                                isSubscribed = false,
-                                transcribing = false,
-                                onLongPress = { chatViewModel.cancelScheduled(message.id) },
-                                onTap = { },
-                                onClickImage = { index -> openedImage = OpenedImage(message.id, index) },
-                                onQuoteJump = { },
-                                onRetry = { },
-                                onQuote = { },
-                                onReact = { },
-                                onOpenForwardedProfile = { },
-                                onOpenLink = { url -> pendingExternalLink = url },
-                                onOpenProfile = { },
-                                onJoinGame = onOpenGame,
-                            )
+                            var scheduledMenuOpen by remember(message.id) { mutableStateOf(false) }
+                            Box {
+                                ChatBubble(
+                                    ui = message,
+                                    palette = palette,
+                                    selectionMode = false,
+                                    pickerEmojis = emojis,
+                                    emojiUrls = emojiUrls,
+                                    mentionProfiles = uiState.mentionProfiles,
+                                    imageLoader = { index -> chatViewModel.loadAttachment(message.id, index) },
+                                    audioState = audioState,
+                                    onPlayAudio = { attachment ->
+                                        audioPlayer.toggle(message.id, attachment) {
+                                            chatViewModel.loadAttachment(message.id, attachment.index)
+                                        }
+                                    },
+                                    onSeekAudio = { attachment, fraction ->
+                                        audioPlayer.seek(message.id, attachment, fraction)
+                                    },
+                                    onOpenVideo = { attachment ->
+                                        openedVideo = OpenedVideo(message.id, attachment)
+                                    },
+                                    onOpenFile = { attachment ->
+                                        scope.launch {
+                                            val file = chatViewModel.loadFile(message.id, attachment.index)
+                                            if (file != null) openFileAttachment(context, file)
+                                        }
+                                    },
+                                    onTranscribe = { },
+                                    isSubscribed = false,
+                                    transcribing = false,
+                                    onLongPress = { scheduledMenuOpen = true },
+                                    onTap = { },
+                                    onOpenImage = { attachment ->
+                                        openedImage = OpenedImage(
+                                            message.id,
+                                            message.images,
+                                            attachment.index,
+                                        )
+                                    },
+                                    onQuoteJump = { },
+                                    onRetry = { },
+                                    onQuote = { },
+                                    onReact = { },
+                                    onOpenForwardedProfile = { },
+                                    onOpenLink = { url -> pendingExternalLink = url },
+                                    onOpenProfile = { },
+                                    onJoinGame = onOpenGame,
+                                )
+                                ScheduledMessageContextMenu(
+                                    expanded = scheduledMenuOpen,
+                                    palette = palette,
+                                    onDismiss = { scheduledMenuOpen = false },
+                                    onCancel = { chatViewModel.cancelScheduled(message.id) },
+                                )
+                            }
                         }
                     }
                 }
@@ -448,6 +464,41 @@ fun ChatScreen(
         val pinnedMessage = uiState.pinned.getOrNull(
             pinnedIndex.coerceIn(0, (uiState.pinned.size - 1).coerceAtLeast(0)),
         )
+        AnimatedVisibility(
+            visible = audioState != null && audioPlayer.activeTrack != null,
+            enter = fadeIn(tween(AudioPlayerBarAnimationMillis)) +
+                expandVertically(
+                    animationSpec = tween(AudioPlayerBarAnimationMillis),
+                    expandFrom = Alignment.Top,
+                ) +
+                slideInVertically(tween(AudioPlayerBarAnimationMillis)) { -it },
+            exit = fadeOut(tween(AudioPlayerBarExitMillis)) +
+                shrinkVertically(
+                    animationSpec = tween(AudioPlayerBarExitMillis),
+                    shrinkTowards = Alignment.Top,
+                ) +
+                slideOutVertically(tween(AudioPlayerBarExitMillis)) { -it },
+        ) {
+            val state = audioState ?: return@AnimatedVisibility
+            val track = audioPlayer.activeTrack ?: return@AnimatedVisibility
+            ChatAudioPlayerBar(
+                state = state,
+                track = track,
+                palette = palette,
+                onToggle = {
+                    if (state.isPlaying) {
+                        audioPlayer.pause()
+                    } else {
+                        audioPlayer.resume()
+                    }
+                },
+                onSeek = { fraction ->
+                    audioPlayer.seek(track.messageId, track.attachment, fraction)
+                },
+                onCycleSpeed = audioPlayer::cycleSpeed,
+                onClose = audioPlayer::stop,
+            )
+        }
         if (pinnedMessage != null) {
             PinnedBar(
                 pinned = uiState.pinned,
@@ -578,8 +629,12 @@ fun ChatScreen(
                                                 chatViewModel.toggleSelect(item.message.id)
                                             }
                                         },
-                                        onClickImage = { index ->
-                                            openedImage = OpenedImage(item.message.id, index)
+                                        onOpenImage = { attachment ->
+                                            openedImage = OpenedImage(
+                                                item.message.id,
+                                                item.message.images,
+                                                attachment.index,
+                                            )
                                         },
                                         onQuoteJump = chatViewModel::jumpToMessage,
                                         onRetry = { chatViewModel.retryMessage(item.message.id) },
@@ -672,16 +727,16 @@ fun ChatScreen(
     }
 
     openedImage?.let { image ->
-        ImageLightbox(
-            messageId = image.messageId,
-            index = image.index,
+        ChatImageLightbox(
+            images = image.images,
+            initialIndex = image.initialIndex,
             loader = { index -> chatViewModel.loadAttachment(image.messageId, index) },
             onDismiss = { openedImage = null },
         )
     }
 
     openedVideo?.let { video ->
-        VideoAttachmentDialog(
+        VideoLightbox(
             messageId = video.messageId,
             attachment = video.attachment,
             loader = { chatViewModel.loadAttachment(video.messageId, video.attachment.index) },
@@ -945,6 +1000,7 @@ private fun ChatHeaderBar(
                 )
 
                 header.isGroup -> GroupStatusLine(header = header)
+                header.isService -> Unit
                 else -> ChatStatusLine(header = header, palette = palette)
             }
         }
@@ -955,44 +1011,33 @@ private fun ChatHeaderBar(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
+                        .background(
+                            if (menuOpen) {
+                                palette.barBorder.copy(alpha = 0.35f)
+                            } else {
+                                Color.Transparent
+                            },
+                        )
                         .clickable { menuOpen = true },
                     contentAlignment = Alignment.Center,
                 ) {
-                    AppIcon(kind = AppIconKind.More, tint = palette.textMuted, size = 18.dp)
+                    AppIcon(
+                        kind = AppIconKind.More,
+                        tint = palette.textPrimary,
+                        size = 18.dp,
+                        contentDescription = stringResource(R.string.messages_group_actions),
+                    )
                 }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    if (header.isGroupOwner) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.messages_group_edit)) },
-                            onClick = {
-                                menuOpen = false
-                                onEditGroup()
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.messages_group_invite_title)) },
-                            onClick = {
-                                menuOpen = false
-                                onInviteGroup()
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.messages_group_delete)) },
-                            onClick = {
-                                menuOpen = false
-                                onDeleteGroup()
-                            },
-                        )
-                    } else {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.messages_group_leave)) },
-                            onClick = {
-                                menuOpen = false
-                                onLeaveGroup()
-                            },
-                        )
-                    }
-                }
+                GroupContextMenu(
+                    expanded = menuOpen,
+                    isOwner = header.isGroupOwner,
+                    palette = palette,
+                    onDismiss = { menuOpen = false },
+                    onEdit = onEditGroup,
+                    onInvite = onInviteGroup,
+                    onLeave = onLeaveGroup,
+                    onDelete = onDeleteGroup,
+                )
             }
         } else {
             Box(
@@ -1651,58 +1696,6 @@ private fun MessagesHistorySkeleton() {
                     0 -> SkeletonBlock(height = 54.dp, width = 190.dp, shape = RoundedCornerShape(16.dp))
                     1 -> SkeletonBlock(height = 140.dp, width = 190.dp, shape = RoundedCornerShape(10.dp))
                     else -> SkeletonBlock(height = 46.dp, width = 170.dp, shape = RoundedCornerShape(16.dp))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ImageLightbox(
-    messageId: String,
-    index: Int,
-    loader: suspend (Int) -> ByteArray?,
-    onDismiss: () -> Unit,
-) {
-    val bytes by produceState<ByteArray?>(initialValue = null, messageId, index) {
-        value = loader(index)
-    }
-    val bitmap = remember(bytes) {
-        bytes?.let { data ->
-            runCatching {
-                android.graphics.BitmapFactory.decodeByteArray(data, 0, data.size)?.asImageBitmap()
-            }.getOrNull()
-        }
-    }
-
-    ModalSheet(
-        onDismissRequest = onDismiss,
-        scrollable = false,
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(Color.Black)
-                .clickable(onClick = onDismiss)
-                .padding(6.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (bitmap != null) {
-                Image(
-                    bitmap = bitmap,
-                    contentDescription = stringResource(R.string.messages_image_placeholder),
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(240.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp)
                 }
             }
         }
@@ -2516,7 +2509,8 @@ private fun GroupInviteDialog(
 
 private data class OpenedImage(
     val messageId: String,
-    val index: Int,
+    val images: List<ChatAttachmentUi>,
+    val initialIndex: Int,
 )
 
 private data class OpenedVideo(
@@ -2558,6 +2552,8 @@ private val ChatHeaderHeight = 56.dp
 private val ChatHeaderSidePadding = 8.dp
 private const val HeaderAnimationMillis = 200
 private const val HeaderExitMillis = 150
+private const val AudioPlayerBarAnimationMillis = 220
+private const val AudioPlayerBarExitMillis = 160
 private const val HistoryFadeMillis = 320
 private val ChatDangerColor = Color(0xFFEF4444)
 private val ChatAcceptColor = Color(0xFF059669)

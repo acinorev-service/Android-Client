@@ -29,6 +29,7 @@ import ru.fet1sov.akinorev.model.ConversationKind
 import ru.fet1sov.akinorev.model.ConversationStatus
 import ru.fet1sov.akinorev.model.DmAttachment
 import ru.fet1sov.akinorev.model.DmMessage
+import ru.fet1sov.akinorev.model.DmServiceEvent
 import ru.fet1sov.akinorev.model.LinkPreview
 import ru.fet1sov.akinorev.model.MessageDelivery
 import ru.fet1sov.akinorev.testing.FakeAcinorevApi
@@ -89,6 +90,7 @@ class ChatViewModelTest {
         peer: String = "alice",
         kind: ConversationKind = ConversationKind.Dm,
         isNotes: Boolean = false,
+        isService: Boolean = false,
         status: ConversationStatus = ConversationStatus.Active,
     ) = Conversation(
         id = id,
@@ -109,6 +111,7 @@ class ChatViewModelTest {
         blockState = ConversationBlockState.None,
         kind = kind,
         isNotes = isNotes,
+        peerIsService = isService,
     )
 
     private fun message(
@@ -120,6 +123,7 @@ class ChatViewModelTest {
         delivery: MessageDelivery = MessageDelivery.Sent,
         pinned: Boolean = false,
         at: Long = 1_000L,
+        serviceEvent: DmServiceEvent? = null,
     ) = DmMessage(
         id = id,
         conversationId = conversationId,
@@ -147,6 +151,7 @@ class ChatViewModelTest {
         reactions = emptyList(),
         delivery = delivery,
         text = text,
+        serviceEvent = serviceEvent,
     )
 
     private fun TestScope.collectEffects(viewModel: ChatViewModel): MutableList<ChatEffect> {
@@ -155,6 +160,50 @@ class ChatViewModelTest {
             viewModel.effects.collect { effects += it }
         }
         return effects
+    }
+
+    @Test
+    fun showsModerationEventOnlyForSupportedServiceMessages() = runTest(mainDispatcher) {
+        val event = DmServiceEvent(
+            kind = "version_rejected",
+            gameId = "g1",
+            gameTitle = "My Game",
+            versionName = "1.2",
+            comment = "Fix",
+        )
+        val unsupported = DmServiceEvent(kind = "something_else", gameTitle = "Other")
+        session.conversations.value = listOf(conversation("c1", peer = "veronica", isService = true))
+        session.messages.value = mapOf(
+            "c1" to listOf(
+                message("m1", sender = "u-veronica", text = "Текст", serviceEvent = event),
+                message("m2", sender = "user-1", text = "Своё", serviceEvent = event, at = 1_001L),
+                message("m3", sender = "u-veronica", text = "Другое", serviceEvent = unsupported, at = 1_002L),
+            ),
+        )
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        val bubbles = viewModel.uiState.value.feed.filterIsInstance<ChatFeedItem.Bubble>()
+        assertEquals(event, bubbles.first { it.message.id == "m1" }.message.serviceEvent)
+        assertFalse(bubbles.first { it.message.id == "m1" }.message.undecryptable)
+        assertNull(bubbles.first { it.message.id == "m2" }.message.serviceEvent)
+        assertNull(bubbles.first { it.message.id == "m3" }.message.serviceEvent)
+    }
+
+    @Test
+    fun hidesModerationEventForRegularConversation() = runTest(mainDispatcher) {
+        val event = DmServiceEvent(kind = "game_approved", gameId = "g1", gameTitle = "My Game")
+        session.conversations.value = listOf(conversation("c1", peer = "veronica"))
+        session.messages.value = mapOf(
+            "c1" to listOf(message("m1", sender = "u-veronica", text = "Текст", serviceEvent = event)),
+        )
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        val bubble = viewModel.uiState.value.feed.filterIsInstance<ChatFeedItem.Bubble>().single()
+        assertNull(bubble.message.serviceEvent)
     }
 
     @Test

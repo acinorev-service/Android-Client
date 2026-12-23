@@ -33,6 +33,12 @@ class NetworkModule(
         .followSslRedirects(false)
         .build()
 
+    val downloadClient: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(10, TimeUnit.MINUTES)
+        .writeTimeout(30, TimeUnit.SECONDS)
+        .build()
+
     val api: AcinorevApi = Retrofit.Builder()
         .baseUrl(baseUrl)
         .client(client)

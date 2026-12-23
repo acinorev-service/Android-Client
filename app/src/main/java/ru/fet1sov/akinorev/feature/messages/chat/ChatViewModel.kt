@@ -1358,6 +1358,13 @@ class ChatViewModel(
         } else {
             conversation?.peerUsername.orEmpty()
         }
+        val serviceEvent = message.serviceEvent?.takeIf { event ->
+            !isOwn &&
+                event.isSupported &&
+                conversation != null &&
+                conversation.peerIsService &&
+                message.senderId == conversation.peerUserId
+        }
         return ChatMessageUi(
             id = message.id,
             isOwn = isOwn,
@@ -1385,7 +1392,7 @@ class ChatViewModel(
             myReactionName = myReaction,
             isSelected = message.id in selected,
             undecryptable = text.isBlank() && attachments.isEmpty() && !message.forwarded &&
-                parseGameInvite(message.text) == null,
+                parseGameInvite(message.text) == null && serviceEvent == null,
             linkPreview = if (message.noPreview) null else linkPreviewsState.value[extractFirstLink(text)],
             gameInvite = parseGameInvite(message.text)?.let { invite ->
                 val game = gameInfoState.value[invite.gameId]
@@ -1397,6 +1404,7 @@ class ChatViewModel(
                     iconUrl = game?.iconPath.orEmpty(),
                 )
             },
+            serviceEvent = serviceEvent,
             mentionLinks = mentionsEnabled,
             mentionCards = mentionCardsEnabled,
             scheduled = scheduled || message.scheduledAtMillis != null,

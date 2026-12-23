@@ -64,6 +64,9 @@ import ru.fet1sov.akinorev.data.settings.SharedPreferencesAppSettingsRepository
 import ru.fet1sov.akinorev.data.settings.SharedPreferencesDevicePermissionsRepository
 import ru.fet1sov.akinorev.data.social.DefaultSuggestedUsersRepository
 import ru.fet1sov.akinorev.data.social.SuggestedUsersRepository
+import ru.fet1sov.akinorev.data.update.ApkUpdateInstaller
+import ru.fet1sov.akinorev.data.update.AppUpdateRepository
+import ru.fet1sov.akinorev.data.update.DefaultAppUpdateRepository
 
 interface AppContainer {
     val navigationRepository: NavigationRepository
@@ -92,6 +95,8 @@ interface AppContainer {
     val inventoryRepository: InventoryRepository
     val legalRepository: LegalRepository
     val paymentRepository: PaymentRepository
+    val appUpdateRepository: AppUpdateRepository
+    val apkUpdateInstaller: ApkUpdateInstaller
 }
 
 class DefaultAppContainer(
@@ -290,6 +295,20 @@ class DefaultAppContainer(
         DefaultPaymentRepository(
             api = networkModule.api,
             client = apiClient,
+        )
+    }
+
+    override val appUpdateRepository: AppUpdateRepository by lazy {
+        DefaultAppUpdateRepository(
+            api = networkModule.api,
+            client = apiClient,
+        )
+    }
+
+    override val apkUpdateInstaller: ApkUpdateInstaller by lazy {
+        ApkUpdateInstaller(
+            context = applicationContext,
+            client = networkModule.downloadClient,
         )
     }
 

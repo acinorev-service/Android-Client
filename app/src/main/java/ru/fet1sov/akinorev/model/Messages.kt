@@ -175,6 +175,25 @@ data class DmReaction(
     val userIds: List<String>,
 )
 
+data class DmServiceEvent(
+    val kind: String,
+    val gameId: String = "",
+    val gameTitle: String = "",
+    val gameIcon: String = "",
+    val versionName: String = "",
+    val comment: String = "",
+) {
+    val isVersion: Boolean
+        get() = kind == "version_approved" || kind == "version_rejected"
+
+    val isRejected: Boolean
+        get() = kind == "game_rejected" || kind == "version_rejected"
+
+    val isSupported: Boolean
+        get() = kind == "game_approved" || kind == "game_rejected" ||
+            kind == "version_approved" || kind == "version_rejected"
+}
+
 enum class MessageDelivery {
     Sent,
     Pending,
@@ -210,6 +229,7 @@ data class DmMessage(
     val text: String,
     val transcripts: List<DmTranscript> = emptyList(),
     val scheduledAtMillis: Long? = null,
+    val serviceEvent: DmServiceEvent? = null,
 ) {
     val isPinned: Boolean get() = pinnedAtMillis != null
 

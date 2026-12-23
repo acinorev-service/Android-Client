@@ -32,11 +32,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ru.fet1sov.akinorev.R
 import ru.fet1sov.akinorev.feature.auth.textRes
+import ru.fet1sov.akinorev.ui.auth.AuthBorderlessButton
 import ru.fet1sov.akinorev.ui.auth.AuthErrorBanner
 import ru.fet1sov.akinorev.ui.auth.AuthPrimaryButton
 import ru.fet1sov.akinorev.ui.auth.AuthScaffold
 import ru.fet1sov.akinorev.ui.auth.AuthTextField
 import ru.fet1sov.akinorev.ui.auth.authReveal
+import ru.fet1sov.akinorev.ui.icons.AppIcons
 import ru.fet1sov.akinorev.ui.icons.AuthIcons
 import ru.fet1sov.akinorev.ui.navigation.navigationPalette
 
@@ -48,6 +50,11 @@ fun LoginScreen(
     onTogglePasswordVisibility: () -> Unit,
     onSubmit: () -> Unit,
     onNavigateToRegister: () -> Unit,
+    onOpenQrLogin: () -> Unit,
+    onCloseQrLogin: () -> Unit,
+    onQrTokenDetected: (String) -> Unit,
+    onApproveQrLogin: () -> Unit,
+    onRejectQrLogin: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val palette = navigationPalette()
@@ -142,7 +149,18 @@ fun LoginScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Box(modifier = Modifier.authReveal(index = 3)) {
+            AuthBorderlessButton(
+                text = stringResource(R.string.auth_qr_button),
+                onClick = onOpenQrLogin,
+                enabled = !uiState.isSubmitting,
+                icon = AppIcons.Qr,
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
 
         Text(
             text = stringResource(R.string.auth_login_switch),
@@ -152,9 +170,24 @@ fun LoginScreen(
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
-                .authReveal(index = 3)
+                .authReveal(index = 4)
                 .clickable(enabled = !uiState.isSubmitting, onClick = onNavigateToRegister)
                 .padding(vertical = 6.dp),
+        )
+    }
+
+    if (uiState.qr.stage != LoginQrStage.Closed) {
+        LoginQrSheet(
+            qr = uiState.qr,
+            palette = palette,
+            onDismiss = if (uiState.qr.stage == LoginQrStage.Confirm) {
+                onRejectQrLogin
+            } else {
+                onCloseQrLogin
+            },
+            onTokenDetected = onQrTokenDetected,
+            onApprove = onApproveQrLogin,
+            onReject = onRejectQrLogin,
         )
     }
 }

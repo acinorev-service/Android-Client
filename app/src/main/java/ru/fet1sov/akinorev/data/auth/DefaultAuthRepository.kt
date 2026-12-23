@@ -23,6 +23,7 @@ import ru.fet1sov.akinorev.model.AuthUser
 import ru.fet1sov.akinorev.model.KeyCustody
 import ru.fet1sov.akinorev.model.QrSession
 import ru.fet1sov.akinorev.model.QrSessionMode
+import ru.fet1sov.akinorev.model.QrSessionUser
 
 class DefaultAuthRepository(
     private val api: AcinorevApi,
@@ -178,6 +179,16 @@ class DefaultAuthRepository(
                             ip = dto.ip,
                             userAgent = dto.userAgent,
                             createdAt = dto.createdAt,
+                            user = dto.user?.let { user ->
+                                QrSessionUser(
+                                    id = user.id,
+                                    username = user.username,
+                                    avatar = user.avatar,
+                                    isSubscribed = user.isSubscribed,
+                                    nameColor = user.nameColor,
+                                    nameAnimation = user.nameAnimation,
+                                )
+                            },
                         ),
                     )
                 }

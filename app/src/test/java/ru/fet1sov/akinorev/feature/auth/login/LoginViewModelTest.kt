@@ -14,6 +14,8 @@ import ru.fet1sov.akinorev.MainDispatcherRule
 import ru.fet1sov.akinorev.data.auth.DefaultAuthRepository
 import ru.fet1sov.akinorev.data.auth.SessionManager
 import ru.fet1sov.akinorev.data.remote.dto.AuthPayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.QrLinkPayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.QrSessionDto
 import ru.fet1sov.akinorev.feature.auth.AuthMessage
 import ru.fet1sov.akinorev.testing.ApiFixtures
 import ru.fet1sov.akinorev.testing.FakeAcinorevApi
@@ -94,5 +96,63 @@ class LoginViewModelTest {
         viewModel.onTogglePasswordVisibility()
 
         assertTrue(viewModel.uiState.value.isPasswordVisible)
+    }
+
+    @Test
+    fun qrLinkFlow_confirmsAndAuthenticates() = runTest(mainDispatcher) {
+        api.onInspectQrLogin = {
+            ApiFixtures.success(
+                QrSessionDto(
+                    status = "pending",
+                    mode = "link",
+                    ip = "1.1.1.1",
+                    user = ApiFixtures.user,
+                ),
+            )
+        }
+        api.onLinkQrLogin = {
+            ApiFixtures.success(
+                QrLinkPayloadDto(
+                    status = "linked",
+                    user = ApiFixtures.user,
+                    tokens = ApiFixtures.tokens,
+                ),
+            )
+        }
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.openQrLogin()
+        viewModel.inspectQr("token-token")
+        advanceUntilIdle()
+
+        val confirm = viewModel.uiState.value.qr
+        assertEquals(LoginQrStage.Confirm, confirm.stage)
+        assertEquals("fet1sov", confirm.session?.user?.username)
+
+        viewModel.approveQr()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.isAuthenticated)
+        assertEquals(LoginQrStage.Closed, viewModel.uiState.value.qr.stage)
+    }
+
+    @Test
+    fun qrLoginMode_whenGuest_requiresLogin() = runTest(mainDispatcher) {
+        api.onInspectQrLogin = {
+            ApiFixtures.success(
+                QrSessionDto(status = "pending", mode = "login"),
+            )
+        }
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.openQrLogin()
+        viewModel.inspectQr("token-token")
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value.qr
+        assertEquals(LoginQrStage.Scan, state.stage)
+        assertEquals(LoginQrError.LoginRequired, state.error)
     }
 }

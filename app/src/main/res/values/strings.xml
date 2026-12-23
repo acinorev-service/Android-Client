@@ -13,12 +13,14 @@
     <string name="nav_menu_description">Communities, inventory, badges and everything else in one place.</string>
     <string name="nav_games_description">Games from studios, playable right inside the app.</string>
 
-    <string name="auth_login_title">Welcome back</string>
+    <string name="auth_login_title">Welcome back to Akinorev</string>
     <string name="auth_login_subtitle">Enter your account details to log in</string>
     <string name="auth_login_action">Log in</string>
     <string name="auth_login_switch">First time here? Sign up</string>
+    <string name="auth_qr_button">Sign in with QR code</string>
+    <string name="auth_qr_confirm_heading">Sign in as %1$s?</string>
 
-    <string name="auth_register_title">Create account</string>
+    <string name="auth_register_title">Welcome to Akinorev</string>
     <string name="auth_register_subtitle">Start your own journey</string>
     <string name="auth_register_action">Register</string>
     <string name="auth_register_switch">Already have an account? Log in</string>
@@ -317,6 +319,7 @@
         <item quantity="one">%d mutual connection</item>
         <item quantity="other">%d mutual connections</item>
     </plurals>
+    <string name="home_people_recommended">Recommended</string>
     <string name="home_people_error">Failed to load suggestions</string>
     <string name="ad_title">Your ad could be</string>
     <string name="ad_accent">right here</string>
@@ -649,6 +652,12 @@
     <string name="messages_file_too_large">The file is too large. Maximum size — %1$s</string>
     <string name="messages_max_file_size">5 MB</string>
     <string name="messages_image_placeholder">Photo</string>
+    <string name="messages_download">Download</string>
+    <string name="messages_saved">Saved to Downloads</string>
+    <string name="messages_download_failed">Could not save the file</string>
+    <string name="messages_image_load_failed">Could not open the image</string>
+    <string name="messages_video_play_failed">Could not play the video</string>
+    <string name="messages_lightbox_counter">%1$d / %2$d</string>
     <string name="messages_no_messages">No messages yet. Say hi first!</string>
     <string name="messages_delete_conversation_title">Delete conversation</string>
     <string name="messages_delete_conversation_hint">Are you sure you want to delete this conversation? This action cannot be undone.</string>
@@ -729,6 +738,12 @@
     <string name="messages_invite_join">Join</string>
     <string name="messages_invite_expired">Expired</string>
     <string name="messages_invite_game_fallback">Game</string>
+    <string name="messages_service_event_game_approved">Game approved</string>
+    <string name="messages_service_event_game_rejected">Game rejected</string>
+    <string name="messages_service_event_version_approved">Version passed moderation</string>
+    <string name="messages_service_event_version_rejected">Version rejected</string>
+    <string name="messages_service_event_game_fallback">Game</string>
+    <string name="messages_service_event_open_game">Open game</string>
     <string name="app_splash_slogan">Your shareground</string>
     <string-array name="splash_loading_messages">
         <item>Checking your session…</item>
@@ -764,6 +779,8 @@
     <string name="messages_document_attachment">Document</string>
     <string name="messages_play_audio">Play</string>
     <string name="messages_pause_audio">Pause</string>
+    <string name="messages_close_audio_player">Close player</string>
+    <string name="messages_playback_speed">Playback speed %1$s</string>
     <string name="messages_file_decrypt_failed">Could not open the file</string>
     <string name="messages_file_fallback">File</string>
     <string name="messages_voice_file_name">Voice message</string>
@@ -786,6 +803,7 @@
     <string name="messages_scheduled_failed">Could not schedule the message</string>
     <string name="messages_scheduled_cancelled_toast">Scheduled message cancelled</string>
     <string name="messages_scheduled_cancel_failed">Could not cancel the message</string>
+    <string name="messages_scheduled_cancel_send">Cancel sending</string>
     <string name="messages_search_placeholder">Search chats and people</string>
     <string name="messages_search_people">Global search</string>
     <string name="messages_search_show_more">Show more</string>
@@ -903,6 +921,31 @@
     <string name="payment_pending_description">The balance and subscription will update once the payment is confirmed.</string>
     <string name="payment_done">Done</string>
     <string name="payment_close">Close</string>
+
+    <string name="settings_updates_title">App updates</string>
+    <string name="settings_updates_description">Current version and manual update check</string>
+    <string name="settings_updates_current_version">Version %1$s (%2$d)</string>
+    <string name="settings_updates_check">Check for updates</string>
+    <string name="settings_updates_checking">Checking for updates…</string>
+    <string name="settings_updates_up_to_date">You have the latest version installed</string>
+    <string name="settings_updates_check_failed">Could not check for updates</string>
+
+    <string name="update_dialog_title">Update available</string>
+    <string name="update_dialog_version">Version %1$s</string>
+    <string name="update_dialog_notes_title">What\'s new</string>
+    <string name="update_dialog_update">Update</string>
+    <string name="update_dialog_later">Later</string>
+    <string name="update_dialog_retry">Retry</string>
+    <string name="update_dialog_downloading">Downloading…</string>
+    <string name="update_dialog_downloading_percent">Downloading… %1$d%%</string>
+    <string name="update_dialog_installing">Launching installer…</string>
+    <string name="update_dialog_required_note">This update is required to keep using the app</string>
+    <string name="update_dialog_permission_text">Allow installing apps from this source in the system settings, then try again</string>
+    <string name="update_dialog_open_settings">Open settings</string>
+    <string name="update_dialog_error_network">Could not check for updates. Check your connection</string>
+    <string name="update_dialog_error_download">Could not download the update</string>
+    <string name="update_dialog_error_verify">The downloaded file is damaged or incomplete</string>
+    <string name="update_dialog_error_install">Could not launch the installer</string>
 </resources>
 
 

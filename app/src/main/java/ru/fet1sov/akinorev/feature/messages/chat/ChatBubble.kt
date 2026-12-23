@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -48,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -55,6 +57,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -107,7 +111,7 @@ fun ChatBubble(
     transcribing: Boolean,
     onLongPress: () -> Unit,
     onTap: () -> Unit,
-    onClickImage: (Int) -> Unit,
+    onOpenImage: (ChatAttachmentUi) -> Unit,
     onQuoteJump: (String) -> Unit,
     onRetry: () -> Unit,
     onQuote: () -> Unit,
@@ -123,6 +127,9 @@ fun ChatBubble(
     val scope = rememberCoroutineScope()
     val offset = remember { Animatable(0f) }
     var armed by remember { mutableFloatStateOf(0f) }
+    var rowBounds by remember { mutableStateOf(Rect.Zero) }
+    var bubbleBounds by remember { mutableStateOf(Rect.Zero) }
+    val attachmentBounds = remember { mutableStateMapOf<Int, Rect>() }
     val poofScale by animateFloatAsState(
         targetValue = if (ui.poofing) 0.6f else 1f,
         animationSpec = tween(durationMillis = 400),
@@ -139,9 +146,10 @@ fun ChatBubble(
         label = "poof-offset",
     )
 
-    val stickerMarker = remember(ui.text, ui.attachments.size, ui.forwarded, ui.quoteMessageId, ui.gameInvite, ui.linkPreview, ui.reactions.size) {
+    val stickerMarker = remember(ui.text, ui.attachments.size, ui.forwarded, ui.quoteMessageId, ui.gameInvite, ui.serviceEvent, ui.linkPreview, ui.reactions.size) {
         if (ui.attachments.isNotEmpty() || ui.forwarded || ui.quoteMessageId.isNotBlank() ||
-            ui.gameInvite != null || ui.linkPreview != null || ui.reactions.isNotEmpty()
+            ui.gameInvite != null || ui.serviceEvent != null || ui.linkPreview != null ||
+            ui.reactions.isNotEmpty()
         ) {
             null
         } else {
@@ -164,7 +172,41 @@ fun ChatBubble(
     }
 
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .onGloballyPositioned { rowBounds = it.boundsInRoot() }
+            .pointerInput(
+                ui.id,
+                ui.attachments,
+                selectionMode,
+                ui.poofing,
+            ) {
+                if (ui.poofing) return@pointerInput
+                detectTapGestures(
+                    onTap = { tapOffset ->
+                        val tapInRoot = rowBounds.topLeft + tapOffset
+                        if (!bubbleBounds.contains(tapInRoot)) return@detectTapGestures
+                        if (selectionMode) {
+                            onTap()
+                        } else {
+                            val attachment = ui.attachments.firstOrNull { attachment ->
+                                attachmentBounds[attachment.index]?.contains(tapInRoot) == true
+                            }
+                            when (attachment?.kind) {
+                                AttachmentKind.Image -> onOpenImage(attachment)
+                                AttachmentKind.Audio -> onPlayAudio(attachment)
+                                AttachmentKind.Video -> onOpenVideo(attachment)
+                                AttachmentKind.Document -> onOpenFile(attachment)
+                                else -> onTap()
+                            }
+                        }
+                    },
+                    onLongPress = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onLongPress()
+                    },
+                )
+            },
         horizontalArrangement = if (ui.isOwn) Arrangement.End else Arrangement.Start,
     ) {
         Column(
@@ -265,14 +307,7 @@ fun ChatBubble(
                                 },
                             )
                         }
-                        .combinedClickable(
-                            enabled = !ui.poofing,
-                            onLongClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onLongPress()
-                            },
-                            onClick = onTap,
-                        )
+                        .onGloballyPositioned { bubbleBounds = it.boundsInRoot() }
                         .then(
                             if (stickerMarker != null) Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
                             else Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -308,7 +343,7 @@ fun ChatBubble(
                             Spacer(modifier = Modifier.height(6.dp))
                         }
 
-                        if (ui.text.isNotBlank()) {
+                        if (ui.text.isNotBlank() && ui.serviceEvent == null) {
                             val bodyStyle = TextStyle(
                                 color = contentColor,
                                 fontSize = 15.sp,
@@ -351,6 +386,15 @@ fun ChatBubble(
                             )
                         }
 
+                        ui.serviceEvent?.let { event ->
+                            Spacer(modifier = Modifier.height(6.dp))
+                            ServiceModerationCard(
+                                event = event,
+                                palette = palette,
+                                onOpenGame = { onJoinGame(event.gameId, event.gameTitle) },
+                            )
+                        }
+
                         val preview = ui.linkPreview
                         if (preview != null) {
                             Spacer(modifier = Modifier.height(6.dp))
@@ -367,26 +411,34 @@ fun ChatBubble(
                                 messageId = ui.id,
                                 index = image.index,
                                 loader = imageLoader,
-                                onClick = { onClickImage(image.index) },
+                                onClick = { onOpenImage(image) },
+                                onBoundsChanged = { attachmentBounds[image.index] = it },
                             )
                         }
 
                         ui.nonImages.forEach { attachment ->
                             Spacer(modifier = Modifier.height(4.dp))
-                            ChatAttachmentCard(
-                                ui = ui,
-                                attachment = attachment,
-                                contentColor = contentColor,
-                                surfaceColor = if (ui.isOwn) Color.Black.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.05f),
-                                audioState = audioState,
-                                isSubscribed = isSubscribed,
-                                transcribing = transcribing,
-                                onPlayAudio = onPlayAudio,
-                                onSeekAudio = onSeekAudio,
-                                onOpenVideo = onOpenVideo,
-                                onOpenFile = onOpenFile,
-                                onTranscribe = onTranscribe,
-                            )
+                            Box(
+                                modifier = Modifier.onGloballyPositioned { coordinates ->
+                                    attachmentBounds[attachment.index] =
+                                        coordinates.boundsInRoot()
+                                },
+                            ) {
+                                ChatAttachmentCard(
+                                    ui = ui,
+                                    attachment = attachment,
+                                    contentColor = contentColor,
+                                    surfaceColor = if (ui.isOwn) Color.Black.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.05f),
+                                    audioState = audioState,
+                                    isSubscribed = isSubscribed,
+                                    transcribing = transcribing,
+                                    onPlayAudio = onPlayAudio,
+                                    onSeekAudio = onSeekAudio,
+                                    onOpenVideo = onOpenVideo,
+                                    onOpenFile = onOpenFile,
+                                    onTranscribe = onTranscribe,
+                                )
+                            }
                         }
 
                         if (ui.undecryptable) {
@@ -650,7 +702,10 @@ private fun ChatAttachmentCard(
 
                     Column(modifier = Modifier.weight(1f)) {
                         if (!attachment.isVoice) {
-                            Row(verticalAlignment = Alignment.Bottom) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.Bottom,
+                            ) {
                                 Text(
                                     text = displayName,
                                     color = contentColor,
@@ -796,7 +851,15 @@ private fun ChatAttachmentCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = listOf(formatFileSize(attachment.size), stringResource(R.string.messages_video_attachment))
+                        text = listOf(
+                            formatFileSize(attachment.size),
+                            stringResource(R.string.messages_video_attachment),
+                            if (attachment.durationMs > 0L) {
+                                formatVideoDuration(attachment.durationMs)
+                            } else {
+                                ""
+                            },
+                        )
                             .filter { it.isNotBlank() }
                             .joinToString(" · "),
                         color = contentColor.copy(alpha = 0.6f),
@@ -1385,6 +1448,7 @@ private fun ChatImageAttachment(
     index: Int,
     loader: suspend (Int) -> ByteArray?,
     onClick: () -> Unit,
+    onBoundsChanged: (Rect) -> Unit,
 ) {
     val bytes by produceState<ByteArray?>(initialValue = null, messageId, index) {
         value = loader(index)
@@ -1410,6 +1474,7 @@ private fun ChatImageAttachment(
             modifier = Modifier
                 .width(width)
                 .height(height)
+                .onGloballyPositioned { onBoundsChanged(it.boundsInRoot()) }
                 .clip(RoundedCornerShape(10.dp))
                 .clickable(onClick = onClick),
         )
@@ -1417,6 +1482,7 @@ private fun ChatImageAttachment(
         Box(
             modifier = Modifier
                 .size(width = 200.dp, height = 160.dp)
+                .onGloballyPositioned { onBoundsChanged(it.boundsInRoot()) }
                 .clip(RoundedCornerShape(10.dp))
                 .background(Color.Black.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center,
@@ -1437,10 +1503,11 @@ data class AudioPlaybackUi(
     val progress: Float,
     val currentSeconds: Float,
     val durationSeconds: Float,
+    val speed: Float = 1f,
 )
 
 internal val SelectionColor = Color(0xFF0EA800)
-private val AccentGreen = Color(0xFF0EA800)
+internal val AccentGreen = Color(0xFF0EA800)
 private val ReadColor = Color(0xFF38BDF8)
 private val PreviewShape = RoundedCornerShape(10.dp)
 private val PreviewImageHeight = 200.dp
@@ -1460,3 +1527,4 @@ private const val AppearScaleMillis = 200
 private const val ActivePulseMillis = 1600
 private const val ActiveLowAlpha = 0.12f
 private const val ActiveHighAlpha = 0.34f
+

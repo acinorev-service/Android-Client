@@ -1073,11 +1073,7 @@ private fun SuggestedUserCard(
             user.mutualFollowers,
         )
 
-        else -> pluralStringResource(
-            R.plurals.community_profile_followers,
-            user.followersCount,
-            user.followersCount,
-        ).replaceFirstChar { it.uppercase() }
+        else -> stringResource(R.string.home_people_recommended)
     }
 
     Surface(

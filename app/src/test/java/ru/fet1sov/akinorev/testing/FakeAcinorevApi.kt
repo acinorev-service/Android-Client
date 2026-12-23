@@ -5,6 +5,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import retrofit2.Response
 import ru.fet1sov.akinorev.data.remote.AcinorevApi
 import ru.fet1sov.akinorev.data.remote.dto.ApiEnvelope
+import ru.fet1sov.akinorev.data.remote.dto.AppUpdateDto
 import ru.fet1sov.akinorev.data.remote.dto.AuthPayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.BlockPayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.CatalogAuthorDto
@@ -132,6 +133,8 @@ class FakeAcinorevApi : AcinorevApi {
     var onCreateTopUpPayment: suspend (TopUpRequest) -> Response<ApiEnvelope<CreatedPaymentDto>> =
         { error(404) }
     var onGetPayment: suspend (String) -> Response<ApiEnvelope<PaymentStatusDto>> = { error(404) }
+    var onCheckAppUpdate: suspend (String, Int) -> Response<ApiEnvelope<AppUpdateDto>> =
+        { _, _ -> error(404) }
     var onGetEmojiByName: suspend (String) -> Response<ApiEnvelope<EmojiPayloadDto>> = { error(404) }
     var onUpdateProfile: suspend (UpdateProfileRequest) -> Response<ApiEnvelope<ProfilePayloadDto>> = { error(404) }
     var onUpdateLocale: suspend (UpdateLocaleRequest) -> Response<ApiEnvelope<LocaleDto>> = { error(404) }
@@ -636,6 +639,11 @@ class FakeAcinorevApi : AcinorevApi {
 
     override suspend fun getPayment(id: String): Response<ApiEnvelope<PaymentStatusDto>> =
         onGetPayment(id)
+
+    override suspend fun checkAppUpdate(
+        platform: String,
+        versionCode: Int,
+    ): Response<ApiEnvelope<AppUpdateDto>> = onCheckAppUpdate(platform, versionCode)
 }
 
 object ApiFixtures {

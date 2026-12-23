@@ -57,6 +57,7 @@ enum class AppIconKind {
     Check,
     Send,
     ArrowDown,
+    Download,
     Reply,
     Battery,
     Monitor,
@@ -156,6 +157,7 @@ private fun AppIconKind.toVector(): ImageVector? = when (this) {
     AppIconKind.Check -> AppIcons.Check
     AppIconKind.Send -> AppIcons.Send
     AppIconKind.ArrowDown -> AppIcons.ArrowDown
+    AppIconKind.Download -> AppIcons.Download
     AppIconKind.Reply -> AppIcons.Reply
     AppIconKind.Battery -> AppIcons.Battery
     AppIconKind.Globe -> AppIcons.Globe
@@ -560,6 +562,13 @@ object AppIcons {
                     "C20.7766 9.80408 20.9345 10.1855 20.9345 10.5833C20.9345 10.981 20.7766 11.3625 " +
                     "20.4954 11.6437L13.0704 19.0604C12.7892 19.3417 12.4077 19.5 12.01 19.5H12Z",
             ),
+        )
+    }
+
+    val Download: ImageVector by lazy {
+        vector(
+            viewport = 24f,
+            VectorShape("M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"),
         )
     }
 

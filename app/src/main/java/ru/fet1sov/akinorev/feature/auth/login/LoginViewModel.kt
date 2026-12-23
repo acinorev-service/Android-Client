@@ -19,6 +19,31 @@ import ru.fet1sov.akinorev.data.remote.AuthError
 import ru.fet1sov.akinorev.data.remote.AuthResult
 import ru.fet1sov.akinorev.feature.auth.AuthMessage
 import ru.fet1sov.akinorev.feature.auth.toAuthMessage
+import ru.fet1sov.akinorev.model.QrSession
+
+enum class LoginQrStage {
+    Closed,
+    Scan,
+    Confirm,
+}
+
+enum class LoginQrError {
+    Invalid,
+    Expired,
+    Used,
+    NotFound,
+    LoginRequired,
+    InspectFailed,
+    ApproveFailed,
+    LinkFailed,
+}
+
+data class LoginQrUiState(
+    val stage: LoginQrStage = LoginQrStage.Closed,
+    val session: QrSession? = null,
+    val error: LoginQrError? = null,
+    val isLoading: Boolean = false,
+)
 
 data class LoginUiState(
     val username: String = "",
@@ -30,6 +55,7 @@ data class LoginUiState(
     val isAuthenticated: Boolean = false,
     val isServerUnavailable: Boolean = false,
     val error: AuthMessage? = null,
+    val qr: LoginQrUiState = LoginQrUiState(),
 ) {
     val canSubmit: Boolean
         get() = !isInitializing && !isSubmitting && username.isNotBlank() && password.isNotEmpty()
@@ -49,6 +75,7 @@ class LoginViewModel(
                     it.copy(
                         isInitializing = state is SessionState.Loading,
                         isAuthenticated = state is SessionState.Authorized,
+                        qr = if (state is SessionState.Authorized) LoginQrUiState() else it.qr,
                     )
                 }
             }
@@ -114,6 +141,111 @@ class LoginViewModel(
                     it.copy(isSubmitting = false, error = result.error.toAuthMessage())
                 }
             }
+        }
+    }
+
+    fun openQrLogin() {
+        if (mutableUiState.value.isSubmitting) return
+        mutableUiState.update { it.copy(qr = LoginQrUiState(stage = LoginQrStage.Scan)) }
+    }
+
+    fun closeQrLogin() {
+        mutableUiState.update { it.copy(qr = LoginQrUiState()) }
+    }
+
+    fun inspectQr(token: String) {
+        if (mutableUiState.value.qr.isLoading) return
+        mutableUiState.update { it.copy(qr = it.qr.copy(isLoading = true, error = null)) }
+        viewModelScope.launch {
+            when (val result = repository.inspectQrLogin(token)) {
+                is AuthResult.Success -> {
+                    val session = result.value
+                    val allowConfirm = session.isLink || repository.session.value is SessionState.Authorized
+                    mutableUiState.update { state ->
+                        state.copy(
+                            qr = if (allowConfirm) {
+                                state.qr.copy(
+                                    session = session,
+                                    stage = LoginQrStage.Confirm,
+                                    isLoading = false,
+                                )
+                            } else {
+                                state.qr.copy(
+                                    error = LoginQrError.LoginRequired,
+                                    stage = LoginQrStage.Scan,
+                                    isLoading = false,
+                                )
+                            },
+                        )
+                    }
+                }
+
+                is AuthResult.Failure -> mutableUiState.update {
+                    it.copy(
+                        qr = it.qr.copy(
+                            error = mapQrError(result.error, LoginQrError.InspectFailed),
+                            stage = LoginQrStage.Scan,
+                            isLoading = false,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    fun approveQr() {
+        val session = mutableUiState.value.qr.session ?: return
+        if (mutableUiState.value.qr.isLoading) return
+        mutableUiState.update { it.copy(qr = it.qr.copy(isLoading = true, error = null)) }
+        viewModelScope.launch {
+            if (session.isLink) {
+                when (val result = repository.linkQrLogin(session.token)) {
+                    is AuthResult.Success -> mutableUiState.update { it.copy(qr = LoginQrUiState()) }
+                    is AuthResult.Failure -> mutableUiState.update {
+                        it.copy(
+                            qr = it.qr.copy(
+                                isLoading = false,
+                                error = mapQrError(result.error, LoginQrError.LinkFailed),
+                            ),
+                        )
+                    }
+                }
+            } else {
+                when (val result = repository.approveQrLogin(session.token)) {
+                    is AuthResult.Success -> mutableUiState.update { it.copy(qr = LoginQrUiState()) }
+                    is AuthResult.Failure -> mutableUiState.update {
+                        it.copy(
+                            qr = it.qr.copy(
+                                isLoading = false,
+                                error = mapQrError(result.error, LoginQrError.ApproveFailed),
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun rejectQr() {
+        val session = mutableUiState.value.qr.session
+        if (mutableUiState.value.qr.isLoading) return
+        mutableUiState.update { it.copy(qr = it.qr.copy(isLoading = true, error = null)) }
+        viewModelScope.launch {
+            if (session != null && !session.isLink) {
+                repository.rejectQrLogin(session.token)
+            }
+            mutableUiState.update { it.copy(qr = LoginQrUiState()) }
+        }
+    }
+
+    private fun mapQrError(error: AuthError, fallback: LoginQrError): LoginQrError {
+        val code = (error as? AuthError.Server)?.code?.lowercase().orEmpty()
+        return when {
+            "qr_expired" in code -> LoginQrError.Expired
+            "qr_used" in code -> LoginQrError.Used
+            "qr_not_found" in code -> LoginQrError.NotFound
+            "unauthorized" in code -> LoginQrError.LoginRequired
+            else -> fallback
         }
     }
 

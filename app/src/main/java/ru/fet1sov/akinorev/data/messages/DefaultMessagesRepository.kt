@@ -23,6 +23,7 @@ import ru.fet1sov.akinorev.data.remote.dto.MessageAttachmentDto
 import ru.fet1sov.akinorev.data.remote.dto.MessageQuoteDto
 import ru.fet1sov.akinorev.data.remote.dto.MessageReactionDto
 import ru.fet1sov.akinorev.data.remote.dto.MessageReactionRequest
+import ru.fet1sov.akinorev.data.remote.dto.MessageServiceEventDto
 import ru.fet1sov.akinorev.data.remote.dto.MessageTranscriptDto
 import ru.fet1sov.akinorev.data.remote.dto.RequestConversationRequest
 import ru.fet1sov.akinorev.data.remote.dto.SavePinnedChatsRequest
@@ -38,6 +39,7 @@ import ru.fet1sov.akinorev.model.DmAttachment
 import ru.fet1sov.akinorev.model.DmMessage
 import ru.fet1sov.akinorev.model.DmQuote
 import ru.fet1sov.akinorev.model.DmReaction
+import ru.fet1sov.akinorev.model.DmServiceEvent
 import ru.fet1sov.akinorev.model.DmTranscript
 import ru.fet1sov.akinorev.model.GroupKeyEnvelope
 import ru.fet1sov.akinorev.model.GroupMember
@@ -505,8 +507,18 @@ internal fun DmMessageDto.toDomain(): DmMessage? {
         text = "",
         transcripts = transcripts.map { it.toDomain() },
         scheduledAtMillis = parseTimestamp(scheduledAt),
+        serviceEvent = serviceEvent?.toDomain(),
     )
 }
+
+internal fun MessageServiceEventDto.toDomain(): DmServiceEvent = DmServiceEvent(
+    kind = kind,
+    gameId = gameId,
+    gameTitle = gameTitle,
+    gameIcon = gameIcon,
+    versionName = versionName,
+    comment = comment,
+)
 
 internal fun MessageAttachmentDto.toDomain(): DmAttachment = DmAttachment(
     url = url,

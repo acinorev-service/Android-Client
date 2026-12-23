@@ -50,7 +50,11 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
+import ru.fet1sov.akinorev.BuildConfig
 import ru.fet1sov.akinorev.R
+import ru.fet1sov.akinorev.feature.update.UpdateDialog
+import ru.fet1sov.akinorev.feature.update.UpdateUiState
+import ru.fet1sov.akinorev.feature.update.UpdateViewModel
 import ru.fet1sov.akinorev.model.AppCurrency
 import ru.fet1sov.akinorev.model.AppLanguage
 import ru.fet1sov.akinorev.model.AppTheme
@@ -67,8 +71,10 @@ import ru.fet1sov.akinorev.ui.theme.ErrorRed
 fun SettingsScreen(
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory),
+    updateViewModel: UpdateViewModel = viewModel(factory = UpdateViewModel.Factory),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val updateState by updateViewModel.state.collectAsStateWithLifecycle()
     val palette = navigationPalette()
     val tabs = SettingsTab.entries
     val context = LocalContext.current
@@ -187,19 +193,90 @@ fun SettingsScreen(
                         onMicrophoneRequest = { requestMicrophone() },
                     )
 
-                    SettingsTab.Account -> AccountSection(
-                        uiState = uiState,
-                        palette = palette,
-                        onShowOnlineChanged = viewModel::setShowOnline,
-                        onAutoAcceptChanged = viewModel::setAutoAcceptRequests,
-                        onAllowGroupsChanged = viewModel::setAllowGroupInvites,
-                        onLogout = viewModel::logout,
-                    )
+                    SettingsTab.Account -> {
+                        AccountSection(
+                            uiState = uiState,
+                            palette = palette,
+                            onShowOnlineChanged = viewModel::setShowOnline,
+                            onAutoAcceptChanged = viewModel::setAutoAcceptRequests,
+                            onAllowGroupsChanged = viewModel::setAllowGroupInvites,
+                            onLogout = viewModel::logout,
+                        )
+                        Spacer(modifier = Modifier.height(24.dp))
+                        UpdatesSection(
+                            updateState = updateState,
+                            palette = palette,
+                            onCheck = {
+                                updateViewModel.resetStatus()
+                                updateViewModel.checkForUpdates(manual = true)
+                            },
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(32.dp))
             }
         }
+    }
+
+    UpdateDialog(
+        state = updateState,
+        onDismiss = updateViewModel::dismiss,
+        onUpdate = updateViewModel::startUpdate,
+        onOpenPermissionSettings = updateViewModel::openInstallPermissionSettings,
+    )
+}
+
+@Composable
+private fun UpdatesSection(
+    updateState: UpdateUiState,
+    palette: NavigationPalette,
+    onCheck: () -> Unit,
+) {
+    SettingsTitle(stringResource(R.string.settings_updates_title))
+    SettingsDescription(stringResource(R.string.settings_updates_description))
+
+    Text(
+        text = stringResource(
+            R.string.settings_updates_current_version,
+            BuildConfig.VERSION_NAME,
+            BuildConfig.VERSION_CODE,
+        ),
+        color = palette.textMuted,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(top = 10.dp),
+    )
+
+    SettingsActionButton(
+        text = stringResource(
+            if (updateState is UpdateUiState.Checking) R.string.settings_updates_checking
+            else R.string.settings_updates_check,
+        ),
+        onClick = { if (updateState !is UpdateUiState.Checking) onCheck() },
+        palette = palette,
+    )
+
+    when (updateState) {
+        is UpdateUiState.UpToDate -> Text(
+            text = stringResource(R.string.settings_updates_up_to_date),
+            color = palette.accent,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(top = 10.dp),
+        )
+
+        is UpdateUiState.Failed -> if (updateState.update == null) {
+            Text(
+                text = stringResource(R.string.settings_updates_check_failed),
+                color = ErrorRed,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 10.dp),
+            )
+        }
+
+        else -> Unit
     }
 }
 

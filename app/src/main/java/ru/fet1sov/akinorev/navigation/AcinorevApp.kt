@@ -38,6 +38,8 @@ import ru.fet1sov.akinorev.feature.posts.CreatePostEvent
 import ru.fet1sov.akinorev.feature.posts.CreatePostViewModel
 import ru.fet1sov.akinorev.feature.presence.PresenceViewModel
 import ru.fet1sov.akinorev.feature.push.PushTokenViewModel
+import ru.fet1sov.akinorev.feature.update.UpdateDialog
+import ru.fet1sov.akinorev.feature.update.UpdateViewModel
 import ru.fet1sov.akinorev.model.CreateDestination
 import ru.fet1sov.akinorev.model.HomeDestination
 import ru.fet1sov.akinorev.model.NotificationsDestination
@@ -56,9 +58,11 @@ fun AcinorevApp(
     presenceViewModel: PresenceViewModel = viewModel(factory = PresenceViewModel.Factory),
     pushViewModel: PushTokenViewModel = viewModel(factory = PushTokenViewModel.Factory),
     createPostViewModel: CreatePostViewModel = viewModel(factory = CreatePostViewModel.factory()),
+    updateViewModel: UpdateViewModel = viewModel(factory = UpdateViewModel.Factory),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val createPostState by createPostViewModel.uiState.collectAsStateWithLifecycle()
+    val updateState by updateViewModel.state.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -80,6 +84,10 @@ fun AcinorevApp(
 
     LaunchedEffect(pushViewModel) {
         pushViewModel.refreshToken()
+    }
+
+    LaunchedEffect(updateViewModel) {
+        updateViewModel.checkForUpdates(manual = false)
     }
 
     LaunchedEffect(Unit) {
@@ -177,6 +185,13 @@ fun AcinorevApp(
                 .padding(start = 16.dp, end = 16.dp, bottom = 104.dp),
         )
     }
+
+    UpdateDialog(
+        state = updateState,
+        onDismiss = updateViewModel::dismiss,
+        onUpdate = updateViewModel::startUpdate,
+        onOpenPermissionSettings = updateViewModel::openInstallPermissionSettings,
+    )
 
     if (createPostState.isOpen) {
         CreatePostDialog(

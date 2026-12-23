@@ -1,6 +1,8 @@
 package ru.fet1sov.akinorev.ui.auth
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,17 +19,24 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import ru.fet1sov.akinorev.ui.navigation.navigationPalette
+import ru.fet1sov.akinorev.ui.splash.LogoMark
+import ru.fet1sov.akinorev.ui.system.LocalUiAnimationsEnabled
 
 @Composable
 fun AuthScaffold(
@@ -37,6 +46,26 @@ fun AuthScaffold(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val palette = navigationPalette()
+    val animationsEnabled = LocalUiAnimationsEnabled.current
+    val sidesProgress = remember { Animatable(if (animationsEnabled) 0f else 1f) }
+    val circleProgress = remember { Animatable(if (animationsEnabled) 0f else 1f) }
+    val logoScale = remember { Animatable(if (animationsEnabled) 0.92f else 1f) }
+    val messageAlpha = remember { Animatable(if (animationsEnabled) 0f else 1f) }
+    val messageOffset = remember { Animatable(if (animationsEnabled) 12f else 0f) }
+
+    LaunchedEffect(animationsEnabled) {
+        if (!animationsEnabled) return@LaunchedEffect
+        launch {
+            logoScale.animateTo(1f, tween(durationMillis = AuthLogoEnterMillis, easing = FastOutSlowInEasing))
+        }
+        launch {
+            delay(AuthMessageDelayMillis)
+            messageAlpha.animateTo(1f, tween(durationMillis = AuthMessageMillis, easing = FastOutSlowInEasing))
+            messageOffset.animateTo(0f, tween(durationMillis = AuthMessageMillis, easing = FastOutSlowInEasing))
+        }
+        sidesProgress.animateTo(1f, tween(durationMillis = AuthStrokeMillis, easing = FastOutSlowInEasing))
+        circleProgress.animateTo(1f, tween(durationMillis = AuthStrokeMillis, easing = FastOutSlowInEasing))
+    }
 
     Box(
         modifier = modifier
@@ -53,39 +82,63 @@ fun AuthScaffold(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .heightIn(min = viewportHeight)
-                    .padding(horizontal = 20.dp, vertical = 28.dp),
+                    .padding(horizontal = 24.dp, vertical = 32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Surface(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .widthIn(max = 460.dp),
-                    shape = RoundedCornerShape(20.dp),
-                    color = palette.bar,
-                    border = BorderStroke(1.dp, palette.barBorder),
-                    shadowElevation = 18.dp,
+                        .widthIn(max = 440.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 28.dp)) {
+                    LogoMark(
+                        sidesProgress = sidesProgress.value,
+                        circleProgress = circleProgress.value,
+                        color = palette.textPrimary,
+                        size = AuthLogoSize,
+                        modifier = Modifier.graphicsLayer {
+                            scaleX = logoScale.value
+                            scaleY = logoScale.value
+                        },
+                    )
+                    Spacer(modifier = Modifier.height(18.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .graphicsLayer {
+                                alpha = messageAlpha.value
+                                translationY = messageOffset.value.dp.toPx()
+                            },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
                         Text(
                             text = title,
                             color = palette.textPrimary,
                             fontSize = 24.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.Black,
                             lineHeight = 30.sp,
+                            textAlign = TextAlign.Center,
                         )
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = subtitle,
                             color = palette.textMuted,
                             fontSize = 14.sp,
                             lineHeight = 20.sp,
+                            textAlign = TextAlign.Center,
                         )
-                        Spacer(modifier = Modifier.height(24.dp))
-                        content()
                     }
+                    Spacer(modifier = Modifier.height(28.dp))
+                    content()
                 }
             }
         }
     }
 }
+
+private val AuthLogoSize = 84.dp
+private const val AuthStrokeMillis = 520
+private const val AuthLogoEnterMillis = 380
+private const val AuthMessageDelayMillis = 240L
+private const val AuthMessageMillis = 420

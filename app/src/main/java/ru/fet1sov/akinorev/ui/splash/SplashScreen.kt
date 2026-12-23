@@ -156,7 +156,7 @@ fun SplashScreen(
 }
 
 @Composable
-private fun LogoMark(
+internal fun LogoMark(
     sidesProgress: Float,
     circleProgress: Float,
     color: Color,

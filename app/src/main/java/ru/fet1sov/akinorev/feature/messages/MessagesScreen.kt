@@ -878,7 +878,7 @@ private fun ChatRow(
                     isService = !chat.isGroup && chat.isService,
                 )
             }
-            if (!chat.isNotes && !chat.isGroup && chat.online) {
+            if (!chat.isNotes && !chat.isGroup && !chat.isService && chat.online) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
@@ -1154,7 +1154,7 @@ private data class StatusText(
 
 @Composable
 private fun statusText(chat: ChatListUi, palette: NavigationPalette): StatusText? {
-    if (chat.isNotes) return null
+    if (chat.isNotes || chat.isService) return null
     if (chat.isGroup) {
         return if (chat.onlineCount > 0) {
             StatusText(

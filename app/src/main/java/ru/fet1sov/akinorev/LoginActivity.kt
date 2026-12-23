@@ -59,6 +59,11 @@ class LoginActivity : ComponentActivity() {
                             onTogglePasswordVisibility = viewModel::onTogglePasswordVisibility,
                             onSubmit = viewModel::onSubmit,
                             onNavigateToRegister = ::openRegister,
+                            onOpenQrLogin = viewModel::openQrLogin,
+                            onCloseQrLogin = viewModel::closeQrLogin,
+                            onQrTokenDetected = viewModel::inspectQr,
+                            onApproveQrLogin = viewModel::approveQr,
+                            onRejectQrLogin = viewModel::rejectQr,
                         )
                     } else {
                         SplashScreen(

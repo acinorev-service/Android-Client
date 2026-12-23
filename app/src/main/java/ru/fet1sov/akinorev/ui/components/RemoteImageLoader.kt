@@ -1,5 +1,6 @@
 package ru.fet1sov.akinorev.ui.components
 
+import android.util.LruCache
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -15,6 +16,12 @@ internal object RemoteImageLoader {
     private val client = OkHttpClient()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val inFlight = ConcurrentHashMap<String, Deferred<AvatarImage?>>()
+    private val lightboxCache = object : LruCache<String, AvatarImage>(MaxLightboxCacheBytes) {
+        override fun sizeOf(key: String, value: AvatarImage): Int = when (value) {
+            is AvatarImage.Still -> value.bitmap.byteCount
+            is AvatarImage.Animated -> AnimatedLightboxEstimateBytes
+        }
+    }
 
     fun cached(url: String): AvatarImage? = AvatarImageCache.get(url)
 
@@ -37,6 +44,30 @@ internal object RemoteImageLoader {
         return created
     }
 
+    suspend fun loadLightbox(url: String): AvatarImage? {
+        lightboxCache.get(url)?.let { return it }
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                val request = Request.Builder().url(url).build()
+                client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return@use null
+                    val bytes = response.body?.bytes() ?: return@use null
+                    decodeLightboxImage(bytes)?.also { lightboxCache.put(url, it) }
+                }
+            }.getOrNull()
+        }
+    }
+
+    suspend fun downloadBytes(url: String): ByteArray? = withContext(Dispatchers.IO) {
+        runCatching {
+            val request = Request.Builder().url(url).build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@use null
+                response.body?.bytes()
+            }
+        }.getOrNull()
+    }
+
     private suspend fun fetch(url: String): AvatarImage? = withContext(Dispatchers.IO) {
         runCatching {
             val request = Request.Builder().url(url).build()
@@ -48,3 +79,6 @@ internal object RemoteImageLoader {
         }.getOrNull()
     }
 }
+
+private const val MaxLightboxCacheBytes = 24 * 1024 * 1024
+private const val AnimatedLightboxEstimateBytes = 4 * 1024 * 1024

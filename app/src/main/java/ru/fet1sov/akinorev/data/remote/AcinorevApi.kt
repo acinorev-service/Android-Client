@@ -13,6 +13,7 @@ import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
 import ru.fet1sov.akinorev.data.remote.dto.ApiEnvelope
+import ru.fet1sov.akinorev.data.remote.dto.AppUpdateDto
 import ru.fet1sov.akinorev.data.remote.dto.AuthPayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.ConversationDraftDto
 import ru.fet1sov.akinorev.data.remote.dto.ConversationListDto
@@ -593,5 +594,11 @@ interface AcinorevApi {
     suspend fun getPayment(
         @Path("id") id: String,
     ): Response<ApiEnvelope<PaymentStatusDto>>
+
+    @GET("app/update")
+    suspend fun checkAppUpdate(
+        @Query("platform") platform: String,
+        @Query("version_code") versionCode: Int,
+    ): Response<ApiEnvelope<AppUpdateDto>>
 }
 

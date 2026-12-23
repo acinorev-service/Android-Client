@@ -200,6 +200,16 @@ data class MessageReactionDto(
 )
 
 @Serializable
+data class MessageServiceEventDto(
+    val kind: String = "",
+    @SerialName("game_id") val gameId: String = "",
+    @SerialName("game_title") val gameTitle: String = "",
+    @SerialName("game_icon") val gameIcon: String = "",
+    @SerialName("version_name") val versionName: String = "",
+    val comment: String = "",
+)
+
+@Serializable
 data class DmMessageDto(
     val id: String = "",
     @SerialName("conversation_id") val conversationId: String = "",
@@ -216,6 +226,7 @@ data class DmMessageDto(
     @SerialName("image_size") val imageSize: Long? = null,
     val attachments: List<MessageAttachmentDto> = emptyList(),
     val quote: MessageQuoteDto? = null,
+    @SerialName("service_event") val serviceEvent: MessageServiceEventDto? = null,
     @SerialName("no_preview") val noPreview: Boolean = false,
     @SerialName("low_battery") val lowBattery: Boolean = false,
     val forwarded: Boolean = false,

@@ -509,6 +509,7 @@ fun ChatBubble(
                             ui = ui,
                             contentColor = contentColor,
                             onRetry = onRetry,
+                            modifier = Modifier.align(Alignment.End),
                         )
                     }
                 }
@@ -1050,7 +1051,6 @@ private fun LinkPreviewCard(
     val cover = preview.coverUrl
     Column(
         modifier = Modifier
-            .fillMaxWidth()
             .clip(PreviewShape)
             .background(contentColor.copy(alpha = 0.12f))
             .clickable(onClick = onClick),
@@ -1168,7 +1168,6 @@ private fun QuoteBlock(
 ) {
     Row(
         modifier = Modifier
-            .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
             .background(contentColor.copy(alpha = 0.1f))
             .clickable(onClick = onClick),
@@ -1223,11 +1222,10 @@ private fun BubbleMeta(
     ui: ChatMessageUi,
     contentColor: Color,
     onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 3.dp),
+        modifier = modifier.padding(top = 3.dp),
         horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically,
     ) {

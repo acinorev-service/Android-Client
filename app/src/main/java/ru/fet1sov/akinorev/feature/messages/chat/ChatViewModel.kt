@@ -122,6 +122,9 @@ class ChatViewModel(
     private var draftRestored = false
     private var watchingUsername: String = ""
     private var renderedWindow = RenderChunk
+    private var expandWindowJob: Job? = null
+    private var lastTrackedTailId: String? = null
+    private var lastTrackedCount: Int = 0
     private var ownUsername: String = ""
     private var isSubscribed: Boolean = false
 
@@ -234,11 +237,6 @@ class ChatViewModel(
         }
     }
 
-    fun loadOlderMessages() {
-        if (mutableUiState.value.isLoadingOlder || !mutableUiState.value.hasOlder) return
-        viewModelScope.launch { session.loadOlderMessages(conversationId) }
-    }
-
     fun expandRenderWindow() {
         val messages = currentMessages()
         if (renderedWindow < messages.size) {
@@ -246,14 +244,18 @@ class ChatViewModel(
             rebuild()
             return
         }
-        if (mutableUiState.value.isLoadingOlder) return
+        if (session.isLoadingOlder.value || mutableUiState.value.isLoadingOlder) return
         if (session.hasOlder.value[conversationId] != true) return
-        viewModelScope.launch {
+        if (expandWindowJob?.isActive == true) return
+        expandWindowJob = viewModelScope.launch {
             val before = currentMessages().size
             session.loadOlderMessages(conversationId)
-            val added = currentMessages().size - before
-            renderedWindow += maxOf(RenderChunk, added)
-            rebuild()
+            val after = currentMessages().size
+            val added = after - before
+            if (added > 0) {
+                renderedWindow = minOf(after, renderedWindow + maxOf(RenderChunk, added))
+                rebuild()
+            }
         }
     }
 

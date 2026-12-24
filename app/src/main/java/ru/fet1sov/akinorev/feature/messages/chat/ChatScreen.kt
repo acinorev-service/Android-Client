@@ -232,9 +232,15 @@ fun ChatScreen(
     }
 
     LaunchedEffect(listState, feedSize, extraItems) {
-        snapshotFlow { listState.firstVisibleItemIndex }
-            .collect { index ->
-                if (reversedFeed.isNotEmpty() && index >= extraItems + reversedFeed.size - 3) {
+        snapshotFlow {
+            val info = listState.layoutInfo
+            val topVisibleIndex = info.visibleItemsInfo.maxOfOrNull { it.index } ?: -1
+            topVisibleIndex to (extraItems + reversedFeed.size - 1)
+        }
+            .distinctUntilChanged()
+            .collect { (topVisibleIndex, oldestIndex) ->
+                if (reversedFeed.isEmpty()) return@collect
+                if (topVisibleIndex >= oldestIndex - LoadOlderPrefetch) {
                     chatViewModel.expandRenderWindow()
                 }
             }
@@ -2561,3 +2567,4 @@ private val ChatMutedColor = Color(0xFF9CA3AF)
 private const val SkeletonBubbles = 7
 private const val ReadDwellMillis = 400L
 private const val ScrollBottomRatio = 0.1f
+private const val LoadOlderPrefetch = 3

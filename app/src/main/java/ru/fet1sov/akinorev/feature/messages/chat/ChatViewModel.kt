@@ -47,6 +47,7 @@ import ru.fet1sov.akinorev.model.ConversationBlockState
 import ru.fet1sov.akinorev.model.DmMessage
 import ru.fet1sov.akinorev.model.Emoji
 import ru.fet1sov.akinorev.model.ForwardedSnapshot
+import ru.fet1sov.akinorev.model.GroupMember
 import ru.fet1sov.akinorev.model.LinkPreview
 import ru.fet1sov.akinorev.model.MessageDelivery
 import ru.fet1sov.akinorev.model.MessageQuoteDraft
@@ -1304,13 +1305,28 @@ class ChatViewModel(
         val items = mutableListOf<ChatFeedItem>()
         var currentDate: LocalDate? = null
         val zone = ZoneId.systemDefault()
-        for (message in messages) {
+        val isGroup = conversation?.isGroup == true
+        messages.forEachIndexed { index, message ->
             val date = Instant.ofEpochMilli(message.createdAtMillis).atZone(zone).toLocalDate()
             if (date != currentDate) {
                 currentDate = date
                 items += ChatFeedItem.DateHeader(date = date, key = "date-$date")
             }
-            items += ChatFeedItem.Bubble(toMessageUi(message, conversation, myId, selected, forcedOwn = false))
+            val incomingGroup = isGroup && message.senderId != myId
+            val previous = messages.getOrNull(index - 1)
+            val next = messages.getOrNull(index + 1)
+            items += ChatFeedItem.Bubble(
+                toMessageUi(
+                    message = message,
+                    conversation = conversation,
+                    myId = myId,
+                    selected = selected,
+                    forcedOwn = false,
+                    showSenderName = incomingGroup && previous?.senderId != message.senderId,
+                    showSenderAvatar = incomingGroup && next?.senderId != message.senderId,
+                    senderAvatarSlot = incomingGroup,
+                ),
+            )
         }
         return items
     }
@@ -1322,6 +1338,9 @@ class ChatViewModel(
         selected: Set<String>,
         forcedOwn: Boolean,
         scheduled: Boolean = false,
+        showSenderName: Boolean = false,
+        showSenderAvatar: Boolean = false,
+        senderAvatarSlot: Boolean = false,
     ): ChatMessageUi {
         val isOwn = forcedOwn || message.senderId == myId
         val quote = message.quote
@@ -1351,12 +1370,16 @@ class ChatViewModel(
         }
         val mentionsEnabled = conversation != null && !conversation.isNotes
         val mentionCardsEnabled = mentionsEnabled && !conversation.isGroup
-        val senderName = if (message.senderId == myId) {
-            ""
-        } else if (conversation?.isGroup == true) {
-            groupMemberNameFor(message.senderId, conversation)
+        val senderMember = if (conversation?.isGroup == true && message.senderId != myId) {
+            groupMemberFor(message.senderId, conversation)
         } else {
-            conversation?.peerUsername.orEmpty()
+            null
+        }
+        val senderName = when {
+            message.senderId == myId -> ""
+            senderMember != null && senderMember.username.isNotBlank() -> senderMember.username
+            conversation?.isGroup == true -> groupMemberNameFor(message.senderId, conversation)
+            else -> conversation?.peerUsername.orEmpty()
         }
         val serviceEvent = message.serviceEvent?.takeIf { event ->
             !isOwn &&
@@ -1381,7 +1404,15 @@ class ChatViewModel(
             forwardedFromId = message.forwardedFromId,
             forwardedNameColor = message.forwardedNameColor,
             forwardedNameAnimation = message.forwardedNameAnimation,
+            senderId = message.senderId,
             senderUsername = senderName,
+            senderAvatar = senderMember?.avatar.orEmpty(),
+            senderNameColor = senderMember?.nameColor.orEmpty(),
+            senderNameAnimation = senderMember?.nameAnimation.orEmpty(),
+            senderSubscribed = senderMember?.isSubscribed == true,
+            showSenderName = showSenderName,
+            showSenderAvatar = showSenderAvatar,
+            senderAvatarSlot = senderAvatarSlot,
             quoteAuthor = quoteAuthor,
             quoteIsOwn = quoteIsOwn,
             quoteText = stripGameInviteMarkers(stripImageMarkers(quote?.text.orEmpty())),
@@ -1415,12 +1446,15 @@ class ChatViewModel(
     private fun groupMemberName(userId: String): String =
         groupMemberNameFor(userId, currentConversation())
 
-    private fun groupMemberNameFor(userId: String, conversation: Conversation?): String {
+    private fun groupMemberFor(userId: String, conversation: Conversation?): GroupMember? {
         val members = session.groupMembers.value[conversationId]
             ?: conversation?.members
-            ?: return ""
-        return members.firstOrNull { it.userId == userId }?.username.orEmpty()
+            ?: return null
+        return members.firstOrNull { it.userId == userId }
     }
+
+    private fun groupMemberNameFor(userId: String, conversation: Conversation?): String =
+        groupMemberFor(userId, conversation)?.username.orEmpty()
 
     private fun scheduleDraftSave() {
         draftJob?.cancel()

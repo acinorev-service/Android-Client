@@ -205,7 +205,6 @@
     <string name="push_connection_channel_name">Push-уведомления</string>
     <string name="push_connection_channel_description">Поддерживает подключение для push-уведомлений</string>
     <string name="push_connection_notification_title">Akinorev</string>
-    <string name="push_connection_notification_text">Уведомления активны</string>
     <string name="library_title">Мои игры</string>
     <string name="library_subtitle">Игры, в которые вы уже играли</string>
     <string name="library_games_count">Игр: %1$d</string>

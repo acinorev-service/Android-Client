@@ -30,6 +30,7 @@ import ru.fet1sov.akinorev.model.ConversationStatus
 import ru.fet1sov.akinorev.model.DmAttachment
 import ru.fet1sov.akinorev.model.DmMessage
 import ru.fet1sov.akinorev.model.DmServiceEvent
+import ru.fet1sov.akinorev.model.GroupMember
 import ru.fet1sov.akinorev.model.LinkPreview
 import ru.fet1sov.akinorev.model.MessageDelivery
 import ru.fet1sov.akinorev.testing.FakeAcinorevApi
@@ -229,6 +230,62 @@ class ChatViewModelTest {
         assertFalse(bubbles[1].message.isOwn)
         assertEquals("alice", bubbles[1].message.senderUsername)
         assertEquals("Привет", bubbles[0].message.text)
+    }
+
+    @Test
+    fun groupsSenderNameAndAvatarForConsecutiveMessagesInGroup() = runTest(mainDispatcher) {
+        session.conversations.value = listOf(conversation("c1", kind = ConversationKind.Group))
+        session.groupMembers.value = mapOf(
+            "c1" to listOf(
+                GroupMember(
+                    userId = "u-bob",
+                    username = "bob",
+                    avatar = "https://cdn.example/avatar.png",
+                    role = "member",
+                    isOwner = false,
+                    isSubscribed = true,
+                    nameColor = "#ff0000",
+                    nameAnimation = "gradient",
+                ),
+            ),
+        )
+        session.messages.value = mapOf(
+            "c1" to listOf(
+                message("m1", sender = "u-bob", text = "раз"),
+                message("m2", sender = "u-bob", text = "два", at = 1_001L),
+                message("m3", sender = "user-1", text = "три", at = 1_002L),
+                message("m4", sender = "u-bob", text = "четыре", at = 1_003L),
+            ),
+        )
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        val bubbles = viewModel.uiState.value.feed
+            .filterIsInstance<ChatFeedItem.Bubble>()
+            .associate { it.message.id to it.message }
+
+        val first = bubbles.getValue("m1")
+        assertTrue(first.showSenderName)
+        assertFalse(first.showSenderAvatar)
+        assertTrue(first.senderAvatarSlot)
+        assertEquals("bob", first.senderUsername)
+        assertEquals("https://cdn.example/avatar.png", first.senderAvatar)
+        assertEquals("#ff0000", first.senderNameColor)
+        assertEquals("gradient", first.senderNameAnimation)
+        assertTrue(first.senderSubscribed)
+
+        assertFalse(bubbles.getValue("m2").showSenderName)
+        assertTrue(bubbles.getValue("m2").showSenderAvatar)
+        assertTrue(bubbles.getValue("m2").senderAvatarSlot)
+
+        val own = bubbles.getValue("m3")
+        assertTrue(own.isOwn)
+        assertFalse(own.senderAvatarSlot)
+
+        val nextSeries = bubbles.getValue("m4")
+        assertTrue(nextSeries.showSenderName)
+        assertTrue(nextSeries.showSenderAvatar)
     }
 
     @Test

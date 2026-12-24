@@ -208,7 +208,23 @@ fun ChatBubble(
                 )
             },
         horizontalArrangement = if (ui.isOwn) Arrangement.End else Arrangement.Start,
+        verticalAlignment = Alignment.Bottom,
     ) {
+        if (ui.senderAvatarSlot) {
+            if (ui.showSenderAvatar) {
+                UserAvatar(
+                    avatar = ui.senderAvatar,
+                    userId = ui.senderId,
+                    username = ui.senderUsername,
+                    size = SenderAvatarSize,
+                    shape = CircleShape,
+                    showSubscriptionBadge = false,
+                )
+            } else {
+                Spacer(modifier = Modifier.size(SenderAvatarSize))
+            }
+            Spacer(modifier = Modifier.width(SenderAvatarGap))
+        }
         Column(
             modifier = Modifier.widthIn(max = if (stickerMarker != null) MaxStickerWidth else MaxBubbleWidth),
             horizontalAlignment = if (ui.isOwn) Alignment.End else Alignment.Start,
@@ -322,6 +338,28 @@ fun ChatBubble(
                             onRetry = onRetry,
                         )
                     } else {
+                        if (ui.showSenderName && ui.senderUsername.isNotBlank()) {
+                            if (ui.senderSubscribed) {
+                                ProfileName(
+                                    username = ui.senderUsername,
+                                    nameColor = ui.senderNameColor,
+                                    nameAnimation = ui.senderNameAnimation,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(bottom = 4.dp),
+                                )
+                            } else {
+                                Text(
+                                    text = ui.senderUsername,
+                                    color = contentColor,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(bottom = 4.dp),
+                                )
+                            }
+                        }
                         if (ui.forwarded) {
                             ForwardedHeader(
                                 ui = ui,
@@ -1514,6 +1552,8 @@ private val PreviewImageHeight = 200.dp
 private val PreviewLinkImageHeight = 140.dp
 private val MaxBubbleWidth = 320.dp
 private val MaxStickerWidth = 240.dp
+private val SenderAvatarSize = 28.dp
+private val SenderAvatarGap = 8.dp
 private const val WaveBars = 32
 private const val SwipeTrigger = 52f
 private const val SwipeMax = 64f

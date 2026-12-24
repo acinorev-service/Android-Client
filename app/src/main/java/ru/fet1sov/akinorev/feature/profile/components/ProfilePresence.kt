@@ -4,6 +4,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -98,19 +99,25 @@ private fun PresenceDot(
         if (animated) {
             val transition = rememberInfiniteTransition(label = "presence")
             val scale by transition.animateFloat(
-                initialValue = 0.6f,
-                targetValue = 2.1f,
+                initialValue = PresencePulseStartScale,
+                targetValue = PresencePulseEndScale,
                 animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 1400, easing = LinearEasing),
+                    animation = tween(durationMillis = PresencePulseDurationMillis, easing = LinearEasing),
                     repeatMode = RepeatMode.Restart,
                 ),
                 label = "presence-scale",
             )
             val alpha by transition.animateFloat(
-                initialValue = 0.55f,
+                initialValue = 0f,
                 targetValue = 0f,
                 animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 1400, easing = LinearEasing),
+                    animation = keyframes {
+                        durationMillis = PresencePulseDurationMillis
+                        0f at 0
+                        PresencePulsePeakAlpha at PresencePulseFadeInMillis
+                        PresencePulsePeakAlpha at PresencePulseFadeOutStartMillis
+                        0f at PresencePulseDurationMillis
+                    },
                     repeatMode = RepeatMode.Restart,
                 ),
                 label = "presence-alpha",
@@ -136,6 +143,13 @@ private fun PresenceDot(
 }
 
 private fun isMobileDevice(raw: String): Boolean = raw.trim().equals("mobile", ignoreCase = true)
+
+private const val PresencePulseDurationMillis = 1400
+private const val PresencePulseFadeInMillis = 200
+private const val PresencePulseFadeOutStartMillis = 500
+private const val PresencePulsePeakAlpha = 0.55f
+private const val PresencePulseStartScale = 0.6f
+private const val PresencePulseEndScale = 2.1f
 
 private val OnlineColor = Color(0xFF16A34A)
 private val OfflineColor = Color(0xFF9CA3AF)

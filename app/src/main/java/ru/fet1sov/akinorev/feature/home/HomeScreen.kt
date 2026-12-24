@@ -1055,8 +1055,7 @@ private fun PlayButton(onPlay: () -> Unit) {
         if (animationsEnabled) {
             Canvas(modifier = Modifier.matchParentSize()) {
                 val bandWidth = size.width * ShineBandWidth
-                val travel = (progress / ShineTravelFraction).coerceIn(0f, 1f)
-                val center = size.width * (ShineStart + (ShineEnd - ShineStart) * travel)
+                val center = size.width * (ShineStart + (ShineEnd - ShineStart) * progress)
                 val left = center - bandWidth / 2f
                 val skew = size.height * ShineSkewFraction
                 val path = Path().apply {
@@ -1252,7 +1251,6 @@ private const val ErrorKey = "home-error"
 private const val EmptyKey = "home-empty"
 
 private const val ShineCycleMillis = 3000
-private const val ShineTravelFraction = 0.3f
 private const val ShineBandWidth = 0.4f
 private const val ShineStart = -0.5f
 private const val ShineEnd = 1.3f

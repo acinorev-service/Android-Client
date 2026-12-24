@@ -66,10 +66,12 @@ fun StyledName(
             .size.width.toFloat().coerceAtLeast(MinTextWidth)
     }
     val span = width * 2f
+    val period = width + span
+    val shift = period * progress
     val brush = Brush.linearGradient(
         colors = colors,
-        start = Offset(-span + span * progress, 0f),
-        end = Offset(width + span * progress, 0f),
+        start = Offset(-span + shift, 0f),
+        end = Offset(width + shift, 0f),
     )
 
     Text(

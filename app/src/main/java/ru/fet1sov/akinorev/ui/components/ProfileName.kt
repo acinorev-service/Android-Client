@@ -45,7 +45,7 @@ fun ProfileName(
 
         "gradient" -> TextStyle(
             brush = animatedBrush(
-                listOf(shade(base, -30), base, shade(base, 30)),
+                listOf(shade(base, -30), base, shade(base, 30), base, shade(base, -30)),
                 animationState?.profileProgress,
             ),
             fontSize = fontSize,

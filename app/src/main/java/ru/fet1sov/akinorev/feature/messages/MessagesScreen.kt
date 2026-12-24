@@ -839,7 +839,7 @@ private fun ChatRow(
                 },
                 onClick = onClick,
             )
-            .padding(horizontal = 6.dp, vertical = 5.dp),
+            .padding(horizontal = 6.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -968,34 +968,6 @@ private fun ChatRow(
                 }
     
                 Spacer(modifier = Modifier.height(1.dp))
-    
-                if (status != null) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                    ) {
-                        if (status.showIcon) {
-                            if (status.deviceMobile) {
-                                AppIcon(
-                                    kind = AppIconKind.Phone,
-                                    tint = status.color,
-                                    size = 9.dp,
-                                    aspectRatio = PhoneIconAspectRatio,
-                                )
-                            } else {
-                                PresenceDot(color = status.color, pulsing = status.online, size = 5.dp)
-                            }
-                        }
-                        Text(
-                            text = status.text,
-                            color = status.color,
-                            fontSize = 10.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(1.dp))
-                }
     
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1135,6 +1107,34 @@ private fun ChatRow(
                                 fontWeight = FontWeight.Bold,
                             )
                         }
+                    }
+                }
+
+                if (status != null) {
+                    Spacer(modifier = Modifier.height(1.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        if (status.showIcon) {
+                            if (status.deviceMobile) {
+                                AppIcon(
+                                    kind = AppIconKind.Phone,
+                                    tint = status.color,
+                                    size = 9.dp,
+                                    aspectRatio = PhoneIconAspectRatio,
+                                )
+                            } else {
+                                PresenceDot(color = status.color, pulsing = status.online, size = 5.dp)
+                            }
+                        }
+                        Text(
+                            text = status.text,
+                            color = status.color,
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }

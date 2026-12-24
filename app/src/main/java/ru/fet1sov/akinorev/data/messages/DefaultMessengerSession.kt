@@ -4,6 +4,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -12,7 +13,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -62,6 +65,7 @@ import ru.fet1sov.akinorev.model.attachmentKind
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.GZIPInputStream
 import kotlin.math.min
 import kotlin.random.Random
@@ -82,6 +86,9 @@ class DefaultMessengerSession(
     private val groupKeys = mutableMapOf<String, String>()
     private val keyMutex = Mutex()
     private val attachmentCache = HashMap<String, ByteArray>()
+    private val previewAttempts = ConcurrentHashMap<String, Long>()
+    private val previewInFlight = ConcurrentHashMap.newKeySet<String>()
+    private val previewSemaphore = Semaphore(PreviewConcurrency)
 
     private val mutableConversations = MutableStateFlow<List<Conversation>>(emptyList())
     override val conversations: StateFlow<List<Conversation>> = mutableConversations.asStateFlow()
@@ -243,12 +250,66 @@ class DefaultMessengerSession(
             is AuthResult.Success -> {
                 val myId = currentUserId.orEmpty()
                 val active = activeConversationId
-                mutableConversations.value = result.value.map { conversation ->
+                val normalized = result.value.map { conversation ->
                     normalizeConversation(conversation, myId, active)
                 }
+                mutableConversations.value = normalized
+                prefetchPreviews(normalized)
             }
 
             is AuthResult.Failure -> mutableLastError.value = result.error.codeText
+        }
+    }
+
+    private suspend fun prefetchPreviews(conversations: List<Conversation>) {
+        val loaded = mutableMessages.value
+        val candidates = conversations.filter { conversation ->
+            if (conversation.isPending) return@filter false
+            val list = loaded[conversation.id].orEmpty()
+            val lastAt = conversation.lastAtMillis
+            val needsFetch = if (list.isEmpty()) {
+                previewAttempts[conversation.id] != (lastAt ?: -1L)
+            } else {
+                val lastLoadedAt = list.lastOrNull()?.createdAtMillis
+                lastAt != null && lastLoadedAt != null && lastAt > lastLoadedAt
+            }
+            needsFetch && previewInFlight.add(conversation.id)
+        }
+        if (candidates.isEmpty()) return
+        coroutineScope {
+            candidates.forEach { conversation ->
+                launch {
+                    try {
+                        previewSemaphore.withPermit {
+                            val result = repository.fetchHistory(conversation.id, limit = PreviewLimit)
+                            if (result is AuthResult.Success) {
+                                val last = result.value.messages.lastOrNull()
+                                if (last != null) {
+                                    val decrypted = decryptMessages(conversation.id, listOf(last))
+                                        .firstOrNull() ?: last
+                                    mutableMessages.update { current ->
+                                        val existing = current[conversation.id].orEmpty()
+                                        when {
+                                            existing.isEmpty() ->
+                                                current + (conversation.id to listOf(decrypted))
+
+                                            existing.any { it.id == decrypted.id } -> current
+
+                                            existing.last().createdAtMillis <= decrypted.createdAtMillis ->
+                                                current + (conversation.id to (existing + decrypted))
+
+                                            else -> current
+                                        }
+                                    }
+                                }
+                                previewAttempts[conversation.id] = conversation.lastAtMillis ?: -1L
+                            }
+                        }
+                    } finally {
+                        previewInFlight.remove(conversation.id)
+                    }
+                }
+            }
         }
     }
 
@@ -2017,6 +2078,8 @@ class DefaultMessengerSession(
         const val DefaultImageMime = "image/jpeg"
         const val SendAckTimeoutMillis = 5_000L
         const val SendRetryMaxMillis = 60_000L
+        const val PreviewLimit = 1
+        const val PreviewConcurrency = 4
         const val MaxSendAttempts = 6
         const val TypingIdleMillis = 4_000L
         const val TypingHeartbeatMillis = 3_000L

@@ -211,6 +211,7 @@ fun ChatBubble(
         verticalAlignment = Alignment.Bottom,
     ) {
         if (ui.senderAvatarSlot) {
+            val canOpenSender = ui.senderUsername.isNotBlank()
             if (ui.showSenderAvatar) {
                 UserAvatar(
                     avatar = ui.senderAvatar,
@@ -219,6 +220,9 @@ fun ChatBubble(
                     size = SenderAvatarSize,
                     shape = CircleShape,
                     showSubscriptionBadge = false,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(enabled = canOpenSender) { onOpenProfile(ui.senderUsername) },
                 )
             } else {
                 Spacer(modifier = Modifier.size(SenderAvatarSize))
@@ -339,6 +343,10 @@ fun ChatBubble(
                         )
                     } else {
                         if (ui.showSenderName && ui.senderUsername.isNotBlank()) {
+                            val nameModifier = Modifier
+                                .padding(bottom = 4.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable { onOpenProfile(ui.senderUsername) }
                             if (ui.senderSubscribed) {
                                 ProfileName(
                                     username = ui.senderUsername,
@@ -346,7 +354,7 @@ fun ChatBubble(
                                     nameAnimation = ui.senderNameAnimation,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(bottom = 4.dp),
+                                    modifier = nameModifier,
                                 )
                             } else {
                                 Text(
@@ -356,7 +364,7 @@ fun ChatBubble(
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(bottom = 4.dp),
+                                    modifier = nameModifier,
                                 )
                             }
                         }

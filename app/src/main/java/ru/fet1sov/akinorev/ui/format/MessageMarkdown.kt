@@ -33,6 +33,7 @@ sealed interface MarkdownBlock {
 data class MarkdownOptions(
     val mentionLinks: Boolean = false,
     val specialMentions: Boolean = false,
+    val contactLinks: Boolean = false,
 )
 
 private val HeadingRegex = Regex("^(#{1,6})\\s+(.*)$")
@@ -44,6 +45,8 @@ private val MentionUrlRegex = Regex("^\\[\\[mention:([A-Za-z0-9]{3,24})]]")
 private val SpecialMentionUrlRegex = Regex("^\\[\\[mention-(everyone|here)]]")
 private val MarkdownLinkRegex = Regex("^\\[([^\\[\\]]+)]\\(([^)\\s]+)\\)")
 private val AutolinkStartRegex = Regex("^(?:https?://|www\\.)[^\\s<>\"'`]+", RegexOption.IGNORE_CASE)
+private val EmailAutolinkRegex = Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}")
+private val PhoneAutolinkRegex = Regex("^(?:\\+7|7|8)[\\s.\\-]*\\(?\\d{3}\\)?[\\s.\\-]*\\d{3}[\\s.\\-]*\\d{2}[\\s.\\-]*\\d{2}(?![A-Za-z0-9])")
 private val TrailingUrlJunk = Regex("[.,;:!?)\\]}>\"'»…]+$")
 private val CatalogEmojiRegex = Regex("^:([a-zA-Z0-9_]{1,32}):")
 private val SpecialAtRegex = Regex("^@(everyone|here)(?![A-Za-z0-9_])", RegexOption.IGNORE_CASE)
@@ -274,6 +277,30 @@ fun parseInline(text: String, options: MarkdownOptions = MarkdownOptions()): Lis
                 }
             }
         }
+        if (options.contactLinks && isContactBoundary(text, index)) {
+            val rest = text.substring(index)
+            if (ch.isLetterOrDigit()) {
+                val email = EmailAutolinkRegex.find(rest)
+                if (email != null && email.value.length <= 2048) {
+                    flushPlain()
+                    out += InlineNode.Text(email.value, link = "mailto:${email.value}")
+                    index += email.value.length
+                    continue
+                }
+            }
+            if (ch == '+' || ch.isDigit()) {
+                val phone = PhoneAutolinkRegex.find(rest)
+                if (phone != null) {
+                    val href = telHref(phone.value)
+                    if (href.isNotBlank()) {
+                        flushPlain()
+                        out += InlineNode.Text(phone.value, link = href)
+                        index += phone.value.length
+                        continue
+                    }
+                }
+            }
+        }
         if (ch == ':') {
             val match = CatalogEmojiRegex.find(text.substring(index))
             if (match != null) {
@@ -353,6 +380,24 @@ private fun safeLinkUrl(raw: String): String {
         return ""
     }
     return trimmed
+}
+
+private fun isContactBoundary(text: String, index: Int): Boolean {
+    if (index == 0) return true
+    val before = text[index - 1]
+    val asciiAlnum = before in 'A'..'Z' || before in 'a'..'z' || before in '0'..'9'
+    return !asciiAlnum && before != '.' && before != '_' && before != '%' && before != '+' && before != '-'
+}
+
+private fun telHref(raw: String): String {
+    var digits = raw.filter { it.isDigit() }
+    if (digits.length == 11 && (digits.startsWith("7") || digits.startsWith("8"))) {
+        digits = "7" + digits.substring(1)
+    }
+    if (digits.length !in 7..15) return ""
+    val hasPlus = raw.trimStart().startsWith("+") || (digits.length == 11 && digits.startsWith("7"))
+    val prefix = if (hasPlus) "+" else ""
+    return "tel:$prefix$digits"
 }
 
 fun findEmojiNamesInMarkdown(source: String): Set<String> {

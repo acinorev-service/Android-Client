@@ -94,6 +94,40 @@ class MarkdownTest {
     }
 
     @Test
+    fun contactLinksEmailAndPhoneWhenEnabled() {
+        val emailNodes = parseInline("Почта: test@example.com", MarkdownOptions(contactLinks = true))
+        val email = emailNodes.filterIsInstance<InlineNode.Text>().single { it.link != null }
+        assertEquals("test@example.com", email.text)
+        assertEquals("mailto:test@example.com", email.link)
+
+        val phoneNodes = parseInline("Звони: +7 (999) 123-45-67 или 8 999 123 45 67", MarkdownOptions(contactLinks = true))
+        val phones = phoneNodes.filterIsInstance<InlineNode.Text>().filter { it.link != null }
+        assertEquals(2, phones.size)
+        assertEquals("+7 (999) 123-45-67", phones[0].text)
+        assertEquals("tel:+79991234567", phones[0].link)
+        assertEquals("8 999 123 45 67", phones[1].text)
+        assertEquals("tel:+79991234567", phones[1].link)
+    }
+
+    @Test
+    fun contactLinksDisabledByDefaultAndSkippedInsideCodeAndUrls() {
+        val disabled = parseInline("test@example.com +7 999 123-45-67")
+        assertTrue(disabled.none { it is InlineNode.Text && it.link != null })
+
+        val code = parseInline("`test@example.com`", MarkdownOptions(contactLinks = true))
+        assertTrue(code.none { it is InlineNode.Text && it.link != null })
+
+        val mixed = parseInline(
+            "https://example.com/test@example.com 89991234567",
+            MarkdownOptions(contactLinks = true),
+        )
+        val links = mixed.filterIsInstance<InlineNode.Text>().filter { it.link != null }
+        assertEquals(2, links.size)
+        assertEquals("https://example.com/test@example.com", links[0].link)
+        assertEquals("tel:+79991234567", links[1].link)
+    }
+
+    @Test
     fun markdownEmojiNames() {
         val names = findEmojiNamesInMarkdown(":pepe: **:smile:**")
         assertTrue("pepe" in names)

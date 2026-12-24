@@ -18,6 +18,7 @@ class PushRegistrar(
             token = resolved,
             appVersion = BuildConfig.VERSION_NAME,
             locale = Locale.getDefault().language,
+            platform = connection.platform,
         ) is AuthResult.Success
         if (!registered) return false
 

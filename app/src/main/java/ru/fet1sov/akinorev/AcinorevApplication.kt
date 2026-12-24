@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import ru.fet1sov.akinorev.di.AppContainer
 import ru.fet1sov.akinorev.di.DefaultAppContainer
+import ru.fet1sov.akinorev.push.FcmPushConfig
 import ru.fet1sov.akinorev.push.PushInitializer
 
 class AcinorevApplication : Application() {
@@ -18,5 +19,6 @@ class AcinorevApplication : Application() {
         super.onCreate()
         container = DefaultAppContainer(this)
         PushInitializer.initialize(this)
+        FcmPushConfig.initialize(this)
     }
 }

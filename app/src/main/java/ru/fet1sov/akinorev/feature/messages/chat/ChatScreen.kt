@@ -91,6 +91,7 @@ import kotlinx.coroutines.launch
 import ru.fet1sov.akinorev.R
 import ru.fet1sov.akinorev.model.AttachmentKind
 import ru.fet1sov.akinorev.model.UploadingBatch
+import ru.fet1sov.akinorev.push.ActiveChatTracker
 import ru.fet1sov.akinorev.ui.components.EmojiRichText
 import ru.fet1sov.akinorev.ui.components.ExternalLinkDialog
 import ru.fet1sov.akinorev.ui.components.LocalImage
@@ -126,6 +127,10 @@ fun ChatScreen(
         factory = ChatViewModel.factory(conversationId),
     ),
 ) {
+    DisposableEffect(conversationId) {
+        ActiveChatTracker.enter(conversationId)
+        onDispose { ActiveChatTracker.leave(conversationId) }
+    }
     val uiState by chatViewModel.uiState.collectAsStateWithLifecycle()
     val emojis by chatViewModel.emojis.collectAsStateWithLifecycle()
     val emojiUrls by chatViewModel.emojiUrls.collectAsStateWithLifecycle()

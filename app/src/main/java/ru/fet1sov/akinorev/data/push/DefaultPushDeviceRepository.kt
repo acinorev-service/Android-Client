@@ -15,10 +15,12 @@ class DefaultPushDeviceRepository(
         token: String,
         appVersion: String,
         locale: String,
+        platform: String,
     ): AuthResult<Unit> = when (val result = client.execute {
         api.registerPushDevice(
             RegisterPushDeviceRequest(
                 token = token,
+                platform = platform,
                 appVersion = appVersion,
                 locale = locale,
             ),

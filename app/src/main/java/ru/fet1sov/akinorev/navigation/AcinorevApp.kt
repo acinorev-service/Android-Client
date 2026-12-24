@@ -40,6 +40,7 @@ import ru.fet1sov.akinorev.feature.presence.PresenceViewModel
 import ru.fet1sov.akinorev.feature.push.PushTokenViewModel
 import ru.fet1sov.akinorev.feature.update.UpdateDialog
 import ru.fet1sov.akinorev.feature.update.UpdateViewModel
+import ru.fet1sov.akinorev.model.ChatDestination
 import ru.fet1sov.akinorev.model.CreateDestination
 import ru.fet1sov.akinorev.model.HomeDestination
 import ru.fet1sov.akinorev.model.NotificationsDestination
@@ -53,6 +54,7 @@ import java.util.Locale
 fun AcinorevApp(
     modifier: Modifier = Modifier,
     startOnNotifications: Boolean = false,
+    startConversationId: String? = null,
     onStartNavigationConsumed: () -> Unit = {},
     viewModel: NavigationViewModel = viewModel(factory = NavigationViewModel.Factory),
     presenceViewModel: PresenceViewModel = viewModel(factory = PresenceViewModel.Factory),
@@ -114,7 +116,15 @@ fun AcinorevApp(
         else -> entry.destination.toTopLevelDestination()
     }
 
-    LaunchedEffect(startOnNotifications, navController) {
+    LaunchedEffect(startConversationId, startOnNotifications, navController) {
+        val conversationId = startConversationId?.takeIf { it.isNotBlank() }
+        if (conversationId != null) {
+            navController.navigate(ChatDestination(conversationId = conversationId)) {
+                launchSingleTop = true
+            }
+            onStartNavigationConsumed()
+            return@LaunchedEffect
+        }
         if (!startOnNotifications) return@LaunchedEffect
         navController.navigate(NotificationsDestination) {
             launchSingleTop = true

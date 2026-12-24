@@ -62,6 +62,36 @@ class PushRegistrarTest {
         assertNull(store.token())
     }
 
+    @Test
+    fun sync_registersPlatformFromConnection() = runTest {
+        source.token = "fcm-1"
+        val fcmRegistrar = PushRegistrar(
+            store = store,
+            tokenSource = source,
+            repository = repository,
+            connection = FakePushConnection("android"),
+        )
+
+        assertTrue(fcmRegistrar.sync())
+        assertEquals("android", repository.registeredPlatform)
+    }
+
+    @Test
+    fun sync_usesMqttPlatformByDefault() = runTest {
+        source.token = "mqtt-1"
+
+        assertTrue(registrar.sync())
+        assertEquals("android_mqtt", repository.registeredPlatform)
+    }
+
+    private class FakePushConnection(
+        override val platform: String,
+    ) : PushConnection {
+        override fun start(token: String, config: PushMqttConfig) = Unit
+
+        override fun stop() = Unit
+    }
+
     private class FakePushTokenStore : PushTokenStore {
         private var value: String? = null
 
@@ -84,6 +114,7 @@ class PushRegistrarTest {
 
     private class FakePushDeviceRepository : PushDeviceRepository {
         var registeredToken: String? = null
+        var registeredPlatform: String? = null
         var unregisteredToken: String? = null
         var registerResult: AuthResult<Unit> = AuthResult.Success(Unit)
 
@@ -91,8 +122,10 @@ class PushRegistrarTest {
             token: String,
             appVersion: String,
             locale: String,
+            platform: String,
         ): AuthResult<Unit> {
             registeredToken = token
+            registeredPlatform = platform
             return registerResult
         }
 

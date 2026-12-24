@@ -22,14 +22,15 @@ import ru.fet1sov.akinorev.ui.components.resolveAvatarUrl
 object NotificationPresenter {
     private const val AvatarTimeoutMs = 2500L
 
-    suspend fun show(context: Context, data: Map<String, String>) {
+    suspend fun show(context: Context, message: PushMessage) {
         if (!canPostNotifications(context)) return
 
-        val title = data["title"]?.takeIf { it.isNotBlank() }
+        val title = message.title.takeIf { it.isNotBlank() }
             ?: context.getString(R.string.app_name)
-        val body = data["body"].orEmpty()
-        val tag = data["tag"]?.takeIf { it.isNotBlank() }
-            ?: data["notification_id"]?.takeIf { it.isNotBlank() }
+        val body = message.body
+        val tag = message.tag?.takeIf { it.isNotBlank() }
+            ?: message.notificationId?.takeIf { it.isNotBlank() }
+        val conversationId = message.conversationId?.takeIf { it.isNotBlank() }
 
         val contentIntent = PendingIntent.getActivity(
             context,
@@ -38,7 +39,10 @@ object NotificationPresenter {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_CLEAR_TOP or
                     Intent.FLAG_ACTIVITY_SINGLE_TOP
-                putExtra(PushConfig.ExtraOpenNotifications, true)
+                putExtra(PushConfig.ExtraOpenNotifications, conversationId == null)
+                if (conversationId != null) {
+                    putExtra(PushConfig.ExtraConversationId, conversationId)
+                }
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
@@ -53,18 +57,17 @@ object NotificationPresenter {
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
 
-        actorIcon(context, data)?.let(builder::setLargeIcon)
+        actorIcon(context, message)?.let(builder::setLargeIcon)
 
         runCatching {
             NotificationManagerCompat.from(context).notify(tag, notificationId(tag), builder.build())
         }
     }
 
-    private suspend fun actorIcon(context: Context, data: Map<String, String>): Bitmap? {
-        val userId = data[PushConfig.DataAvatarUserId].orEmpty()
-        if (userId.isBlank()) return null
+    private suspend fun actorIcon(context: Context, message: PushMessage): Bitmap? {
+        val userId = message.avatarUserId?.takeIf { it.isNotBlank() } ?: return null
 
-        val url = resolveAvatarUrl(data[PushConfig.DataAvatar].orEmpty(), userId)
+        val url = resolveAvatarUrl(message.avatar.orEmpty(), userId)
         if (url.isNotEmpty()) {
             val image = withTimeoutOrNull(AvatarTimeoutMs) { RemoteImageLoader.load(url) }
             image?.toBitmap()?.let { return it }

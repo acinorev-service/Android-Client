@@ -50,7 +50,9 @@ import ru.fet1sov.akinorev.data.play.GameUrlResolver
 import ru.fet1sov.akinorev.data.play.PlaySessionRepository
 import ru.fet1sov.akinorev.data.push.DefaultPushDeviceRepository
 import ru.fet1sov.akinorev.data.push.DevicePushTokenSource
+import ru.fet1sov.akinorev.data.push.PushConnection
 import ru.fet1sov.akinorev.data.push.PushRegistrar
+import ru.fet1sov.akinorev.data.push.PushTokenSource
 import ru.fet1sov.akinorev.data.push.PushTokenStore
 import ru.fet1sov.akinorev.data.push.SharedPreferencesPushTokenStore
 import ru.fet1sov.akinorev.data.realtime.DefaultRealtimeSocket
@@ -68,6 +70,9 @@ import ru.fet1sov.akinorev.data.social.SuggestedUsersRepository
 import ru.fet1sov.akinorev.data.update.ApkUpdateInstaller
 import ru.fet1sov.akinorev.data.update.AppUpdateRepository
 import ru.fet1sov.akinorev.data.update.DefaultAppUpdateRepository
+import ru.fet1sov.akinorev.push.FcmPushConfig
+import ru.fet1sov.akinorev.push.FcmPushConnection
+import ru.fet1sov.akinorev.push.FcmPushTokenSource
 import ru.fet1sov.akinorev.push.MqttPushConnection
 
 interface AppContainer {
@@ -252,14 +257,25 @@ class DefaultAppContainer(
     }
 
     override val pushRegistrar: PushRegistrar by lazy {
+        val useFcm = FcmPushConfig.isAvailable(applicationContext)
+        val tokenSource: PushTokenSource = if (useFcm) {
+            FcmPushTokenSource(applicationContext)
+        } else {
+            DevicePushTokenSource(pushTokenStore)
+        }
+        val connection: PushConnection = if (useFcm) {
+            FcmPushConnection()
+        } else {
+            MqttPushConnection(applicationContext)
+        }
         PushRegistrar(
             store = pushTokenStore,
-            tokenSource = DevicePushTokenSource(pushTokenStore),
+            tokenSource = tokenSource,
             repository = DefaultPushDeviceRepository(
                 api = networkModule.api,
                 client = apiClient,
             ),
-            connection = MqttPushConnection(applicationContext),
+            connection = connection,
         )
     }
 

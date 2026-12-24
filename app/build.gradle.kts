@@ -28,6 +28,11 @@ val legalOgrn = (project.findProperty("legalOgrn") as String?)
 val appVersionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 1
 val appVersionName = (project.findProperty("appVersionName") as String?)?.trim()?.takeIf { it.isNotEmpty() } ?: "1.0"
 
+val firebaseAppId = (project.findProperty("firebaseAppId") as String?) ?: System.getenv("FIREBASE_APP_ID") ?: ""
+val firebaseApiKey = (project.findProperty("firebaseApiKey") as String?) ?: System.getenv("FIREBASE_API_KEY") ?: ""
+val firebaseProjectId = (project.findProperty("firebaseProjectId") as String?) ?: System.getenv("FIREBASE_PROJECT_ID") ?: ""
+val firebaseGcmSenderId = (project.findProperty("firebaseGcmSenderId") as String?) ?: System.getenv("FIREBASE_GCM_SENDER_ID") ?: ""
+
 val keystoreProperties = Properties().apply {
     val file = rootProject.file("keystore.properties")
     if (file.exists()) {
@@ -71,6 +76,10 @@ android {
         buildConfigField("String", "LEGAL_NAME", "\"$legalName\"")
         buildConfigField("String", "LEGAL_TINN", "\"$legalTinn\"")
         buildConfigField("String", "LEGAL_OGRN", "\"$legalOgrn\"")
+        buildConfigField("String", "FIREBASE_APP_ID", "\"$firebaseAppId\"")
+        buildConfigField("String", "FIREBASE_API_KEY", "\"$firebaseApiKey\"")
+        buildConfigField("String", "FIREBASE_PROJECT_ID", "\"$firebaseProjectId\"")
+        buildConfigField("String", "FIREBASE_GCM_SENDER_ID", "\"$firebaseGcmSenderId\"")
     }
 
     signingConfigs {
@@ -126,6 +135,8 @@ dependencies {
     implementation(libs.androidx.camera.view)
     implementation(libs.mlkit.barcode.scanning)
     implementation(libs.paho.mqtt)
+    implementation(libs.firebase.messaging)
+    implementation(libs.play.services.base)
     implementation(libs.kotlinx.serialization.core)
     implementation(libs.kotlinx.serialization.json)
     implementation(platform(libs.okhttp.bom))

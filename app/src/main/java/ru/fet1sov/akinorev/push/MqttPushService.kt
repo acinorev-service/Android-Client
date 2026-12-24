@@ -14,12 +14,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonObject
 import org.eclipse.paho.client.mqttv3.IMqttActionListener
 import org.eclipse.paho.client.mqttv3.IMqttDeliveryToken
 import org.eclipse.paho.client.mqttv3.IMqttToken
@@ -33,7 +27,6 @@ import ru.fet1sov.akinorev.data.push.PushMqttConfig
 
 class MqttPushService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val json = Json { ignoreUnknownKeys = true }
     private var client: MqttAsyncClient? = null
     private var currentToken: String? = null
     private var currentUrl: String? = null
@@ -172,28 +165,11 @@ class MqttPushService : Service() {
 
     private fun handleMessage(message: MqttMessage?) {
         val payload = message?.payload?.toString(Charsets.UTF_8) ?: return
-        val data = parsePayload(payload) ?: return
+        val push = PushPayloadParser.parseJson(payload) ?: return
         scope.launch {
-            runCatching { NotificationPresenter.show(applicationContext, data) }
+            runCatching { PushNotificationRouter.handle(applicationContext, push) }
         }
     }
-
-    private fun parsePayload(raw: String): Map<String, String>? = runCatching {
-        val root = json.parseToJsonElement(raw).jsonObject
-        val data = mutableMapOf<String, String>()
-        fun putPrimitive(key: String, element: JsonElement?) {
-            val primitive = element as? JsonPrimitive ?: return
-            val value = primitive.contentOrNull ?: return
-            data[key] = value
-        }
-        putPrimitive("title", root["title"])
-        putPrimitive("body", root["body"])
-        putPrimitive("tag", root["tag"])
-        putPrimitive("url", root["url"])
-        putPrimitive("type", root["type"])
-        (root["data"] as? JsonObject)?.forEach { (key, value) -> putPrimitive(key, value) }
-        data.takeIf { it.isNotEmpty() }
-    }.getOrNull()
 
     private fun normalizeTopic(prefix: String, token: String): String {
         val base = prefix.ifBlank { "akinorev/push/" }

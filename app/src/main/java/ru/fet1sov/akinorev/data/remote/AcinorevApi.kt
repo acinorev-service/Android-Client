@@ -313,7 +313,7 @@ interface AcinorevApi {
         @Body body: MarkNotificationsReadRequest,
     ): Response<ApiEnvelope<MarkNotificationsReadDto>>
 
-    @GET("push/vapid")
+    @GET("push/android-config")
     suspend fun getPushConfig(): Response<ApiEnvelope<PushConfigDto>>
 
     @POST("push/devices")

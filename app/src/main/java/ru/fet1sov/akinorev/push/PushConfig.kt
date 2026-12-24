@@ -7,6 +7,7 @@ object PushConfig {
     const val ConnectionChannelId = "acinorev_push_connection"
     const val ConnectionNotificationId = 4201
     const val ExtraOpenNotifications = "ru.fet1sov.akinorev.extra.OPEN_NOTIFICATIONS"
+    const val ExtraConversationId = "ru.fet1sov.akinorev.extra.CONVERSATION_ID"
     const val DataAvatar = "avatar"
     const val DataAvatarUserId = "avatar_user_id"
 

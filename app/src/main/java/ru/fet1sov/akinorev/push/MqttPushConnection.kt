@@ -9,6 +9,8 @@ class MqttPushConnection(
 ) : PushConnection {
     private val appContext = context.applicationContext
 
+    override val platform: String = "android_mqtt"
+
     override fun start(token: String, config: PushMqttConfig) {
         MqttPushService.start(appContext, token, config)
     }

@@ -21,6 +21,7 @@ import ru.fet1sov.akinorev.ui.theme.AcinorevAppTheme
 
 class NavigationActivity : ComponentActivity() {
     private val openNotifications = MutableStateFlow(false)
+    private val openConversation = MutableStateFlow<String?>(null)
 
     override fun attachBaseContext(newBase: Context) {
         val settings = (newBase.applicationContext as AcinorevApplication).container.appSettingsRepository
@@ -30,7 +31,7 @@ class NavigationActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         applyAcinorevEdgeToEdge()
-        openNotifications.value = intent?.wantsNotifications() ?: false
+        applyPushIntent(intent)
 
         val container = (application as AcinorevApplication).container
 
@@ -39,6 +40,7 @@ class NavigationActivity : ComponentActivity() {
                 val viewModel: SessionViewModel = viewModel(factory = SessionViewModel.Factory)
                 val session by viewModel.state.collectAsStateWithLifecycle()
                 val startOnNotifications by openNotifications.collectAsStateWithLifecycle()
+                val startConversationId by openConversation.collectAsStateWithLifecycle()
 
                 when (session) {
                     SessionState.Loading -> SessionGateScreen()
@@ -50,7 +52,8 @@ class NavigationActivity : ComponentActivity() {
 
                     is SessionState.Authorized -> AcinorevApp(
                         startOnNotifications = startOnNotifications,
-                        onStartNavigationConsumed = { openNotifications.value = false },
+                        startConversationId = startConversationId,
+                        onStartNavigationConsumed = ::clearStartNavigation,
                     )
                 }
             }
@@ -60,9 +63,25 @@ class NavigationActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.wantsNotifications()) {
+        applyPushIntent(intent)
+    }
+
+    private fun applyPushIntent(intent: Intent?) {
+        val conversationId = intent?.getStringExtra(PushConfig.ExtraConversationId)
+            ?.takeIf { it.isNotBlank() }
+        if (conversationId != null) {
+            openConversation.value = conversationId
+            openNotifications.value = false
+            return
+        }
+        if (intent?.wantsNotifications() == true) {
             openNotifications.value = true
         }
+    }
+
+    private fun clearStartNavigation() {
+        openNotifications.value = false
+        openConversation.value = null
     }
 
     private fun openLogin() {

@@ -36,7 +36,12 @@ class DefaultPushDeviceRepositoryTest {
             ApiFixtures.success(PushDeviceResponse(ok = true))
         }
 
-        val result = repository.register("fcm-token", appVersion = "1.0", locale = "ru")
+        val result = repository.register(
+            "fcm-token",
+            appVersion = "1.0",
+            locale = "ru",
+            platform = "android_mqtt",
+        )
 
         assertTrue(result is AuthResult.Success)
         assertEquals("fcm-token", captured?.token)
@@ -46,10 +51,29 @@ class DefaultPushDeviceRepositoryTest {
     }
 
     @Test
+    fun register_sendsRequestedPlatform() = runTest {
+        var captured: RegisterPushDeviceRequest? = null
+        api.onRegisterPushDevice = { request ->
+            captured = request
+            ApiFixtures.success(PushDeviceResponse(ok = true))
+        }
+
+        val result = repository.register(
+            "fcm-token",
+            appVersion = "1.0",
+            locale = "ru",
+            platform = "android",
+        )
+
+        assertTrue(result is AuthResult.Success)
+        assertEquals("android", captured?.platform)
+    }
+
+    @Test
     fun register_mapsServerError() = runTest {
         api.onRegisterPushDevice = { ApiFixtures.error(401, "unauthorized") }
 
-        val result = repository.register("fcm-token", "1.0", "ru")
+        val result = repository.register("fcm-token", "1.0", "ru", "android_mqtt")
 
         val error = (result as AuthResult.Failure).error
         assertTrue(error is AuthError.Server)

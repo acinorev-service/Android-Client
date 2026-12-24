@@ -8,12 +8,16 @@ data class PushMqttConfig(
 )
 
 interface PushConnection {
+    val platform: String
+
     fun start(token: String, config: PushMqttConfig)
 
     fun stop()
 }
 
 object NoopPushConnection : PushConnection {
+    override val platform: String = "android_mqtt"
+
     override fun start(token: String, config: PushMqttConfig) = Unit
 
     override fun stop() = Unit

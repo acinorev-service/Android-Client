@@ -412,6 +412,7 @@
     <string name="community_profile_follow">Отслеживать</string>
     <string name="community_profile_unfollow">Отписаться</string>
     <string name="community_profile_online">В сети</string>
+    <string name="community_profile_away">Отошёл</string>
     <string name="community_profile_offline">Не в сети</string>
     <string name="community_profile_blocked">Профиль ограничен настройками приватности</string>
     <string name="community_profile_block">Заблокировать</string>

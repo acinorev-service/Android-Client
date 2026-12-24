@@ -407,6 +407,7 @@
     <string name="community_profile_follow">Follow</string>
     <string name="community_profile_unfollow">Unfollow</string>
     <string name="community_profile_online">Online</string>
+    <string name="community_profile_away">Away</string>
     <string name="community_profile_offline">Offline</string>
     <string name="community_profile_blocked">This profile is restricted by privacy settings</string>
     <string name="community_profile_block">Block user</string>

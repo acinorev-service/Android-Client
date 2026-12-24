@@ -208,6 +208,7 @@ class ProfileViewModel(
                             scheduledPosts = if (isBlocked) emptyList() else current.scheduledPosts,
                             hasMorePosts = if (isBlocked) false else current.hasMorePosts,
                             isOnline = if (isBlocked) false else current.isOnline,
+                            isAway = if (isBlocked) false else current.isAway,
                             presenceDevice = if (isBlocked) "" else current.presenceDevice,
                         )
                     }
@@ -1183,6 +1184,7 @@ class ProfileViewModel(
                     scheduledPosts = emptyList(),
                     hasMorePosts = false,
                     isOnline = false,
+                    isAway = false,
                     presenceDevice = "",
                 )
             }
@@ -1222,6 +1224,7 @@ class ProfileViewModel(
                     scheduledPosts = emptyList(),
                     hasMorePosts = false,
                     isOnline = false,
+                    isAway = false,
                     presenceDevice = "",
                 )
             }
@@ -1339,6 +1342,7 @@ class ProfileViewModel(
             if (!state.username.equals(event.username, ignoreCase = true)) return@update state
             state.copy(
                 isOnline = event.online,
+                isAway = event.online && event.away,
                 presenceDevice = if (event.online) event.device else "",
                 lastSeenMillis = event.lastSeenMillis ?: state.lastSeenMillis,
                 lastSeenDevice = event.lastSeenDevice.ifBlank { state.lastSeenDevice },
@@ -1369,6 +1373,7 @@ class ProfileViewModel(
                             scheduledPosts = if (blocked) emptyList() else it.scheduledPosts,
                             hasMorePosts = if (blocked) false else it.hasMorePosts,
                             isOnline = if (blocked) false else it.isOnline,
+                            isAway = if (blocked) false else it.isAway,
                             presenceDevice = if (blocked) "" else it.presenceDevice,
                         )
                     }

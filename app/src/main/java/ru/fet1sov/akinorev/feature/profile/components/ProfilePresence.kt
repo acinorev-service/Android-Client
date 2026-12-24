@@ -38,6 +38,7 @@ import ru.fet1sov.akinorev.ui.system.LocalUiAnimationsEnabled
 @Composable
 fun ProfilePresence(
     isOnline: Boolean,
+    isAway: Boolean,
     isSelf: Boolean,
     isBlocked: Boolean,
     device: String,
@@ -46,14 +47,17 @@ fun ProfilePresence(
     modifier: Modifier = Modifier,
 ) {
     val online = isSelf || isOnline
+    val away = isOnline && isAway
     val color = when {
         isBlocked -> BlockedColor
+        away -> AwayColor
         online -> OnlineColor
         else -> OfflineColor
     }
     val showPhone = isMobileDevice(if (online) device else lastSeenDevice)
     val label = when {
         isBlocked -> stringResource(R.string.community_profile_blocked)
+        away -> stringResource(R.string.community_profile_away)
         online -> stringResource(R.string.community_profile_online)
         else -> rememberLastSeenLabel(lastSeenMillis)
     }
@@ -152,5 +156,6 @@ private const val PresencePulseStartScale = 0.6f
 private const val PresencePulseEndScale = 2.1f
 
 private val OnlineColor = Color(0xFF16A34A)
+private val AwayColor = Color(0xFFEAB308)
 private val OfflineColor = Color(0xFF9CA3AF)
 private val BlockedColor = Color(0xFFEF4444)

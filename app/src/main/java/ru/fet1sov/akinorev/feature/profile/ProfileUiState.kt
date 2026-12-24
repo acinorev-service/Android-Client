@@ -151,6 +151,7 @@ data class ProfileUiState(
     val isBanned: Boolean = false,
     val emojiUrls: Map<String, String> = emptyMap(),
     val isOnline: Boolean = false,
+    val isAway: Boolean = false,
     val presenceDevice: String = "",
     val lastSeenMillis: Long? = null,
     val lastSeenDevice: String = "",

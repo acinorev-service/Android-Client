@@ -193,6 +193,7 @@ fun ProfileHeaderSection(
             if (state.showPresence) {
                 ProfilePresence(
                     isOnline = state.isOnline,
+                    isAway = state.isAway,
                     isSelf = state.isSelf,
                     isBlocked = state.isBlocked,
                     device = state.presenceDevice,

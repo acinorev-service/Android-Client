@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class RegisterPushDeviceRequest(
     val token: String,
-    val platform: String = "android_mqtt",
+    val platform: String,
     @SerialName("app_version") val appVersion: String? = null,
     val locale: String? = null,
 )

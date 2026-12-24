@@ -1550,25 +1550,49 @@ class DefaultMessengerSession(
             json.decodeFromJsonElement(DmMessageDto.serializer(), raw)
         }.getOrNull() ?: return
         val domain = dto.toDomain() ?: return
+        val myId = currentUserId
+        val isOwn = myId != null && domain.senderId == myId
+        // Своё сообщение с другого устройства может прийти раньше, чем на этом
+        // устройстве загружен список переписок: без переписки нечем расшифровать
+        // текст и определить собеседника — сначала подтягиваем список.
+        if (conversationById(conversationId) == null) refreshConversations()
         val decrypted = decryptMessages(conversationId, listOf(domain)).firstOrNull() ?: domain
 
-        val existing = mutableMessages.value[conversationId].orEmpty()
-        if (existing.none { it.id == decrypted.id }) {
-            mutableMessages.update { it + (conversationId to (existing + decrypted)) }
+        mutableMessages.update { state ->
+            val list = state[conversationId].orEmpty()
+            val existing = list.firstOrNull { it.id == decrypted.id }
+            when {
+                existing == null ->
+                    state + (conversationId to (list + decrypted).sortedBy { it.createdAtMillis })
+
+                // Локальная копия ещё в очереди отправки, а сервер уже прислал
+                // подтверждённое сообщение (например, эхо из «Заметок») —
+                // заменяем оптимистичную запись серверной.
+                existing.delivery != MessageDelivery.Sent -> {
+                    val confirmed = decrypted.copy(
+                        text = decrypted.text.ifBlank { existing.text },
+                        quote = decrypted.quote ?: existing.quote,
+                    )
+                    state + (
+                        conversationId to list.map {
+                            if (it.id == confirmed.id) confirmed else it
+                        }
+                        )
+                }
+
+                else -> state
+            }
         }
         dropScheduledMessage(conversationId, decrypted.id)
 
-        val myId = currentUserId
-        if (decrypted.senderId != myId && mutableAiThinking.value[conversationId] == true) {
+        if (!isOwn && mutableAiThinking.value[conversationId] == true) {
             stopAiThinking(conversationId)
         }
         refreshConversations()
 
-        if (decrypted.senderId != myId) {
-            if (activeConversationId == conversationId) {
-                markRead(conversationId, decrypted.id)
-                markConversationReadLocally(conversationId)
-            }
+        if (!isOwn && activeConversationId == conversationId) {
+            markRead(conversationId, decrypted.id)
+            markConversationReadLocally(conversationId)
         }
     }
 

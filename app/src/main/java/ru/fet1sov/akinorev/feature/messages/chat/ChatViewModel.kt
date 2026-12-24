@@ -1176,6 +1176,21 @@ class ChatViewModel(
         }
 
         val header = conversation?.let { toHeader(it, presence, typing) }
+        val tailMessage = messages.lastOrNull()
+        val tailId = tailMessage?.id
+        val newTail = lastTrackedTailId != null && lastTrackedTailId != tailId && messages.size > lastTrackedCount
+        if (newTail) {
+            renderedWindow = minOf(messages.size, renderedWindow + (messages.size - lastTrackedCount))
+        }
+        lastTrackedTailId = tailId
+        lastTrackedCount = messages.size
+        // Своё сообщение, отправленное с другого устройства, показываем так же,
+        // как локальную отправку: прокручиваем ленту к нему вниз.
+        if (newTail && tailMessage != null &&
+            tailMessage.senderId == myId && tailMessage.delivery == MessageDelivery.Sent
+        ) {
+            mutableEffects.tryEmit(ChatEffect.ScrollToBottom(animate = true))
+        }
         val window = messages.takeLast(renderedWindow.coerceAtLeast(1))
         resolveLinkPreviews(window)
         resolveGameInfos(window)

@@ -855,7 +855,35 @@ class ChatViewModel(
     }
 
     fun jumpToMessage(messageId: String) {
-        mutableEffects.tryEmit(ChatEffect.ScrollToMessage(messageId))
+        if (messageId.isBlank()) return
+        viewModelScope.launch {
+            var messages = currentMessages()
+            var loadedPages = 0
+            while (
+                messages.none { it.id == messageId } &&
+                session.hasOlder.value[conversationId] == true &&
+                loadedPages < MessageJumpOlderPageLimit
+            ) {
+                var waitAttempts = 0
+                while (session.isLoadingOlder.value && waitAttempts < MessageJumpWaitAttempts) {
+                    delay(MessageJumpWaitMillis)
+                    waitAttempts++
+                }
+                val before = messages.size
+                session.loadOlderMessages(conversationId)
+                messages = currentMessages()
+                loadedPages++
+                if (messages.size == before) break
+            }
+            val messageIndex = messages.indexOfFirst { it.id == messageId }
+            if (messageIndex < 0) return@launch
+            val neededWindow = messages.size - messageIndex
+            if (neededWindow > renderedWindow) {
+                renderedWindow = minOf(messages.size, neededWindow + RenderChunk)
+            }
+            rebuild()
+            mutableEffects.tryEmit(ChatEffect.ScrollToMessage(messageId))
+        }
     }
 
     fun openScheduledView() {
@@ -1691,6 +1719,9 @@ class ChatViewModel(
         private const val LowBatteryThreshold = 25
         private const val EmojiPageSize = 48
         private const val RenderChunk = 40
+    private const val MessageJumpOlderPageLimit = 20
+    private const val MessageJumpWaitAttempts = 50
+    private const val MessageJumpWaitMillis = 16L
         private const val MaxLinkPreviews = 6
         private const val MaxGameInfos = 6
         private const val MaxEmojiCatalogPages = 10

@@ -65,6 +65,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -159,6 +160,8 @@ fun ChatScreen(
     val reversedFeed = remember(uiState.feed) { uiState.feed.asReversed() }
     val feedByKey = remember(uiState.feed) { uiState.feed.associateBy { it.key } }
     val extraItems = uiState.uploadingBatches.size + if (uiState.header?.typing == true) 1 else 0
+    val latestUiState by rememberUpdatedState(uiState)
+    val latestExtraItems by rememberUpdatedState(extraItems)
 
     LaunchedEffect(Unit) {
         chatViewModel.effects.collect { effect ->
@@ -197,13 +200,32 @@ fun ChatScreen(
 
                 is ChatEffect.ScrollToMessage -> {
                     val target = effect.messageId
-                    val index = reversedFeed.indexOfFirst {
-                        it.key == target || (it is ChatFeedItem.Bubble && it.message.id == target)
+                    var itemIndex = -1
+                    var attempts = MessageScrollAttempts
+                    while (itemIndex < 0 && attempts > 0) {
+                        val latestReversed = latestUiState.feed.asReversed()
+                        val index = latestReversed.indexOfFirst {
+                            it.key == target || (it is ChatFeedItem.Bubble && it.message.id == target)
+                        }
+                        if (index >= 0) {
+                            itemIndex = index + latestExtraItems
+                        } else {
+                            delay(MessageScrollRetryMillis)
+                            attempts--
+                        }
                     }
-                    if (index >= 0) {
-                        listState.animateScrollToItem(
-                            (index + extraItems).coerceAtMost(listState.layoutInfo.totalItemsCount.coerceAtLeast(0)),
-                        )
+                    if (itemIndex >= 0) {
+                        var layoutAttempts = MessageScrollAttempts
+                        while (
+                            listState.layoutInfo.totalItemsCount <= itemIndex &&
+                            layoutAttempts > 0
+                        ) {
+                            delay(MessageScrollRetryMillis)
+                            layoutAttempts--
+                        }
+                        if (listState.layoutInfo.totalItemsCount > itemIndex) {
+                            listState.animateScrollToItem(itemIndex)
+                        }
                     }
                     unreadWhileScrolled = 0
                 }
@@ -2566,5 +2588,7 @@ private val ChatAcceptColor = Color(0xFF059669)
 private val ChatMutedColor = Color(0xFF9CA3AF)
 private const val SkeletonBubbles = 7
 private const val ReadDwellMillis = 400L
+private const val MessageScrollAttempts = 30
+private const val MessageScrollRetryMillis = 16L
 private const val ScrollBottomRatio = 0.1f
 private const val LoadOlderPrefetch = 3

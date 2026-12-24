@@ -399,7 +399,10 @@ fun ChatScreen(
                                     onQuote = { },
                                     onReact = { },
                                     onOpenForwardedProfile = { },
-                                    onOpenLink = { url -> pendingExternalLink = url },
+                                    onOpenLink = { url ->
+                                        if (isDirectContactLink(url)) openExternalLink(context, url)
+                                        else pendingExternalLink = url
+                                    },
                                     onOpenProfile = { },
                                     onJoinGame = onOpenGame,
                                 )
@@ -672,7 +675,10 @@ fun ChatScreen(
                                             val username = item.message.forwardedFrom
                                             if (username.isNotBlank()) onOpenProfile(username)
                                         },
-                                        onOpenLink = { url -> pendingExternalLink = url },
+                                        onOpenLink = { url ->
+                                            if (isDirectContactLink(url)) openExternalLink(context, url)
+                                            else pendingExternalLink = url
+                                        },
                                         onOpenProfile = onOpenProfile,
                                         onJoinGame = onOpenGame,
                                         senderPlaying = uiState.header?.playingGame.orEmpty(),
@@ -2574,6 +2580,9 @@ private fun openExternalLink(context: Context, url: String) {
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     runCatching { context.startActivity(intent) }
 }
+
+private fun isDirectContactLink(url: String): Boolean =
+    url.startsWith("tel:", ignoreCase = true) || url.startsWith("mailto:", ignoreCase = true)
 
 private val ChatPendingColor = Color(0xFFF59E0B)
 private val ChatHeaderHeight = 56.dp

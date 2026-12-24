@@ -67,6 +67,7 @@ fun MarkdownText(
     modifier: Modifier = Modifier,
     mentionLinks: Boolean = false,
     specialMentions: Boolean = false,
+    contactLinks: Boolean = false,
     emojiSize: TextUnit = (style.fontSize.value * 1.6f).sp,
     linkColor: Color = AccentGreen,
     onOpenLink: ((String) -> Unit)? = null,
@@ -74,10 +75,14 @@ fun MarkdownText(
     maxLines: Int = Int.MAX_VALUE,
     overflow: TextOverflow = TextOverflow.Visible,
 ) {
-    val blocks = remember(source, mentionLinks, specialMentions) {
+    val blocks = remember(source, mentionLinks, specialMentions, contactLinks) {
         parseMarkdown(
             source = source,
-            options = MarkdownOptions(mentionLinks = mentionLinks, specialMentions = specialMentions),
+            options = MarkdownOptions(
+                mentionLinks = mentionLinks,
+                specialMentions = specialMentions,
+                contactLinks = contactLinks,
+            ),
         )
     }
     val currentOnOpenLink = rememberUpdatedState(onOpenLink)

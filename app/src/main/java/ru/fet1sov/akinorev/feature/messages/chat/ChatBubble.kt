@@ -401,6 +401,7 @@ fun ChatBubble(
                                 style = bodyStyle,
                                 mentionLinks = ui.mentionLinks,
                                 specialMentions = ui.mentionLinks,
+                                contactLinks = true,
                                 emojiSize = 24.sp,
                                 linkColor = if (ui.isOwn) Color(0xFF7DE86E) else Color(0xFF0EA800),
                                 onOpenLink = onOpenLink,

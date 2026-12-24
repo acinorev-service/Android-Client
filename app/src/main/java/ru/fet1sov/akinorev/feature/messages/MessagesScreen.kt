@@ -98,6 +98,7 @@ import ru.fet1sov.akinorev.ui.format.lastSeenText
 import ru.fet1sov.akinorev.ui.icons.AppIcon
 import ru.fet1sov.akinorev.ui.icons.AppIconKind
 import ru.fet1sov.akinorev.ui.icons.PhoneIconAspectRatio
+import ru.fet1sov.akinorev.ui.navigation.NavigationBarContentPadding
 import ru.fet1sov.akinorev.ui.navigation.NavigationPalette
 import ru.fet1sov.akinorev.ui.navigation.navigationPalette
 import java.time.LocalDate
@@ -599,7 +600,7 @@ private fun ChatsPage(
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 16.dp),
+        contentPadding = PaddingValues(bottom = NavigationBarContentPadding),
     ) {
         if (showSearchSection) {
             item(key = "search-header") {
@@ -1276,7 +1277,7 @@ private fun RequestsPage(
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 16.dp),
+        contentPadding = PaddingValues(bottom = NavigationBarContentPadding),
     ) {
         items(filtered, key = { it.id }) { request ->
             RequestRow(

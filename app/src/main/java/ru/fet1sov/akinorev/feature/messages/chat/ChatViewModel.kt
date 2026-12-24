@@ -210,6 +210,11 @@ class ChatViewModel(
             }
         }
         viewModelScope.launch {
+            realtimeSocket.isConnected.collect { connected ->
+                if (connected) watchCurrentPresence(force = true)
+            }
+        }
+        viewModelScope.launch {
             session.messages.collect { state ->
                 resolveMessageEmojiUrls(state[conversationId].orEmpty())
             }
@@ -1196,11 +1201,8 @@ class ChatViewModel(
         val composer = mutableUiState.value.composer
         val dialogs = dialogState.value
 
-        if (conversation != null && conversation.peerUsername != watchingUsername) {
-            watchingUsername = conversation.peerUsername
-            if (conversation.peerUsername.isNotBlank() && !conversation.isGroup && !conversation.isNotes) {
-                watchPresence(conversation.peerUsername)
-            }
+        if (conversation != null) {
+            watchCurrentPresence()
         }
 
         val header = conversation?.let { toHeader(it, presence, typing) }
@@ -1662,6 +1664,15 @@ class ChatViewModel(
                 linkPreviewsState.update { current -> current + (url to preview) }
             }
         }
+    }
+
+    private fun watchCurrentPresence(force: Boolean = false) {
+        val conversation = currentConversation() ?: return
+        val username = conversation.peerUsername
+        if (username.isBlank() || conversation.isGroup || conversation.isNotes) return
+        if (!force && username == watchingUsername) return
+        watchingUsername = username
+        watchPresence(username)
     }
 
     private fun watchPresence(username: String) {

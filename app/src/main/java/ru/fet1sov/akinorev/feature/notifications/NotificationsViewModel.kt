@@ -17,6 +17,7 @@ import ru.fet1sov.akinorev.AcinorevApplication
 import ru.fet1sov.akinorev.data.auth.AuthRepository
 import ru.fet1sov.akinorev.data.auth.SessionState
 import ru.fet1sov.akinorev.data.notifications.NotificationsRepository
+import ru.fet1sov.akinorev.data.notifications.NotificationsUnreadStore
 import ru.fet1sov.akinorev.data.realtime.RealtimeSocket
 import ru.fet1sov.akinorev.data.remote.AcinorevJson
 import ru.fet1sov.akinorev.data.remote.AuthResult
@@ -58,6 +59,7 @@ class NotificationsViewModel(
     private val notificationsRepository: NotificationsRepository,
     private val realtimeSocket: RealtimeSocket,
     private val appSettingsRepository: AppSettingsRepository,
+    private val unreadStore: NotificationsUnreadStore = NotificationsUnreadStore(),
 ) : ViewModel() {
     private val mutableUiState = MutableStateFlow(NotificationsUiState())
     val uiState: StateFlow<NotificationsUiState> = mutableUiState.asStateFlow()
@@ -85,6 +87,7 @@ class NotificationsViewModel(
                     state is SessionState.Guest -> {
                         loaded = false
                         mutableUiState.value = NotificationsUiState(isAuthPending = false)
+                        unreadStore.clear()
                     }
                 }
             }
@@ -104,13 +107,16 @@ class NotificationsViewModel(
         viewModelScope.launch {
             mutableUiState.update { it.copy(isLoading = it.items.isEmpty()) }
             when (val result = notificationsRepository.fetchPage(limit = PageSize, offset = 0)) {
-                is AuthResult.Success -> mutableUiState.update {
-                    it.copy(
-                        items = result.value.items.map(::toUi),
-                        hasMore = result.value.hasMore,
-                        unread = result.value.unread,
-                        isLoading = false,
-                    )
+                is AuthResult.Success -> {
+                    mutableUiState.update {
+                        it.copy(
+                            items = result.value.items.map(::toUi),
+                            hasMore = result.value.hasMore,
+                            unread = result.value.unread,
+                            isLoading = false,
+                        )
+                    }
+                    unreadStore.setUnread(result.value.unread)
                 }
 
                 is AuthResult.Failure -> mutableUiState.update { it.copy(isLoading = false) }
@@ -159,6 +165,7 @@ class NotificationsViewModel(
                 unread = (current.unread - unreadSet.size).coerceAtLeast(0),
             )
         }
+        unreadStore.decrement(unreadSet.size)
 
         pendingRead.addAll(unreadIds)
         if (readJob?.isActive == true) return
@@ -176,11 +183,14 @@ class NotificationsViewModel(
 
         viewModelScope.launch {
             when (notificationsRepository.markAllRead()) {
-                is AuthResult.Success -> mutableUiState.update { current ->
-                    current.copy(
-                        items = current.items.map { it.copy(isRead = true) },
-                        unread = 0,
-                    )
+                is AuthResult.Success -> {
+                    mutableUiState.update { current ->
+                        current.copy(
+                            items = current.items.map { it.copy(isRead = true) },
+                            unread = 0,
+                        )
+                    }
+                    unreadStore.setUnread(0)
                 }
 
                 is AuthResult.Failure -> Unit
@@ -203,6 +213,7 @@ class NotificationsViewModel(
                 unread = if (item.isRead) current.unread else current.unread + 1,
             )
         }
+        unreadStore.onIncoming(notification.id, notification.isRead)
     }
 
     private fun toUi(notification: AppNotification): NotificationUi {
@@ -237,6 +248,7 @@ class NotificationsViewModel(
                     notificationsRepository = application.container.notificationsRepository,
                     realtimeSocket = application.container.realtimeSocket,
                     appSettingsRepository = application.container.appSettingsRepository,
+                    unreadStore = application.container.notificationsUnreadStore,
                 )
             }
         }

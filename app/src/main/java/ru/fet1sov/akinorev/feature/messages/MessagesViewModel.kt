@@ -147,6 +147,14 @@ class MessagesViewModel(
                 rebuild()
             }
         }
+        viewModelScope.launch {
+            realtimeSocket.isConnected.collect { connected ->
+                if (connected) {
+                    watchedUsernames = emptySet()
+                    watchPresence()
+                }
+            }
+        }
         viewModelScope.launch { session.messages.collect { rebuild() } }
         viewModelScope.launch { session.drafts.collect { rebuild() } }
         viewModelScope.launch { session.typing.collect { rebuild() } }

@@ -43,6 +43,7 @@ import ru.fet1sov.akinorev.data.notifications.DefaultNotificationPreferencesRepo
 import ru.fet1sov.akinorev.data.notifications.DefaultNotificationsRepository
 import ru.fet1sov.akinorev.data.notifications.NotificationPreferencesRepository
 import ru.fet1sov.akinorev.data.notifications.NotificationsRepository
+import ru.fet1sov.akinorev.data.notifications.NotificationsUnreadStore
 import ru.fet1sov.akinorev.data.play.DefaultGameUrlResolver
 import ru.fet1sov.akinorev.data.play.DefaultPlaySessionRepository
 import ru.fet1sov.akinorev.data.play.GameUrlResolver
@@ -74,6 +75,7 @@ interface AppContainer {
     val authRepository: AuthRepository
     val notificationPreferencesRepository: NotificationPreferencesRepository
     val notificationsRepository: NotificationsRepository
+    val notificationsUnreadStore: NotificationsUnreadStore
     val emojisRepository: EmojisRepository
     val emojiFileSource: EmojiFileSource
     val libraryRepository: LibraryRepository
@@ -152,6 +154,10 @@ class DefaultAppContainer(
             api = networkModule.api,
             client = apiClient,
         )
+    }
+
+    override val notificationsUnreadStore: NotificationsUnreadStore by lazy {
+        NotificationsUnreadStore()
     }
 
     override val emojisRepository: EmojisRepository by lazy {

@@ -3,6 +3,8 @@ package ru.fet1sov.akinorev.feature.messages.chat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,7 +23,10 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -93,6 +98,9 @@ internal fun EmojiInputField(
 ) {
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val interactionSource = remember { MutableInteractionSource() }
     val emojiSpacing = remember(textStyle, density) {
         val reserve = with(density) { EmojiMaxSize.toPx() }
         val glyph = measurer.measure(
@@ -153,7 +161,16 @@ internal fun EmojiInputField(
                     Modifier
                 },
             )
-            .heightIn(min = minHeight, max = maxHeight),
+            .heightIn(min = minHeight, max = maxHeight)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+            ) {
+                if (enabled) {
+                    runCatching { focusRequester.requestFocus() }
+                    keyboard?.show()
+                }
+            },
     ) {
         Column(
             modifier = Modifier
@@ -204,7 +221,9 @@ internal fun EmojiInputField(
                         lastRaw = raw
                         onTextChange(raw)
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester),
                     enabled = enabled,
                     textStyle = textStyle,
                     cursorBrush = SolidColor(cursorColor),

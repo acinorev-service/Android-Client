@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -144,6 +146,7 @@ fun MenuScreen(
                     MenuRow(
                         entry = entry,
                         palette = palette,
+                        badge = if (entry == MenuEntry.Notifications) uiState.notificationUnread else 0,
                         onClick = { onOpenEntry(entry) },
                     )
                 }
@@ -288,6 +291,7 @@ fun MenuScreen(
 private val CrystalGreen = Color(0xFF0EA800)
 private val CrystalGreenDark = Color(0xFF0C8F00)
 private val CrystalText = Color(0xFFECFDF5)
+private val MenuBadgeColor = Color(0xFFEF4444)
 
 @Composable
 private fun SubscriptionBenefit(
@@ -378,6 +382,7 @@ private fun QrLoginRow(
 private fun MenuRow(
     entry: MenuEntry,
     palette: NavigationPalette,
+    badge: Int,
     onClick: () -> Unit,
 ) {
     Surface(
@@ -403,7 +408,26 @@ private fun MenuRow(
                 color = palette.textPrimary,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f),
             )
+            if (badge > 0) {
+                Box(
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 20.dp, minHeight = 20.dp)
+                        .clip(CircleShape)
+                        .background(MenuBadgeColor)
+                        .padding(horizontal = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (badge > 99) "99+" else badge.toString(),
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }

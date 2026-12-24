@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import ru.fet1sov.akinorev.AcinorevApplication
 import ru.fet1sov.akinorev.data.auth.AuthRepository
 import ru.fet1sov.akinorev.data.auth.SessionState
+import ru.fet1sov.akinorev.data.notifications.NotificationsUnreadStore
 import ru.fet1sov.akinorev.data.payments.PaymentRepository
 import ru.fet1sov.akinorev.data.payments.toPaymentErrorKind
 import ru.fet1sov.akinorev.data.remote.AuthError
@@ -66,6 +67,7 @@ data class MenuUiState(
     val isCreatingCrystalPayment: Boolean = false,
     val crystalPayment: PaymentLaunch? = null,
     val crystalError: PaymentErrorKind? = null,
+    val notificationUnread: Int = 0,
 ) {
     val isAuthenticated: Boolean
         get() = profile != null
@@ -86,6 +88,7 @@ private data class CrystalPaymentState(
 class MenuViewModel(
     private val repository: AuthRepository,
     private val paymentRepository: PaymentRepository,
+    unreadStore: NotificationsUnreadStore = NotificationsUnreadStore(),
 ) : ViewModel() {
     private val loggingOut = MutableStateFlow(false)
     private val qrState = MutableStateFlow(QrLoginUiState())
@@ -96,7 +99,8 @@ class MenuViewModel(
         loggingOut,
         qrState,
         crystalPaymentState,
-    ) { state, isLoggingOut, qr, crystalPayment ->
+        unreadStore.unread,
+    ) { state, isLoggingOut, qr, crystalPayment, notificationUnread ->
         val authenticated = state is SessionState.Authorized
         MenuUiState(
             isAuthPending = state is SessionState.Loading,
@@ -107,6 +111,7 @@ class MenuViewModel(
             isCreatingCrystalPayment = crystalPayment.isLoading,
             crystalPayment = crystalPayment.payment,
             crystalError = crystalPayment.error,
+            notificationUnread = notificationUnread,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -263,6 +268,7 @@ class MenuViewModel(
                 MenuViewModel(
                     repository = application.container.authRepository,
                     paymentRepository = application.container.paymentRepository,
+                    unreadStore = application.container.notificationsUnreadStore,
                 )
             }
         }

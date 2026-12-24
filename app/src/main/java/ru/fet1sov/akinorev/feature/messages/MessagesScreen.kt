@@ -811,13 +811,13 @@ private fun ChatRow(
     }
     val preview = previewText(chat)
     val status = statusText(chat, palette)
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(12.dp)
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(ChatRowHeight)
-            .padding(horizontal = 8.dp)
+            .padding(horizontal = 6.dp)
             .graphicsLayer {
                 translationY = dragOffset
                 scaleX = if (isDragging) 1.02f else 1f
@@ -839,39 +839,39 @@ private fun ChatRow(
                 },
                 onClick = onClick,
             )
-            .padding(horizontal = 8.dp, vertical = 7.dp),
+            .padding(horizontal = 6.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier.size(48.dp),
+            modifier = Modifier.size(ChatRowAvatarSize),
             contentAlignment = Alignment.Center,
         ) {
             when {
                 chat.isNotes -> Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(ChatRowAvatarSize)
                         .clip(CircleShape)
                         .background(ChatAccentColor.copy(alpha = 0.15f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    AppIcon(kind = AppIconKind.Notes, tint = ChatAccentColor, size = 24.dp)
+                    AppIcon(kind = AppIconKind.Notes, tint = ChatAccentColor, size = 20.dp)
                 }
 
                 chat.isGroup && chat.groupAvatar.isBlank() -> Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(ChatRowAvatarSize)
                         .clip(CircleShape)
                         .background(palette.subtleSurface),
                     contentAlignment = Alignment.Center,
                 ) {
-                    AppIcon(kind = AppIconKind.Community, tint = palette.textMuted, size = 22.dp)
+                    AppIcon(kind = AppIconKind.Community, tint = palette.textMuted, size = 18.dp)
                 }
 
                 else -> UserAvatar(
                     avatar = if (chat.isGroup) chat.groupAvatar else chat.peerAvatar,
                     userId = if (chat.isGroup) chat.id else chat.peerUserId,
                     username = displayTitle,
-                    size = 48.dp,
+                    size = ChatRowAvatarSize,
                     isSubscribed = chat.isSubscribed,
                     showSubscriptionBadge = false,
                     shape = CircleShape,
@@ -882,7 +882,7 @@ private fun ChatRow(
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .size(13.dp)
+                        .size(11.dp)
                         .clip(CircleShape)
                         .background(palette.screen),
                     contentAlignment = Alignment.Center,
@@ -890,13 +890,13 @@ private fun ChatRow(
                     PresenceDot(
                         color = if (chat.away) AwayColor else OnlineColor,
                         pulsing = !chat.away,
-                        size = 8.dp,
+                        size = 7.dp,
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.width(10.dp))
+        Spacer(modifier = Modifier.width(8.dp))
 
         CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = TextUnit.Unspecified)) {
             Column(modifier = Modifier.weight(1f)) {
@@ -912,7 +912,7 @@ private fun ChatRow(
                             chat.isNotes -> Text(
                                 text = displayTitle,
                                 color = ChatAccentColor,
-                                fontSize = 15.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.Black,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -922,7 +922,7 @@ private fun ChatRow(
                             chat.isGroup || !chat.isSubscribed -> Text(
                                 text = displayTitle,
                                 color = palette.textPrimary,
-                                fontSize = 15.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.Black,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -933,21 +933,21 @@ private fun ChatRow(
                                 username = displayTitle,
                                 nameColor = chat.nameColor,
                                 nameAnimation = chat.nameAnimation,
-                                fontSize = 15.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.Black,
                             )
                         }
                         if (chat.isGroup) {
-                            Spacer(modifier = Modifier.width(5.dp))
-                            AppIcon(kind = AppIconKind.Community, tint = palette.textMuted, size = 12.dp)
+                            Spacer(modifier = Modifier.width(4.dp))
+                            AppIcon(kind = AppIconKind.Community, tint = palette.textMuted, size = 11.dp)
                         }
                         if (!chat.isGroup && !chat.isNotes && chat.isService) {
-                            Spacer(modifier = Modifier.width(5.dp))
-                            AppIcon(kind = AppIconKind.Wrench, tint = palette.textPrimary, size = 12.dp)
+                            Spacer(modifier = Modifier.width(4.dp))
+                            AppIcon(kind = AppIconKind.Wrench, tint = palette.textPrimary, size = 11.dp)
                         }
                         if (chat.isPinned) {
-                            Spacer(modifier = Modifier.width(5.dp))
-                            AppIcon(kind = AppIconKind.Pin, tint = palette.textMuted, size = 12.dp)
+                            Spacer(modifier = Modifier.width(4.dp))
+                            AppIcon(kind = AppIconKind.Pin, tint = palette.textMuted, size = 11.dp)
                         }
                     }
                     val timeLabel = if (chat.lastAtMillis != null) {
@@ -956,40 +956,40 @@ private fun ChatRow(
                         ""
                     }
                     if (timeLabel.isNotBlank()) {
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = timeLabel,
                             color = if (chat.unread > 0) palette.textPrimary else palette.textMuted,
-                            fontSize = 11.sp,
+                            fontSize = 10.sp,
                             fontWeight = if (chat.unread > 0) FontWeight.SemiBold else FontWeight.Normal,
                             maxLines = 1,
                         )
                     }
                 }
     
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(1.dp))
     
                 if (status != null) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
                         if (status.showIcon) {
                             if (status.deviceMobile) {
                                 AppIcon(
                                     kind = AppIconKind.Phone,
                                     tint = status.color,
-                                    size = 11.dp,
+                                    size = 9.dp,
                                     aspectRatio = PhoneIconAspectRatio,
                                 )
                             } else {
-                                PresenceDot(color = status.color, pulsing = status.online, size = 6.dp)
+                                PresenceDot(color = status.color, pulsing = status.online, size = 5.dp)
                             }
                         }
                         Text(
                             text = status.text,
                             color = status.color,
-                            fontSize = 11.sp,
+                            fontSize = 10.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -1008,7 +1008,7 @@ private fun ChatRow(
                                     if (chat.isGroup) R.string.messages_recording_many else R.string.messages_recording_status,
                                 ),
                                 color = ChatAccentColor,
-                                fontSize = 13.sp,
+                                fontSize = 12.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -1018,7 +1018,7 @@ private fun ChatRow(
                                     if (chat.isGroup) R.string.messages_typing_many else R.string.messages_typing,
                                 ),
                                 color = ChatAccentColor,
-                                fontSize = 13.sp,
+                                fontSize = 12.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -1027,15 +1027,15 @@ private fun ChatRow(
                                 Text(
                                     text = "${stringResource(R.string.messages_draft)}: ",
                                     color = DraftColor,
-                                    fontSize = 13.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
                                 )
                                 EmojiRichText(
                                     text = chat.draft,
                                     emojiUrls = chat.emojiUrls,
-                                    style = TextStyle(color = DraftColor, fontSize = 13.sp),
+                                    style = TextStyle(color = DraftColor, fontSize = 12.sp),
                                     maxLines = 1,
-                                    emojiSize = 15.sp,
+                                    emojiSize = 14.sp,
                                     modifier = Modifier.weight(1f, fill = false),
                                 )
                             }
@@ -1045,7 +1045,7 @@ private fun ChatRow(
                                     Text(
                                         text = "${stringResource(R.string.messages_you)}: ",
                                         color = if (chat.unread > 0) palette.textPrimary else palette.textMuted,
-                                        fontSize = 13.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = if (chat.unread > 0) FontWeight.SemiBold else FontWeight.Normal,
                                     )
                                 }
@@ -1054,11 +1054,11 @@ private fun ChatRow(
                                     emojiUrls = chat.emojiUrls,
                                     style = TextStyle(
                                         color = if (chat.unread > 0) palette.textPrimary else palette.textMuted,
-                                        fontSize = 13.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = if (chat.unread > 0) FontWeight.SemiBold else FontWeight.Normal,
                                     ),
                                     maxLines = 1,
-                                    emojiSize = 15.sp,
+                                    emojiSize = 14.sp,
                                     modifier = Modifier.weight(1f, fill = false),
                                 )
                             }
@@ -1066,7 +1066,7 @@ private fun ChatRow(
                             chat.isNotes -> Text(
                                 text = stringResource(R.string.messages_notes_hint),
                                 color = palette.textMuted,
-                                fontSize = 12.sp,
+                                fontSize = 11.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -1074,7 +1074,7 @@ private fun ChatRow(
                             else -> Text(
                                 text = stringResource(R.string.messages_no_messages),
                                 color = palette.textMuted,
-                                fontSize = 12.sp,
+                                fontSize = 11.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -1082,11 +1082,11 @@ private fun ChatRow(
                     }
     
                     if (chat.isPinned && !selectionMode && !chat.isNotes) {
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
                         Box(
                             modifier = Modifier
-                                .size(width = 22.dp, height = 34.dp)
-                                .clip(RoundedCornerShape(6.dp))
+                                .size(width = 20.dp, height = 28.dp)
+                                .clip(RoundedCornerShape(5.dp))
                                 .pointerInput(chat.id, chat.isPinned) {
                                     detectDragGestures(
                                         onDragStart = { onGripDragStart() },
@@ -1105,33 +1105,33 @@ private fun ChatRow(
                     }
     
                     if (selectionMode) {
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
                         Box(
                             modifier = Modifier
-                                .size(22.dp)
+                                .size(20.dp)
                                 .clip(CircleShape)
                                 .background(if (selected) ChatAccentColor else Color.Transparent)
                                 .border(2.dp, if (selected) ChatAccentColor else palette.textMuted, CircleShape),
                             contentAlignment = Alignment.Center,
                         ) {
                             if (selected) {
-                                AppIcon(kind = AppIconKind.Check, tint = Color.White, size = 12.dp)
+                                AppIcon(kind = AppIconKind.Check, tint = Color.White, size = 11.dp)
                             }
                         }
                     } else if (chat.unread > 0) {
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
                         Box(
                             modifier = Modifier
                                 .defaultMinSizeBadge()
                                 .clip(CircleShape)
                                 .background(ChatAccentColor)
-                                .padding(horizontal = 7.dp, vertical = 2.dp),
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 text = if (chat.unread > 99) "99+" else chat.unread.toString(),
                                 color = Color.White,
-                                fontSize = 11.sp,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                             )
                         }
@@ -1236,8 +1236,8 @@ private fun previewText(chat: ChatListUi): String {
 
 @Composable
 private fun GripDots(color: Color) {
-    Canvas(modifier = Modifier.size(width = 10.dp, height = 16.dp)) {
-        val radius = 1.5.dp.toPx()
+    Canvas(modifier = Modifier.size(width = 8.dp, height = 13.dp)) {
+        val radius = 1.2.dp.toPx()
         val xs = listOf(2.5f, 7.5f).map { it * size.width / 10f }
         val ys = listOf(2.5f, 8f, 13.5f).map { it * size.height / 16f }
         ys.forEach { y ->
@@ -1465,17 +1465,17 @@ private fun ChatListSkeleton(palette: NavigationPalette) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .padding(horizontal = 13.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(11.dp),
     ) {
         repeat(7) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                SkeletonBlock(height = 48.dp, width = 48.dp, shape = CircleShape)
-                Spacer(modifier = Modifier.width(12.dp))
+                SkeletonBlock(height = ChatRowAvatarSize, width = ChatRowAvatarSize, shape = CircleShape)
+                Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    SkeletonBlock(height = 14.dp, width = 130.dp)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    SkeletonBlock(height = 11.dp, width = 210.dp)
+                    SkeletonBlock(height = 12.dp, width = 106.dp)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    SkeletonBlock(height = 9.dp, width = 172.dp)
                 }
             }
         }
@@ -2036,4 +2036,5 @@ private val RejectColor = Color(0xFFEF4444)
 private val DeleteColor = Color(0xFFEF4444)
 private val ChatAccentColor = Color(0xFF0EA800)
 private val ChatBadgeColor = Color(0xFFEF4444)
-private val ChatRowHeight = 78.dp
+private val ChatRowHeight = 64.dp
+private val ChatRowAvatarSize = 40.dp

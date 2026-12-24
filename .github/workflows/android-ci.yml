@@ -196,6 +196,8 @@ jobs:
     timeout-minutes: 45
     outputs:
       apk-file: ${{ steps.apk.outputs.file }}
+      version-name: ${{ steps.apk.outputs.version-name }}
+      version-code: ${{ steps.apk.outputs.version-code }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -235,13 +237,24 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          VERSION_NAME: ${{ needs.detect-release.outputs.version-name }}
-          VERSION_CODE: ${{ needs.detect-release.outputs.version-code }}
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleRelease --stacktrace --console=plain \
-            "-PappVersionName=${VERSION_NAME}" \
-            "-PappVersionCode=${VERSION_CODE}"
+          ./gradlew :app:assembleRelease --stacktrace --console=plain
+          build_config=$(find app/build/generated/source/buildConfig/release -name BuildConfig.java | head -n1)
+          if [ -z "$build_config" ]; then
+            echo "::error::Generated BuildConfig.java was not found"
+            exit 1
+          fi
+          VERSION_NAME=$(sed -n 's/.*VERSION_NAME = "\(.*\)";/\1/p' "$build_config" | head -n1)
+          VERSION_CODE=$(sed -n 's/.*VERSION_CODE = \([0-9][0-9]*\);/\1/p' "$build_config" | head -n1)
+          if [ -z "$VERSION_NAME" ] || [ -z "$VERSION_CODE" ]; then
+            echo "::error::Unable to read VERSION_NAME/VERSION_CODE from $build_config"
+            exit 1
+          fi
+          if ! printf '%s' "$VERSION_NAME" | grep -Eq '^[0-9A-Za-z._-]+$'; then
+            echo "::error::Invalid app version name from BuildConfig: $VERSION_NAME"
+            exit 1
+          fi
           src=$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' ! -name '*unsigned*' | sort | head -n1)
           if [ -z "$src" ]; then
             echo "::error::Signed release APK was not produced. Check signing secrets."
@@ -250,12 +263,15 @@ jobs:
           target="akinorev-app-v${VERSION_NAME}.apk"
           cp "$src" "$target"
           echo "file=${target}" >> "$GITHUB_OUTPUT"
+          echo "version-name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version-code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "BuildConfig version: ${VERSION_NAME} (${VERSION_CODE})"
           ls -lh "$target"
 
       - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
-          name: akinorev-app-v${{ needs.detect-release.outputs.version-name }}
+          name: akinorev-app-v${{ steps.apk.outputs.version-name }}
           path: ${{ steps.apk.outputs.file }}
           if-no-files-found: error
           retention-days: 30
@@ -278,47 +294,32 @@ jobs:
       - name: Download release APK
         uses: actions/download-artifact@v4
         with:
-          name: akinorev-app-v${{ needs.detect-release.outputs.version-name }}
+          name: akinorev-app-v${{ needs.build-release.outputs.version-name }}
 
       - name: Generate changelog
         env:
-          VERSION_NAME: ${{ needs.detect-release.outputs.version-name }}
-          VERSION_CODE: ${{ needs.detect-release.outputs.version-code }}
+          VERSION_NAME: ${{ needs.build-release.outputs.version-name }}
         run: |
           set -euo pipefail
           prev_tag=$(git tag --list 'v*' --sort=-creatordate | head -n1 || true)
-          {
-            if [ -n "$prev_tag" ]; then
-              echo "## Akinorev v${VERSION_NAME}"
-              echo
-              echo "Изменения с ${prev_tag}:"
-              echo
-              git log --no-merges --pretty=format:'- %s (%h)' "${prev_tag}..HEAD"
-            else
-              echo "## Akinorev v${VERSION_NAME}"
-              echo
-              echo "Первый релиз. Общий changelog:"
-              echo
-              git log --no-merges --pretty=format:'- %s (%h)' HEAD
-            fi
-            echo
-            echo
-            echo "**APK:** \`akinorev-app-v${VERSION_NAME}.apk\`"
-            echo "**Version code:** ${VERSION_CODE}"
-            echo "**Commit:** \`${GITHUB_SHA}\`"
-          } > release-notes.md
+          if [ -n "$prev_tag" ]; then
+            range="${prev_tag}..HEAD"
+          else
+            range="HEAD"
+          fi
+          python3 scripts/generate_changelog.py "${VERSION_NAME}" "${range}" > release-notes.md
           cat release-notes.md
 
       - name: Create tag and GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSION_NAME: ${{ needs.detect-release.outputs.version-name }}
-          APK_FILE: akinorev-app-v${{ needs.detect-release.outputs.version-name }}.apk
+          VERSION_NAME: ${{ needs.build-release.outputs.version-name }}
+          APK_FILE: akinorev-app-v${{ needs.build-release.outputs.version-name }}.apk
         run: |
           set -euo pipefail
           tag="v${VERSION_NAME}"
           gh release create "$tag" \
             --target "$GITHUB_SHA" \
-            --title "Akinorev ${tag}" \
+            --title "${tag}" \
             --notes-file release-notes.md \
             "${APK_FILE}"

@@ -13,9 +13,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,17 +30,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.text.AnnotatedString
@@ -54,11 +64,12 @@ import ru.fet1sov.akinorev.ui.components.AvatarImage
 import ru.fet1sov.akinorev.ui.components.RemoteImageLoader
 import ru.fet1sov.akinorev.ui.components.resolveMediaUrl
 import ru.fet1sov.akinorev.ui.format.EmojiMarkerRegex
+import kotlinx.coroutines.delay
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-private const val EmojiPlaceholder = "\uFFFC"
 private val EmojiMaxSize = 18.dp
 
 private data class EmojiMark(
@@ -94,6 +105,10 @@ internal fun EmojiInputField(
     horizontalPadding: Dp = 13.dp,
     verticalPadding: Dp = 11.dp,
     enabled: Boolean = true,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    spellCheckEnabled: Boolean = true,
+    spellCheckErrorColor: Color = Color(0xFFEF4444),
     onTextChange: (String) -> Unit,
 ) {
     val density = LocalDensity.current
@@ -118,6 +133,40 @@ internal fun EmojiInputField(
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     var layoutText by remember { mutableStateOf("") }
     val scroll = rememberScrollState()
+    val context = LocalContext.current
+    val spellCheckController = remember { SpellCheckController(context) }
+    val locale = Locale.getDefault()
+    var dismissedSpellKey by remember { mutableStateOf<String?>(null) }
+
+    fun applyFieldValue(updated: TextFieldValue) {
+        val edited = remapMarks(fieldValue.text, updated.text, marks)
+        val raw = rawFromDisplay(updated.text, edited)
+        val canonical = displayFromRaw(raw, emojiUrls.keys)
+        if (canonical.display == updated.text) {
+            fieldValue = withEmojiSpans(
+                display = updated.text,
+                marks = edited,
+                letterSpacing = emojiSpacing,
+                selection = updated.selection,
+                composition = updated.composition,
+            )
+            marks = edited
+        } else {
+            val rawStart = rawIndexForDisplay(updated.text, edited, updated.selection.start)
+            val rawEnd = rawIndexForDisplay(updated.text, edited, updated.selection.end)
+            val start = displayIndexForRaw(rawStart, canonical.rawSpans)
+            val end = displayIndexForRaw(rawEnd, canonical.rawSpans)
+            fieldValue = withEmojiSpans(
+                display = canonical.display,
+                marks = canonical.marks,
+                letterSpacing = emojiSpacing,
+                selection = TextRange(start, end),
+            )
+            marks = canonical.marks
+        }
+        lastRaw = raw
+        onTextChange(raw)
+    }
 
     LaunchedEffect(text, emojiUrls) {
         if (text != lastRaw) {
@@ -132,6 +181,50 @@ internal fun EmojiInputField(
                 marks = canonical.marks
             }
         }
+    }
+
+    val displayText = fieldValue.text
+    DisposableEffect(spellCheckController) {
+        onDispose { spellCheckController.close() }
+    }
+    LaunchedEffect(displayText, spellCheckEnabled, enabled, locale) {
+        spellCheckController.onTextChanged(displayText)
+        if (spellCheckEnabled && enabled && displayText.isNotBlank()) {
+            delay(SpellCheckDebounceMillis)
+            spellCheckController.request(displayText, locale)
+        } else {
+            spellCheckController.clear()
+        }
+    }
+    val spellErrors = if (spellCheckController.currentText == displayText) {
+        spellCheckController.errors
+    } else {
+        emptyList()
+    }
+    val selection = fieldValue.selection
+    val activeSpellError = remember(spellErrors, selection, displayText) {
+        if (spellCheckEnabled && enabled && selection.collapsed) {
+            spellErrors.firstOrNull { error ->
+                error.suggestions.isNotEmpty() &&
+                    selection.start >= error.start &&
+                    selection.start < error.end
+            }
+        } else {
+            null
+        }
+    }
+    val activeSpellKey = activeSpellError?.let { "${displayText.length}:${it.start}:${it.end}" }
+    LaunchedEffect(selection, displayText) {
+        dismissedSpellKey = null
+    }
+
+    fun applySpellSuggestion(error: SpellCheckError, suggestion: String) {
+        val current = fieldValue.text
+        if (error.start < 0 || error.end > current.length || error.start >= error.end) return
+        val updatedText = current.replaceRange(error.start, error.end, suggestion)
+        val cursor = (error.start + suggestion.length).coerceIn(0, updatedText.length)
+        dismissedSpellKey = null
+        applyFieldValue(TextFieldValue(updatedText, TextRange(cursor)))
     }
 
     val names = remember(marks) { marks.map { it.name }.toSet() }
@@ -190,43 +283,25 @@ internal fun EmojiInputField(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
+                SpellCheckOverlay(
+                    errors = spellErrors,
+                    layout = layout,
+                    layoutText = layoutText,
+                    displayText = displayText,
+                    color = spellCheckErrorColor,
+                    modifier = Modifier.matchParentSize(),
+                )
                 BasicTextField(
                     value = fieldValue,
-                    onValueChange = { updated ->
-                        val edited = remapMarks(fieldValue.text, updated.text, marks)
-                        val raw = rawFromDisplay(updated.text, edited)
-                        val canonical = displayFromRaw(raw, emojiUrls.keys)
-                        if (canonical.display == updated.text) {
-                            fieldValue = withEmojiSpans(
-                                display = updated.text,
-                                marks = edited,
-                                letterSpacing = emojiSpacing,
-                                selection = updated.selection,
-                                composition = updated.composition,
-                            )
-                            marks = edited
-                        } else {
-                            val rawStart = rawIndexForDisplay(updated.text, edited, updated.selection.start)
-                            val rawEnd = rawIndexForDisplay(updated.text, edited, updated.selection.end)
-                            val start = displayIndexForRaw(rawStart, canonical.rawSpans)
-                            val end = displayIndexForRaw(rawEnd, canonical.rawSpans)
-                            fieldValue = withEmojiSpans(
-                                display = canonical.display,
-                                marks = canonical.marks,
-                                letterSpacing = emojiSpacing,
-                                selection = TextRange(start, end),
-                            )
-                            marks = canonical.marks
-                        }
-                        lastRaw = raw
-                        onTextChange(raw)
-                    },
+                    onValueChange = { updated -> applyFieldValue(updated) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(focusRequester),
                     enabled = enabled,
                     textStyle = textStyle,
                     cursorBrush = SolidColor(cursorColor),
+                    keyboardOptions = keyboardOptions,
+                    keyboardActions = keyboardActions,
                     maxLines = Int.MAX_VALUE,
                     onTextLayout = { result ->
                         layout = result
@@ -238,12 +313,90 @@ internal fun EmojiInputField(
                     images = images,
                     layout = layout,
                     layoutText = layoutText,
-                    displayText = fieldValue.text,
+                    displayText = displayText,
                     modifier = Modifier.matchParentSize(),
                 )
             }
         }
+        val currentSpellError = activeSpellError
+        if (currentSpellError != null && activeSpellKey != dismissedSpellKey) {
+            DropdownMenu(
+                expanded = true,
+                onDismissRequest = { dismissedSpellKey = activeSpellKey },
+            ) {
+                currentSpellError.suggestions.forEach { suggestion ->
+                    DropdownMenuItem(
+                        text = { Text(text = suggestion, color = textStyle.color) },
+                        onClick = {
+                            dismissedSpellKey = activeSpellKey
+                            applySpellSuggestion(currentSpellError, suggestion)
+                        },
+                    )
+                }
+            }
+        }
     }
+}
+
+@Composable
+private fun SpellCheckOverlay(
+    errors: List<SpellCheckError>,
+    layout: TextLayoutResult?,
+    layoutText: String,
+    displayText: String,
+    color: Color,
+    modifier: Modifier,
+) {
+    if (errors.isEmpty() || layout == null || layoutText != displayText) return
+    Canvas(modifier = modifier) {
+        val textLength = layout.layoutInput.text.length
+        errors.forEach { error ->
+            val start = error.start.coerceIn(0, textLength)
+            val end = error.end.coerceIn(start, textLength)
+            if (end <= start) return@forEach
+            val startLine = layout.getLineForOffset(start)
+            val endLine = layout.getLineForOffset(end - 1)
+            for (line in startLine..endLine) {
+                val lineStart = layout.getLineStart(line)
+                val lineEnd = layout.getLineEnd(line, visibleEnd = false)
+                val segmentStart = max(start, lineStart)
+                val segmentEnd = min(end, lineEnd)
+                if (segmentEnd <= segmentStart) continue
+                val startBox = layout.getBoundingBox(segmentStart)
+                val endBox = layout.getBoundingBox(segmentEnd - 1)
+                val left = min(startBox.left, endBox.left)
+                val right = max(startBox.right, endBox.right)
+                if (right <= left) continue
+                val baseline = layout.getLineBaseline(line)
+                val lineBottom = layout.getLineBottom(line)
+                val y = min(baseline + 2.5.dp.toPx(), lineBottom - 0.5.dp.toPx())
+                drawSpellUnderline(left = left, right = right, y = y, color = color)
+            }
+        }
+    }
+}
+
+private fun DrawScope.drawSpellUnderline(left: Float, right: Float, y: Float, color: Color) {
+    val step = 2.dp.toPx().coerceAtLeast(1f)
+    val amplitude = 1.1.dp.toPx()
+    val path = Path()
+    path.moveTo(left, y)
+    var x = left
+    var up = true
+    while (x < right) {
+        x = min(x + step, right)
+        path.lineTo(x, if (up) y - amplitude else y + amplitude)
+        up = !up
+    }
+    drawPath(
+        path = path,
+        color = color,
+        style = Stroke(
+            width = 1.dp.toPx(),
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round,
+        ),
+    )
 }
 
 @Composable

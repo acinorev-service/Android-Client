@@ -761,6 +761,7 @@ fun ChatScreen(
                 onRecordingStarted = chatViewModel::notifyRecordingStarted,
                 onRecordingStopped = chatViewModel::notifyRecordingStopped,
                 onVoiceRecorded = chatViewModel::sendVoice,
+                onEditLast = chatViewModel::editLastOwnMessage,
             )
         }
     }

@@ -528,6 +528,22 @@ class ChatViewModel(
         restoreDraft()
     }
 
+    fun editLastOwnMessage() {
+        val composer = mutableUiState.value.composer
+        if (composer.isBlocked) return
+        if (composer.editingMessageId != null || composer.quote != null || composer.text.isNotBlank()) return
+        if (pendingAttachments.value.isNotEmpty()) return
+        val myId = session.currentUserId
+        val message = currentMessages().lastOrNull { candidate ->
+            candidate.senderId == myId &&
+                candidate.delivery == MessageDelivery.Sent &&
+                candidate.scheduledAtMillis == null &&
+                candidate.serviceEvent == null &&
+                stripGameInviteMarkers(stripImageMarkers(candidate.text)).isNotBlank()
+        } ?: return
+        startEdit(message.id)
+    }
+
     fun startQuote(messageId: String, selection: String) {
         val message = currentMessages().firstOrNull { it.id == messageId } ?: return
         val conversation = currentConversation()

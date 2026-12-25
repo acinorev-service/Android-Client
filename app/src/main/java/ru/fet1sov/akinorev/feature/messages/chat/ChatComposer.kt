@@ -43,6 +43,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -64,6 +66,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -72,6 +82,9 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -121,6 +134,7 @@ fun ChatComposer(
     onRecordingStarted: () -> Unit,
     onRecordingStopped: () -> Unit,
     onVoiceRecorded: (ByteArray, String, Long) -> Unit,
+    onEditLast: (() -> Unit)? = null,
 ) {
     val filePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments(),
@@ -324,6 +338,8 @@ fun ChatComposer(
         val currentOnVoiceRecorded by rememberUpdatedState(onVoiceRecorded)
         val currentOnRecordingStopped by rememberUpdatedState(onRecordingStopped)
         val currentOnScheduled by rememberUpdatedState(onRequestSchedule)
+        val currentOnSend by rememberUpdatedState(onSend)
+        val currentOnEditLast by rememberUpdatedState(onEditLast)
 
         fun finishRecording(cancel: Boolean) {
             if (!recording) return
@@ -431,6 +447,70 @@ fun ChatComposer(
             else if (scheduleMode) hasContent && !state.isSending
             else state.canSend && !state.isSending
         }
+        val canEditLast = primaryAction == PrimaryAction.Voice &&
+            !isEditing &&
+            state.quote == null &&
+            state.attachments.isEmpty() &&
+            !scheduleMode &&
+            currentOnEditLast != null
+        val keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.Sentences,
+            autoCorrectEnabled = true,
+            keyboardType = KeyboardType.Text,
+            imeAction = ImeAction.Send,
+        )
+        val keyboardActions = KeyboardActions(
+            onSend = {
+                if (primaryEnabled && primaryAction == PrimaryAction.Send) {
+                    if (scheduleMode) currentOnScheduled() else currentOnSend()
+                }
+            },
+        )
+        val composerKeyModifier = Modifier.onPreviewKeyEvent { event ->
+            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            when (event.key) {
+                Key.Enter, Key.NumPadEnter -> {
+                    if (event.isShiftPressed) {
+                        false
+                    } else {
+                        if (primaryEnabled && primaryAction == PrimaryAction.Send) {
+                            if (scheduleMode) currentOnScheduled() else currentOnSend()
+                        }
+                        true
+                    }
+                }
+
+                Key.Escape -> when {
+                    isEditing -> {
+                        onCancelEdit()
+                        true
+                    }
+
+                    state.quote != null -> {
+                        onCancelQuote()
+                        true
+                    }
+
+                    else -> false
+                }
+
+                Key.DirectionUp -> {
+                    if (
+                        !event.isShiftPressed &&
+                        !event.isCtrlPressed &&
+                        !event.isAltPressed &&
+                        canEditLast
+                    ) {
+                        currentOnEditLast?.invoke()
+                        true
+                    } else {
+                        false
+                    }
+                }
+
+                else -> false
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (!recording) {
                 Column(
@@ -499,8 +579,12 @@ fun ChatComposer(
                         isEditing -> stringResource(R.string.messages_edit_placeholder)
                         else -> stringResource(R.string.messages_placeholder)
                     },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .then(composerKeyModifier),
                     minHeight = if (isEditing) ComposerButtonSize else ComposerButtonSize * 2 + ComposerButtonGap,
+                    keyboardOptions = keyboardOptions,
+                    keyboardActions = keyboardActions,
                     onTextChange = onTextChange,
                 )
             }

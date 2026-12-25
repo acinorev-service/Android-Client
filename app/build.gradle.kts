@@ -137,6 +137,7 @@ dependencies {
     implementation(libs.paho.mqtt)
     implementation(libs.firebase.messaging)
     implementation(libs.play.services.base)
+    implementation(libs.androidx.webkit)
     implementation(libs.kotlinx.serialization.core)
     implementation(libs.kotlinx.serialization.json)
     implementation(platform(libs.okhttp.bom))

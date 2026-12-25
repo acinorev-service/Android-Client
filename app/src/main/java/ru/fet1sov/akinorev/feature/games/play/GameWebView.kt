@@ -5,11 +5,17 @@ import android.app.Dialog
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.hardware.display.DisplayManager
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.util.DisplayMetrics
 import android.util.Log
+import android.view.Surface
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -19,6 +25,7 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +37,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.webkit.WebViewCompat
 import ru.fet1sov.akinorev.BuildConfig
 import java.io.ByteArrayInputStream
 
@@ -43,6 +51,28 @@ fun GameWebView(
     onError: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    var orientation by remember(context) { mutableStateOf(readDeviceOrientation(context)) }
+
+    DisposableEffect(context) {
+        val displayManager = context.getSystemService(DisplayManager::class.java)
+        val targetDisplayId = runCatching { context.display?.displayId }.getOrNull()
+        val listener = object : DisplayManager.DisplayListener {
+            override fun onDisplayAdded(displayId: Int) = Unit
+            override fun onDisplayRemoved(displayId: Int) = Unit
+            override fun onDisplayChanged(displayId: Int) {
+                if (targetDisplayId == null || displayId == targetDisplayId) {
+                    orientation = readDeviceOrientation(context)
+                }
+            }
+        }
+        displayManager?.registerDisplayListener(listener, Handler(Looper.getMainLooper()))
+        orientation = readDeviceOrientation(context)
+        onDispose {
+            displayManager?.unregisterDisplayListener(listener)
+        }
+    }
+
+    val orientationBridge = remember(context) { OrientationBridge(orientation) }
     val callbacks = rememberUpdatedState(WebViewCallbacks(onPageStarted, onPageFinished, onError))
     val fullscreenHost = remember(context) { FullscreenHost(context) }
     val lastLoadedUrl = remember { arrayOf("") }
@@ -52,7 +82,13 @@ fun GameWebView(
             context = context,
             callbacks = { callbacks.value },
             fullscreenHost = fullscreenHost,
+            orientationBridge = orientationBridge,
         )
+    }
+
+    LaunchedEffect(webView, orientation) {
+        orientationBridge.value = orientation
+        webView.evaluateJavascript(OrientationRefreshScript, null)
     }
 
     AndroidView(
@@ -86,17 +122,25 @@ private fun buildGameWebView(
     context: Context,
     callbacks: () -> WebViewCallbacks,
     fullscreenHost: FullscreenHost,
+    orientationBridge: OrientationBridge,
 ): WebView {
     val webView = WebView(context)
     val cookieManager = CookieManager.getInstance().apply { setAcceptCookie(true) }
     cookieManager.setAcceptThirdPartyCookies(webView, true)
 
     return webView.apply {
+    layoutParams = ViewGroup.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.MATCH_PARENT,
+    )
     setBackgroundColor(Color.BLACK)
-    setLayerType(View.LAYER_TYPE_HARDWARE, null)
     isLongClickable = false
     setOnLongClickListener { true }
     setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
+    addJavascriptInterface(orientationBridge, OrientationBridgeName)
+    runCatching {
+        WebViewCompat.addDocumentStartJavaScript(this, OrientationScript, setOf("*"))
+    }
 
     settings.apply {
         javaScriptEnabled = true
@@ -146,6 +190,7 @@ private fun buildGameWebView(
         override fun onPageFinished(view: WebView, url: String) {
             if (url != AboutBlank) {
                 Log.d(LogTag, "page finished: $url")
+                view.evaluateJavascript(OrientationRefreshScript, null)
                 callbacks().onPageFinished()
             }
             super.onPageFinished(view, url)
@@ -331,6 +376,94 @@ private class FullscreenHost(private val context: Context) {
         dialog = null
     }
 }
+
+private data class DeviceOrientation(
+    val isLandscape: Boolean,
+    val angle: Int,
+) {
+    val name: String = if (isLandscape) "landscape" else "portrait"
+}
+
+private class OrientationBridge(initial: DeviceOrientation) {
+    @Volatile
+    var value: DeviceOrientation = initial
+
+    @JavascriptInterface
+    fun orientation(): String = value.name
+
+    @JavascriptInterface
+    fun angle(): Int = value.angle
+}
+
+private fun readDeviceOrientation(context: Context): DeviceOrientation {
+    val display = runCatching { context.display }.getOrNull() ?: return DeviceOrientation(false, 0)
+    val metrics = DisplayMetrics()
+    @Suppress("DEPRECATION")
+    display.getRealMetrics(metrics)
+    return DeviceOrientation(
+        isLandscape = metrics.widthPixels > metrics.heightPixels,
+        angle = rotationAngle(display.rotation),
+    )
+}
+
+private fun rotationAngle(rotation: Int): Int = when (rotation) {
+    Surface.ROTATION_90 -> 90
+    Surface.ROTATION_180 -> 180
+    Surface.ROTATION_270 -> 270
+    else -> 0
+}
+
+private const val OrientationBridgeName = "__MTNativeOrientation"
+private const val OrientationRefreshScript =
+    "window.__MTRefreshOrientation && window.__MTRefreshOrientation();"
+private const val OrientationScript = """(function(){
+  function publish(){
+    var bridge = window.__MTNativeOrientation;
+    var name = 'portrait';
+    var angle = 0;
+    try {
+      if (bridge) {
+        name = String(bridge.orientation());
+        angle = Number(bridge.angle()) || 0;
+      }
+    } catch (e) {}
+    if (name !== 'landscape') name = 'portrait';
+    var landscape = name === 'landscape';
+    var detail = {
+      type: name,
+      orientation: name,
+      portrait: !landscape,
+      landscape: landscape,
+      angle: angle
+    };
+    window.__MT_ORIENTATION__ = name;
+    window.__MT_ORIENTATION_ANGLE__ = angle;
+    window.__MT_IS_LANDSCAPE__ = landscape;
+    window.__MT_IS_PORTRAIT__ = !landscape;
+    window.__MT = window.__MT || {};
+    window.__MT.orientation = {
+      current: function(){ return name; },
+      type: function(){ return name; },
+      angle: function(){ return angle; },
+      isPortrait: function(){ return !landscape; },
+      isLandscape: function(){ return landscape; }
+    };
+    try {
+      var root = document.documentElement;
+      if (root) {
+        root.setAttribute('data-mt-orientation', name);
+        root.classList.toggle('mt-orientation-landscape', landscape);
+        root.classList.toggle('mt-orientation-portrait', !landscape);
+      }
+      window.dispatchEvent(new CustomEvent('mt:orientation', { detail: detail }));
+    } catch (e) {}
+  }
+  window.__MTRefreshOrientation = publish;
+  publish();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', publish, { once: true });
+  }
+})();"""
 
 private const val AboutBlank = "about:blank"
 private const val BootSuffix = "/__acinorev/boot.html"

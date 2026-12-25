@@ -9,6 +9,7 @@ val LightPrimaryLight = Color(0xFF1A1A1A)
 val LightSecondaryPrimary = Color(0xFFFFFFFF)
 val LightSecondaryLight = Color(0xFFB3B3B3)
 val LightSecondaryDark = Color(0xFFECECEC)
+val LightSubtleSurface = Color(0xFFDCDCDC)
 
 val DarkPrimaryPrimary = Color(0xFFFFFFFF)
 val DarkPrimaryDark = Color(0xFFE7E7E7)

@@ -16,6 +16,7 @@ import ru.fet1sov.akinorev.ui.theme.LightPrimaryPrimary
 import ru.fet1sov.akinorev.ui.theme.LightSecondaryDark
 import ru.fet1sov.akinorev.ui.theme.LightSecondaryLight
 import ru.fet1sov.akinorev.ui.theme.LightSecondaryPrimary
+import ru.fet1sov.akinorev.ui.theme.LightSubtleSurface
 
 @Immutable
 data class NavigationPalette(
@@ -60,6 +61,7 @@ val LightNavigationPalette = NavigationPalette(
     textMuted = LightPrimaryDark,
     badge = LightPrimaryPrimary,
     badgeText = LightSecondaryPrimary,
+    subtleSurface = LightSubtleSurface,
 )
 
 val LocalNavigationPalette = staticCompositionLocalOf { LightNavigationPalette }

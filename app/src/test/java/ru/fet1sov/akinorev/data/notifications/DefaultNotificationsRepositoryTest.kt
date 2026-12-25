@@ -111,6 +111,58 @@ class DefaultNotificationsRepositoryTest {
     }
 
     @Test
+    fun fetchPage_mapsCommentIdAndNewTypes() = runTest {
+        api.onGetNotifications = { _, _ ->
+            ApiFixtures.success(
+                ApiFixtures.notificationList(
+                    items = listOf(
+                        ApiFixtures.notification(
+                            id = "n-1",
+                            type = "like",
+                            postId = "post-1",
+                            commentId = "comment-1",
+                        ),
+                        ApiFixtures.notification(
+                            id = "n-2",
+                            type = "comment",
+                            postId = "post-1",
+                            commentId = "comment-2",
+                        ),
+                        ApiFixtures.notification(
+                            id = "n-3",
+                            type = "reply",
+                            postId = "post-1",
+                            commentId = "comment-3",
+                        ),
+                        ApiFixtures.notification(
+                            id = "n-4",
+                            type = "mention",
+                            postId = "post-1",
+                        ),
+                    ),
+                ),
+            )
+        }
+
+        val page = (repository.fetchPage(limit = 25, offset = 0) as AuthResult.Success).value
+
+        assertEquals(
+            listOf(
+                NotificationType.Like,
+                NotificationType.Comment,
+                NotificationType.Reply,
+                NotificationType.Mention,
+            ),
+            page.items.map { it.type },
+        )
+        assertEquals("comment-1", page.items[0].commentId)
+        assertEquals("post-1", page.items[0].postId)
+        assertEquals("comment-2", page.items[1].commentId)
+        assertEquals("comment-3", page.items[2].commentId)
+        assertNull(page.items[3].commentId)
+    }
+
+    @Test
     fun fetchPage_mapsServerError() = runTest {
         api.onGetNotifications = { _, _ -> ApiFixtures.error(500, "server_error") }
 

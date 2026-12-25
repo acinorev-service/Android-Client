@@ -73,6 +73,8 @@ fun PostCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    initialCommentsOpen: Boolean = false,
+    focusCommentId: String? = null,
 ) {
     val palette = navigationPalette()
     val context = LocalContext.current
@@ -83,7 +85,7 @@ fun PostCard(
     val repostCaption = localizedPostText(post.repostContent, language)
     val originalAuthor = post.repostOf?.author
     val headerAuthor = if (isRepost) (originalAuthor ?: post.author) else post.author
-    var commentsOpen by rememberSaveable(post.id) { mutableStateOf(false) }
+    var commentsOpen by rememberSaveable(post.id) { mutableStateOf(initialCommentsOpen) }
     var pendingExternalLink by rememberSaveable { mutableStateOf<String?>(null) }
 
     Column(
@@ -228,6 +230,7 @@ fun PostCard(
                     onOpenProfile = onOpenProfile,
                     onOpenLink = openLink,
                     onClose = { commentsOpen = false },
+                    focusCommentId = focusCommentId,
                 )
             }
         }

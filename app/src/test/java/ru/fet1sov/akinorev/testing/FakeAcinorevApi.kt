@@ -178,6 +178,7 @@ class FakeAcinorevApi : AcinorevApi {
     var onDeleteEmoji: suspend (String) -> Response<ApiEnvelope<EmojiDeletedDto>> = { error(404) }
     var onGetPosts: suspend (String, Int, Int) -> Response<ApiEnvelope<PostsPayloadDto>> =
         { _, _, _ -> error(404) }
+    var onGetPost: suspend (String) -> Response<ApiEnvelope<PostPayloadDto>> = { error(404) }
     var onGetCommunityFeed: suspend (Int, Int, String, String?) -> Response<ApiEnvelope<PostsPayloadDto>> =
         { _, _, _, _ -> error(404) }
     var onCreatePost: suspend (String, CreatePostRequest) -> Response<ApiEnvelope<PostPayloadDto>> =
@@ -390,6 +391,8 @@ class FakeAcinorevApi : AcinorevApi {
         limit: Int,
         offset: Int,
     ): Response<ApiEnvelope<PostsPayloadDto>> = onGetPosts(username, limit, offset)
+
+    override suspend fun getPost(id: String): Response<ApiEnvelope<PostPayloadDto>> = onGetPost(id)
 
     override suspend fun getCommunityFeed(
         limit: Int,
@@ -726,6 +729,8 @@ object ApiFixtures {
         actor: NotificationActorDto? = NotificationActorDto(id = user.id, username = user.username),
         read: Boolean = false,
         createdAt: String = "2026-11-14T10:00:00Z",
+        postId: String? = null,
+        commentId: String? = null,
         title: Map<String, String>? = null,
         body: Map<String, String>? = null,
     ): NotificationDto = NotificationDto(
@@ -733,6 +738,8 @@ object ApiFixtures {
         type = type,
         actorId = actor?.id.orEmpty(),
         actor = actor,
+        postId = postId,
+        commentId = commentId,
         read = read,
         createdAt = createdAt,
         title = title,

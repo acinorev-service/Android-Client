@@ -200,6 +200,12 @@
     <string name="notifications_blocked_you">blocked you</string>
     <string name="notifications_new_post">published a new post</string>
     <string name="notifications_liked_post">liked your post</string>
+    <string name="notifications_liked_comment">liked your comment</string>
+    <string name="notifications_commented_post">commented on your post</string>
+    <string name="notifications_replied_comment">replied to your comment</string>
+    <string name="notifications_mentioned_in_post">mentioned you in a post</string>
+    <string name="notifications_mentioned_in_comment">mentioned you in a comment</string>
+    <string name="post_detail_title">Post</string>
     <string name="notifications_channel_name">Notifications</string>
     <string name="notifications_channel_description">New followers, posts, likes and announcements</string>
     <string name="push_connection_channel_name">Push notifications</string>

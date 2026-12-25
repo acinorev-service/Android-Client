@@ -20,6 +20,7 @@ data class NotificationDto(
     @SerialName("actor_id") val actorId: String = "",
     val actor: NotificationActorDto? = null,
     @SerialName("post_id") val postId: String? = null,
+    @SerialName("comment_id") val commentId: String? = null,
     val title: Map<String, String>? = null,
     val body: Map<String, String>? = null,
     val read: Boolean = false,

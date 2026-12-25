@@ -200,6 +200,12 @@
     <string name="notifications_blocked_you">заблокировал вас</string>
     <string name="notifications_new_post">опубликовал новый пост</string>
     <string name="notifications_liked_post">поставил лайк на ваш пост</string>
+    <string name="notifications_liked_comment">поставил лайк на ваш комментарий</string>
+    <string name="notifications_commented_post">оставил комментарий к вашему посту</string>
+    <string name="notifications_replied_comment">ответил на ваш комментарий</string>
+    <string name="notifications_mentioned_in_post">упомянул вас в посте</string>
+    <string name="notifications_mentioned_in_comment">упомянул вас в комментарии</string>
+    <string name="post_detail_title">Публикация</string>
     <string name="notifications_channel_name">Уведомления</string>
     <string name="notifications_channel_description">Новые подписчики, посты, лайки и объявления</string>
     <string name="push_connection_channel_name">Push-уведомления</string>

@@ -36,6 +36,8 @@ interface CommunityRepository {
 
     suspend fun fetchPosts(username: String, limit: Int, offset: Int): AuthResult<PostsPage>
 
+    suspend fun fetchPost(postId: String): AuthResult<CommunityPost>
+
     suspend fun fetchFeed(
         mode: CommunityFeedMode,
         limit: Int,

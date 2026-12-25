@@ -107,3 +107,12 @@ data class ChatDestination(
     val path: String
         get() = "/messages/$conversationId"
 }
+
+@Serializable
+data class PostDestination(
+    val postId: String,
+    val commentId: String? = null,
+) {
+    val path: String
+        get() = "/post/$postId"
+}

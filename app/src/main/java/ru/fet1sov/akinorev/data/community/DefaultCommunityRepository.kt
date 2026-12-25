@@ -69,6 +69,20 @@ class DefaultCommunityRepository(
             is AuthResult.Failure -> result
         }
 
+    override suspend fun fetchPost(postId: String): AuthResult<CommunityPost> =
+        when (val result = client.execute { api.getPost(postId) }) {
+            is AuthResult.Success -> {
+                val post = result.value.post?.toDomain()
+                if (post == null) {
+                    AuthResult.Failure(AuthError.Unexpected)
+                } else {
+                    AuthResult.Success(post)
+                }
+            }
+
+            is AuthResult.Failure -> result
+        }
+
     override suspend fun fetchFeed(
         mode: CommunityFeedMode,
         limit: Int,

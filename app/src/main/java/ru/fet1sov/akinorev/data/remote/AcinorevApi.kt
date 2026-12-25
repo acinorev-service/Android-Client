@@ -156,6 +156,11 @@ interface AcinorevApi {
         @Query("offset") offset: Int,
     ): Response<ApiEnvelope<PostsPayloadDto>>
 
+    @GET("posts/{id}")
+    suspend fun getPost(
+        @Path("id") id: String,
+    ): Response<ApiEnvelope<PostPayloadDto>>
+
     @GET("community/posts")
     suspend fun getCommunityFeed(
         @Query("limit") limit: Int,

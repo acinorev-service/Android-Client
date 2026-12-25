@@ -56,6 +56,7 @@ internal fun NotificationDto.toDomain(): AppNotification? {
         actorId = actorId,
         actor = actor?.toDomain(),
         postId = postId?.takeIf { it.isNotBlank() },
+        commentId = commentId?.takeIf { it.isNotBlank() },
         title = title.orEmpty(),
         body = body.orEmpty(),
         isRead = read,

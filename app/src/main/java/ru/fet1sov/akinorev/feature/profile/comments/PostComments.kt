@@ -1,7 +1,13 @@
 package ru.fet1sov.akinorev.feature.profile.comments
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +35,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -71,6 +78,7 @@ fun PostComments(
     modifier: Modifier = Modifier,
     onOpenProfile: (String) -> Unit = {},
     onOpenLink: (String) -> Unit = {},
+    focusCommentId: String? = null,
     viewModel: PostCommentsViewModel = viewModel(
         key = "comments-$postId",
         factory = PostCommentsViewModel.factory(username, postId),
@@ -121,6 +129,21 @@ fun PostComments(
     LaunchedEffect(state.total, state.isLoading, state.loadError) {
         if (!state.isLoading && state.loadError == null) {
             onCountChanged(state.total)
+        }
+    }
+
+    LaunchedEffect(
+        focusCommentId,
+        state.isLoading,
+        state.isLoadingMore,
+        state.hasMore,
+        state.loadMoreError,
+        state.comments,
+    ) {
+        if (focusCommentId == null || state.isLoading || state.isLoadingMore) return@LaunchedEffect
+        if (state.comments.any { it.containsComment(focusCommentId) }) return@LaunchedEffect
+        if (state.hasMore && state.loadMoreError == null) {
+            viewModel.loadMore()
         }
     }
 
@@ -211,6 +234,7 @@ fun PostComments(
                         onLike = viewModel::toggleLike,
                         onDeleteRequest = { deleteTarget = it },
                         onOpenEmoji = { emojiTargetId = it },
+                        focusCommentId = focusCommentId,
                     )
                 }
             }
@@ -409,15 +433,61 @@ private fun CommentNode(
     onLike: (String) -> Unit,
     onDeleteRequest: (PostComment) -> Unit,
     onOpenEmoji: (String) -> Unit,
+    focusCommentId: String? = null,
+    modifier: Modifier = Modifier,
 ) {
     val palette = navigationPalette()
     var visibleReplies by rememberSaveable(comment.id) { mutableIntStateOf(RepliesPageSize) }
     val isEditing = editingId == comment.id
     val isUpdating = updatingCommentId == comment.id
+    val isFocused = focusCommentId == comment.id
     val authorUsername = comment.author?.username.orEmpty()
 
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.Top) {
+    LaunchedEffect(focusCommentId, comment.children) {
+        if (focusCommentId == null) return@LaunchedEffect
+        val targetIndex = comment.children.indexOfFirst { it.containsComment(focusCommentId) }
+        if (targetIndex >= 0 && targetIndex >= visibleReplies) {
+            visibleReplies = targetIndex + 1
+        }
+    }
+
+    val focusRequester = remember(comment.id) { BringIntoViewRequester() }
+    val highlightAlpha = remember(comment.id) { Animatable(0f) }
+    LaunchedEffect(isFocused) {
+        if (isFocused) {
+            withFrameNanos { }
+            runCatching { focusRequester.bringIntoView() }
+            highlightAlpha.snapTo(FocusHighlightAlpha)
+            highlightAlpha.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(
+                    durationMillis = FocusHighlightDurationMillis,
+                    easing = LinearEasing,
+                ),
+            )
+        }
+    }
+
+    Column(
+        modifier = modifier.then(
+            if (isFocused) Modifier.bringIntoViewRequester(focusRequester) else Modifier,
+        ),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(
+            modifier = if (isFocused) {
+                Modifier
+                    .border(
+                        width = 2.dp,
+                        color = FocusHighlightColor.copy(alpha = highlightAlpha.value),
+                        shape = RoundedCornerShape(10.dp),
+                    )
+                    .padding(5.dp)
+            } else {
+                Modifier
+            },
+            verticalAlignment = Alignment.Top,
+        ) {
             UserAvatar(
                 avatar = comment.author?.avatarPath.orEmpty(),
                 userId = comment.author?.id.orEmpty(),
@@ -647,6 +717,7 @@ private fun CommentNode(
                         onLike = onLike,
                         onDeleteRequest = onDeleteRequest,
                         onOpenEmoji = onOpenEmoji,
+                        focusCommentId = focusCommentId,
                     )
                 }
 
@@ -680,6 +751,9 @@ private fun CommentAction(
     )
 }
 
+private fun PostComment.containsComment(commentId: String): Boolean =
+    id == commentId || children.any { it.containsComment(commentId) }
+
 internal fun addCommentImages(
     current: List<ComposerImageUi>,
     uris: List<String>,
@@ -700,5 +774,8 @@ internal fun appendEmojiMarker(text: String, name: String, limit: Int): String {
 
 private const val RepliesPageSize = 2
 internal const val CommentMaxLength = 2000
+private const val FocusHighlightAlpha = 0.45f
+private const val FocusHighlightDurationMillis = 1600
+private val FocusHighlightColor = Color(0xFF0EA800)
 private val LikeColor = Color(0xFFEF4444)
 private val ErrorColor = Color(0xFFE5484D)

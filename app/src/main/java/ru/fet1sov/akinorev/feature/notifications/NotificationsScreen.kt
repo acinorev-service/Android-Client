@@ -56,6 +56,7 @@ import java.util.Locale
 @Composable
 fun NotificationsScreen(
     onOpenProfile: (String) -> Unit,
+    onOpenPost: (String, String?) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
     viewModel: NotificationsViewModel = viewModel(factory = NotificationsViewModel.Factory),
 ) {
@@ -116,6 +117,7 @@ fun NotificationsScreen(
                     item = item,
                     palette = palette,
                     onOpenProfile = onOpenProfile,
+                    onOpenPost = onOpenPost,
                 )
             }
         }
@@ -180,10 +182,23 @@ private fun NotificationRow(
     item: NotificationUi,
     palette: NavigationPalette,
     onOpenProfile: (String) -> Unit,
+    onOpenPost: (String, String?) -> Unit,
 ) {
     val background = if (item.isRead) palette.bar else palette.textPrimary
     val contentColor = if (item.isRead) palette.textPrimary else palette.bar
     val openProfile = item.actorUsername.takeIf { it.isNotBlank() }
+    val target = item.primaryTarget()
+    val openTarget: (() -> Unit)? = when (target) {
+        is NotificationTarget.Post -> {
+            { onOpenPost(target.postId, target.commentId) }
+        }
+
+        is NotificationTarget.Profile -> {
+            { onOpenProfile(target.username) }
+        }
+
+        NotificationTarget.None -> null
+    }
 
     Row(
         modifier = Modifier
@@ -191,8 +206,8 @@ private fun NotificationRow(
             .clip(RoundedCornerShape(14.dp))
             .background(background)
             .then(
-                if (openProfile != null) {
-                    Modifier.clickable { onOpenProfile(openProfile) }
+                if (openTarget != null) {
+                    Modifier.clickable(onClick = openTarget)
                 } else {
                     Modifier
                 },
@@ -209,6 +224,11 @@ private fun NotificationRow(
                 username = item.actorUsername,
                 size = 48.dp,
                 shape = CircleShape,
+                modifier = if (openProfile != null) {
+                    Modifier.clickable { onOpenProfile(openProfile) }
+                } else {
+                    Modifier
+                },
             )
         }
 
@@ -237,23 +257,31 @@ private fun NotificationRow(
             } else {
                 val actor = item.actor
                 if (actor != null && actor.username.isNotBlank()) {
+                    val actorModifier = if (openProfile != null) {
+                        Modifier.clickable { onOpenProfile(openProfile) }
+                    } else {
+                        Modifier
+                    }
                     if (actor.isSubscribed) {
-                        ProfileName(
-                            username = actor.username,
-                            nameColor = actor.nameColor,
-                            nameAnimation = actor.nameAnimation,
-                            fontSize = 15.sp,
-                        )
+                        Box(modifier = actorModifier) {
+                            ProfileName(
+                                username = actor.username,
+                                nameColor = actor.nameColor,
+                                nameAnimation = actor.nameAnimation,
+                                fontSize = 15.sp,
+                            )
+                        }
                     } else {
                         Text(
                             text = actor.username,
                             color = contentColor,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Black,
+                            modifier = actorModifier,
                         )
                     }
                 }
-                item.type.actionRes?.let { actionRes ->
+                item.actionRes?.let { actionRes ->
                     Text(
                         text = stringResource(actionRes),
                         color = contentColor.copy(alpha = 0.7f),
@@ -365,12 +393,25 @@ private fun notificationTime(millis: Long): String {
     }
 }
 
-private val NotificationType.actionRes: Int?
-    get() = when (this) {
+private val NotificationUi.actionRes: Int?
+    get() = when (type) {
         NotificationType.Follow -> R.string.notifications_followed_you
         NotificationType.Block -> R.string.notifications_blocked_you
         NotificationType.Post -> R.string.notifications_new_post
-        NotificationType.Like -> R.string.notifications_liked_post
+        NotificationType.Like -> if (!commentId.isNullOrBlank()) {
+            R.string.notifications_liked_comment
+        } else {
+            R.string.notifications_liked_post
+        }
+
+        NotificationType.Comment -> R.string.notifications_commented_post
+        NotificationType.Reply -> R.string.notifications_replied_comment
+        NotificationType.Mention -> if (!commentId.isNullOrBlank()) {
+            R.string.notifications_mentioned_in_comment
+        } else {
+            R.string.notifications_mentioned_in_post
+        }
+
         NotificationType.Broadcast -> null
     }
 

@@ -27,6 +27,7 @@ class FakeCommunityRepository : CommunityRepository {
     override val createdPosts: SharedFlow<CommunityPost> = _createdPosts.asSharedFlow()
 
     var profileResult: AuthResult<CommunityProfile> = AuthResult.Success(fakeCommunityProfile())
+    var postResult: AuthResult<CommunityPost> = AuthResult.Failure(AuthError.Unexpected)
     var postsResults: MutableMap<Int, AuthResult<PostsPage>> = mutableMapOf()
     var feedResults: MutableMap<Int, AuthResult<PostsPage>> = mutableMapOf()
     var relationResult: AuthResult<ProfileRelation> = AuthResult.Success(
@@ -86,6 +87,14 @@ class FakeCommunityRepository : CommunityRepository {
     override suspend fun fetchPosts(username: String, limit: Int, offset: Int): AuthResult<PostsPage> {
         postsRequests += limit to offset
         return postsResults[offset] ?: AuthResult.Success(PostsPage(posts = emptyList(), hasMore = false))
+    }
+
+    var postRequests: Int = 0
+        private set
+
+    override suspend fun fetchPost(postId: String): AuthResult<CommunityPost> {
+        postRequests += 1
+        return postResult
     }
 
     override suspend fun fetchFeed(

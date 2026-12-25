@@ -18,6 +18,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import ru.fet1sov.akinorev.feature.community.CommunityScreen
+import ru.fet1sov.akinorev.feature.community.PostDetailScreen
 import ru.fet1sov.akinorev.feature.emojis.EmojiCreateScreen
 import ru.fet1sov.akinorev.feature.emojis.EmojisScreen
 import ru.fet1sov.akinorev.feature.games.GamesScreen
@@ -62,6 +63,7 @@ import ru.fet1sov.akinorev.model.NotificationsDestination
 import ru.fet1sov.akinorev.model.PaymentDestination
 import ru.fet1sov.akinorev.model.PaymentKind
 import ru.fet1sov.akinorev.model.PlayDestination
+import ru.fet1sov.akinorev.model.PostDestination
 import ru.fet1sov.akinorev.model.ProfileDestination
 import ru.fet1sov.akinorev.model.SettingsDestination
 import ru.fet1sov.akinorev.model.WalletDestination
@@ -200,7 +202,27 @@ fun AcinorevNavHost(
             )
         }
         composable<NotificationsDestination> {
-            NotificationsScreen(onOpenProfile = menuActions::openProfile)
+            NotificationsScreen(
+                onOpenProfile = menuActions::openProfile,
+                onOpenPost = { postId, commentId ->
+                    navController.navigate(
+                        PostDestination(postId = postId, commentId = commentId),
+                    )
+                },
+            )
+        }
+        composable<PostDestination> { entry ->
+            val destination = entry.toRoute<PostDestination>()
+            PostDetailScreen(
+                postId = destination.postId,
+                commentId = destination.commentId,
+                onBack = { navController.popBackStack() },
+                onOpenProfile = { username ->
+                    navController.navigate(ProfileDestination(username)) {
+                        launchSingleTop = true
+                    }
+                },
+            )
         }
         composable<CommunityDestination> {
             CommunityScreen(onOpenProfile = menuActions::openProfile)

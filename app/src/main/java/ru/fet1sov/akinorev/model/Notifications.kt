@@ -5,6 +5,9 @@ enum class NotificationType {
     Block,
     Post,
     Like,
+    Comment,
+    Reply,
+    Mention,
     Broadcast,
     ;
 
@@ -14,6 +17,9 @@ enum class NotificationType {
             "block" -> Block
             "post" -> Post
             "like" -> Like
+            "comment" -> Comment
+            "reply" -> Reply
+            "mention" -> Mention
             "broadcast" -> Broadcast
             else -> null
         }
@@ -35,6 +41,7 @@ data class AppNotification(
     val actorId: String,
     val actor: NotificationActor?,
     val postId: String?,
+    val commentId: String?,
     val title: Map<String, String>,
     val body: Map<String, String>,
     val isRead: Boolean,

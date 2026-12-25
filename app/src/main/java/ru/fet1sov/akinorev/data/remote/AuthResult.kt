@@ -1,7 +1,7 @@
 package ru.fet1sov.akinorev.data.remote
 
 sealed interface AuthError {
-    data class Server(val code: String, val status: Int) : AuthError
+    data class Server(val code: String, val status: Int, val details: String? = null) : AuthError
     data object Network : AuthError
     data object Unexpected : AuthError
 }

@@ -21,6 +21,8 @@ import ru.fet1sov.akinorev.data.remote.ApiClient
 import ru.fet1sov.akinorev.data.remote.dto.CatalogGamePayloadDto
 import ru.fet1sov.akinorev.testing.ApiFixtures
 import ru.fet1sov.akinorev.testing.FakeAcinorevApi
+import ru.fet1sov.akinorev.testing.FakeAppSettingsRepository
+import ru.fet1sov.akinorev.testing.FakeGamePlatformRepository
 import ru.fet1sov.akinorev.testing.FakeGameUrlResolver
 import ru.fet1sov.akinorev.testing.FakePlaySessionRepository
 import ru.fet1sov.akinorev.testing.InMemorySessionStorage
@@ -35,6 +37,8 @@ class PlayViewModelTest {
     private val catalogRepository = DefaultCatalogRepository(api, client)
     private val playSessionRepository = FakePlaySessionRepository()
     private val gameUrlResolver = FakeGameUrlResolver()
+    private val gamePlatformRepository = FakeGamePlatformRepository()
+    private val appSettingsRepository = FakeAppSettingsRepository()
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule(mainDispatcher)
@@ -46,6 +50,8 @@ class PlayViewModelTest {
         playSessionRepository = playSessionRepository,
         authRepository = authRepository,
         gameUrlResolver = gameUrlResolver,
+        gamePlatformRepository = gamePlatformRepository,
+        appSettingsRepository = appSettingsRepository,
     )
 
     @Test

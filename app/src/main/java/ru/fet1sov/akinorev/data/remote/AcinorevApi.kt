@@ -50,6 +50,12 @@ import ru.fet1sov.akinorev.data.remote.dto.CreateCommentRequest
 import ru.fet1sov.akinorev.data.remote.dto.CreatePostRequest
 import ru.fet1sov.akinorev.data.remote.dto.FollowPayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.GamePlayersPayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.GameSavesPayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.GameSavesUpdatePayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.GameSavesUpdateRequest
+import ru.fet1sov.akinorev.data.remote.dto.GameSessionPayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.WalletPaymentPayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.WalletPaymentRequest
 import ru.fet1sov.akinorev.data.remote.dto.DepositKeyRequest
 import ru.fet1sov.akinorev.data.remote.dto.EmojiDeletedDto
 import ru.fet1sov.akinorev.data.remote.dto.EmojiListDto
@@ -598,6 +604,27 @@ interface AcinorevApi {
     suspend fun getPayment(
         @Path("id") id: String,
     ): Response<ApiEnvelope<PaymentStatusDto>>
+
+    @POST("payments/wallet")
+    suspend fun payWithWallet(
+        @Body body: WalletPaymentRequest,
+    ): Response<ApiEnvelope<WalletPaymentPayloadDto>>
+
+    @GET("games/{id}/saves")
+    suspend fun getGameSaves(
+        @Path("id") id: String,
+    ): Response<ApiEnvelope<GameSavesPayloadDto>>
+
+    @PUT("games/{id}/saves")
+    suspend fun putGameSaves(
+        @Path("id") id: String,
+        @Body body: GameSavesUpdateRequest,
+    ): Response<ApiEnvelope<GameSavesUpdatePayloadDto>>
+
+    @GET("play/{id}/session")
+    suspend fun getGamePlaySession(
+        @Path("id") id: String,
+    ): Response<ApiEnvelope<GameSessionPayloadDto>>
 
     @GET("app/update")
     suspend fun checkAppUpdate(

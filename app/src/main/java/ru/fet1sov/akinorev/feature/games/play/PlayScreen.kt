@@ -53,11 +53,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ru.fet1sov.akinorev.AcinorevApplication
 import ru.fet1sov.akinorev.R
+import ru.fet1sov.akinorev.data.play.GamePaymentData
+import ru.fet1sov.akinorev.model.AppCurrency
 import ru.fet1sov.akinorev.model.CatalogGame
 import ru.fet1sov.akinorev.ui.components.ModalSheet
 import ru.fet1sov.akinorev.ui.components.ModalSheetTitle
 import ru.fet1sov.akinorev.ui.components.RemoteImage
 import ru.fet1sov.akinorev.ui.components.resolveMediaUrl
+import ru.fet1sov.akinorev.ui.format.formatCurrencyAmount
 import ru.fet1sov.akinorev.ui.format.genreDisplayName
 import ru.fet1sov.akinorev.ui.format.genreIconKind
 import ru.fet1sov.akinorev.ui.format.rememberReleaseCountdown
@@ -182,6 +185,7 @@ fun PlayScreen(
                     else -> GameWebView(
                         url = uiState.gameUrl,
                         modifier = Modifier.fillMaxSize(),
+                        platformBridge = viewModel.platformBridge,
                         onPageStarted = {
                             isPageLoading = true
                             hasPageError = false
@@ -244,6 +248,17 @@ fun PlayScreen(
             },
             onShare = { shareInvite(context, uiState.title, uiState.inviteLink) },
             onDismiss = { isInviteOpen = false },
+        )
+    }
+
+    uiState.paymentRequest?.let { request ->
+        GamePaymentDialog(
+            request = request,
+            processing = uiState.paymentProcessing,
+            errorCode = uiState.paymentErrorCode,
+            onConfirm = viewModel::confirmGamePayment,
+            onCancel = viewModel::cancelGamePayment,
+            onDismiss = viewModel::dismissGamePayment,
         )
     }
 
@@ -562,6 +577,115 @@ private fun PlayUnavailable(
             }
         }
     }
+}
+
+@Composable
+private fun GamePaymentDialog(
+    request: GamePaymentData,
+    processing: Boolean,
+    errorCode: String,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val palette = navigationPalette()
+    ModalSheet(
+        onDismissRequest = { if (!processing) onDismiss() },
+        dismissEnabled = !processing,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        ModalSheetTitle(text = stringResource(R.string.game_payment_title))
+        Text(
+            text = request.title,
+            color = palette.textPrimary,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        if (request.description.isNotBlank()) {
+            Text(
+                text = request.description,
+                color = palette.textMuted,
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+            )
+        }
+        Text(
+            text = formatCurrencyAmount(
+                value = request.amountKopecks / 100.0,
+                currency = AppCurrency.fromCode(request.currency),
+            ),
+            color = palette.textPrimary,
+            fontSize = 24.sp,
+            fontWeight = FontWeight.Black,
+        )
+        if (processing) {
+            Text(
+                text = stringResource(R.string.game_payment_processing),
+                color = palette.textMuted,
+                fontSize = 13.sp,
+            )
+        }
+        if (errorCode.isNotBlank()) {
+            Text(
+                text = paymentErrorMessage(errorCode),
+                color = palette.accent,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+        ) {
+            if (errorCode.isNotBlank()) {
+                Button(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.idleContent,
+                        contentColor = palette.bar,
+                    ),
+                ) {
+                    Text(
+                        text = stringResource(R.string.game_payment_close),
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            } else {
+                TextButton(
+                    onClick = onCancel,
+                    enabled = !processing,
+                ) {
+                    Text(
+                        text = stringResource(R.string.game_payment_cancel),
+                        color = palette.textPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Button(
+                    onClick = onConfirm,
+                    enabled = !processing,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.idleContent,
+                        contentColor = palette.bar,
+                    ),
+                ) {
+                    Text(
+                        text = stringResource(R.string.game_payment_confirm),
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun paymentErrorMessage(code: String): String = when (code) {
+    "insufficient_wallet" -> stringResource(R.string.game_payment_error_insufficient)
+    "unauthorized" -> stringResource(R.string.game_payment_error_unauthorized)
+    else -> stringResource(R.string.game_payment_error_generic)
 }
 
 @Composable

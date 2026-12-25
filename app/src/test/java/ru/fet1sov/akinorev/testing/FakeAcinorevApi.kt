@@ -49,6 +49,12 @@ import ru.fet1sov.akinorev.data.remote.dto.EquipPayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.InventoryPayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.ReorderBadgesRequest
 import ru.fet1sov.akinorev.data.remote.dto.GamePlayersPayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.GameSavesPayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.GameSavesUpdatePayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.GameSavesUpdateRequest
+import ru.fet1sov.akinorev.data.remote.dto.GameSessionPayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.WalletPaymentPayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.WalletPaymentRequest
 import ru.fet1sov.akinorev.data.remote.dto.KeyCustodyDto
 
 import ru.fet1sov.akinorev.data.remote.dto.LibraryGameDto
@@ -134,6 +140,14 @@ class FakeAcinorevApi : AcinorevApi {
     var onCreateTopUpPayment: suspend (TopUpRequest) -> Response<ApiEnvelope<CreatedPaymentDto>> =
         { error(404) }
     var onGetPayment: suspend (String) -> Response<ApiEnvelope<PaymentStatusDto>> = { error(404) }
+    var onPayWithWallet: suspend (WalletPaymentRequest) -> Response<ApiEnvelope<WalletPaymentPayloadDto>> =
+        { error(404) }
+    var onGetGameSaves: suspend (String) -> Response<ApiEnvelope<GameSavesPayloadDto>> = { error(404) }
+    var onPutGameSaves: suspend (
+        String,
+        GameSavesUpdateRequest,
+    ) -> Response<ApiEnvelope<GameSavesUpdatePayloadDto>> = { _, _ -> error(404) }
+    var onGetGamePlaySession: suspend (String) -> Response<ApiEnvelope<GameSessionPayloadDto>> = { error(404) }
     var onCheckAppUpdate: suspend (String, Int) -> Response<ApiEnvelope<AppUpdateDto>> =
         { _, _ -> error(404) }
     var onGetEmojiByName: suspend (String) -> Response<ApiEnvelope<EmojiPayloadDto>> = { error(404) }
@@ -643,6 +657,21 @@ class FakeAcinorevApi : AcinorevApi {
 
     override suspend fun getPayment(id: String): Response<ApiEnvelope<PaymentStatusDto>> =
         onGetPayment(id)
+
+    override suspend fun payWithWallet(
+        body: WalletPaymentRequest,
+    ): Response<ApiEnvelope<WalletPaymentPayloadDto>> = onPayWithWallet(body)
+
+    override suspend fun getGameSaves(id: String): Response<ApiEnvelope<GameSavesPayloadDto>> =
+        onGetGameSaves(id)
+
+    override suspend fun putGameSaves(
+        id: String,
+        body: GameSavesUpdateRequest,
+    ): Response<ApiEnvelope<GameSavesUpdatePayloadDto>> = onPutGameSaves(id, body)
+
+    override suspend fun getGamePlaySession(id: String): Response<ApiEnvelope<GameSessionPayloadDto>> =
+        onGetGamePlaySession(id)
 
     override suspend fun checkAppUpdate(
         platform: String,

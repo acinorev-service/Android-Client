@@ -17,12 +17,16 @@ import ru.fet1sov.akinorev.BuildConfig
 import ru.fet1sov.akinorev.data.auth.AuthRepository
 import ru.fet1sov.akinorev.data.auth.SessionState
 import ru.fet1sov.akinorev.data.catalog.CatalogRepository
+import ru.fet1sov.akinorev.data.play.GamePaymentData
+import ru.fet1sov.akinorev.data.play.GamePlatformRepository
 import ru.fet1sov.akinorev.data.play.GameUrlResolver
 import ru.fet1sov.akinorev.data.play.PlaySessionRepository
 import ru.fet1sov.akinorev.data.remote.AuthResult
+import ru.fet1sov.akinorev.data.settings.AppSettingsRepository
 import ru.fet1sov.akinorev.model.CatalogGame
 import ru.fet1sov.akinorev.ui.components.apiOrigin
 import java.security.SecureRandom
+import java.util.Locale
 
 data class PlayUiState(
     val gameId: String,
@@ -37,6 +41,9 @@ data class PlayUiState(
     val isReleasePending: Boolean = false,
     val isFullscreen: Boolean = false,
     val isSessionActive: Boolean = false,
+    val paymentRequest: GamePaymentData? = null,
+    val paymentProcessing: Boolean = false,
+    val paymentErrorCode: String = "",
 ) {
     val title: String
         get() = game?.title?.takeIf { it.isNotBlank() } ?: fallbackTitle
@@ -49,6 +56,8 @@ class PlayViewModel(
     private val playSessionRepository: PlaySessionRepository,
     private val authRepository: AuthRepository,
     private val gameUrlResolver: GameUrlResolver,
+    private val gamePlatformRepository: GamePlatformRepository,
+    private val appSettingsRepository: AppSettingsRepository,
 ) : ViewModel() {
     private val mutableUiState = MutableStateFlow(
         PlayUiState(
@@ -58,6 +67,32 @@ class PlayViewModel(
         ),
     )
     val uiState: StateFlow<PlayUiState> = mutableUiState.asStateFlow()
+
+    val platformBridge = GamePlatformBridge(
+        gameId = gameId,
+        repository = gamePlatformRepository,
+        authRepository = authRepository,
+        scope = viewModelScope,
+        localeProvider = ::currentLocale,
+        roomProvider = { mutableUiState.value.roomCode },
+        onPaymentRequest = { request ->
+            mutableUiState.update {
+                it.copy(paymentRequest = request, paymentProcessing = false, paymentErrorCode = "")
+            }
+        },
+        onPaymentProcessing = {
+            mutableUiState.update { it.copy(paymentProcessing = true, paymentErrorCode = "") }
+        },
+        onPaymentError = { code ->
+            mutableUiState.update { it.copy(paymentProcessing = false, paymentErrorCode = code) }
+        },
+        onPaymentClosed = {
+            mutableUiState.update {
+                it.copy(paymentRequest = null, paymentProcessing = false, paymentErrorCode = "")
+            }
+        },
+        onRoomState = ::handleGameRoomState,
+    )
 
     private var heartbeatJob: kotlinx.coroutines.Job? = null
     private var startedSession = false
@@ -81,6 +116,44 @@ class PlayViewModel(
 
     fun onOrientationChanged(isLandscape: Boolean) {
         mutableUiState.update { it.copy(isFullscreen = isLandscape) }
+    }
+
+    fun confirmGamePayment() {
+        platformBridge.confirmPayment()
+    }
+
+    fun cancelGamePayment() {
+        platformBridge.cancelPayment()
+    }
+
+    fun dismissGamePayment() {
+        platformBridge.dismissPayment()
+    }
+
+    private fun handleGameRoomState(room: String, active: Boolean) {
+        if (!active) return
+        val normalized = room.trim().uppercase()
+        if (normalized.isBlank()) return
+        mutableUiState.update { state ->
+            if (state.roomCode == normalized) {
+                state
+            } else {
+                state.copy(
+                    roomCode = normalized,
+                    inviteLink = buildInviteLink(gameId, normalized),
+                )
+            }
+        }
+    }
+
+    private fun currentLocale(): String {
+        val configured = appSettingsRepository.settings.value.language.tag
+        if (configured.isNotBlank()) return configured
+        val user = (authRepository.session.value as? SessionState.Authorized)?.user
+        val userLocale = user?.locale.orEmpty().lowercase().take(2)
+        if (userLocale == "ru" || userLocale == "en") return userLocale
+        val system = Locale.getDefault().language.lowercase()
+        return if (system == "ru") "ru" else "en"
     }
 
     fun ensureRoom(): String {
@@ -175,6 +248,7 @@ class PlayViewModel(
     }
 
     override fun onCleared() {
+        platformBridge.detach()
         heartbeatJob?.cancel()
         heartbeatJob = null
         if (startedSession) {
@@ -200,6 +274,8 @@ class PlayViewModel(
                     playSessionRepository = application.container.playSessionRepository,
                     authRepository = application.container.authRepository,
                     gameUrlResolver = application.container.gameUrlResolver,
+                    gamePlatformRepository = application.container.gamePlatformRepository,
+                    appSettingsRepository = application.container.appSettingsRepository,
                 )
             }
         }

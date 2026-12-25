@@ -393,6 +393,14 @@
     <string name="play_developer">Developer</string>
     <string name="play_released">Released</string>
     <string name="play_other_games">More games</string>
+    <string name="game_payment_title">Payment</string>
+    <string name="game_payment_confirm">Pay</string>
+    <string name="game_payment_cancel">Cancel</string>
+    <string name="game_payment_processing">Processing the payment…</string>
+    <string name="game_payment_close">Close</string>
+    <string name="game_payment_error_insufficient">Not enough funds in the wallet</string>
+    <string name="game_payment_error_unauthorized">Sign in to make a payment</string>
+    <string name="game_payment_error_generic">Payment failed. Try again.</string>
     <string name="search_categories_games">Games</string>
     <string name="search_categories_developers">Developers</string>
     <string name="search_categories_users">People</string>

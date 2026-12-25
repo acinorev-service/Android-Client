@@ -396,6 +396,14 @@
     <string name="play_developer">Разработчик</string>
     <string name="play_released">Выпущена</string>
     <string name="play_other_games">Другие игры</string>
+    <string name="game_payment_title">Оплата</string>
+    <string name="game_payment_confirm">Оплатить</string>
+    <string name="game_payment_cancel">Отмена</string>
+    <string name="game_payment_processing">Обрабатываем платёж…</string>
+    <string name="game_payment_close">Закрыть</string>
+    <string name="game_payment_error_insufficient">Недостаточно средств на кошельке</string>
+    <string name="game_payment_error_unauthorized">Войдите, чтобы совершить оплату</string>
+    <string name="game_payment_error_generic">Не удалось выполнить оплату. Попробуйте ещё раз.</string>
     <string name="search_categories_games">Игры</string>
     <string name="search_categories_developers">Разработчики</string>
     <string name="search_categories_users">Люди</string>

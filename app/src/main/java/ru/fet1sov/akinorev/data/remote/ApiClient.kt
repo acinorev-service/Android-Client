@@ -102,14 +102,15 @@ class ApiClient(
     }
 
     private fun errorFrom(response: Response<*>): AuthError {
-        val code = response.errorBody()?.string()?.let { body ->
+        val body = response.errorBody()?.string()
+        val code = body?.let { raw ->
             runCatching {
-                json.decodeFromString(ApiEnvelope.serializer(ApiErrorDto.serializer()), body).data?.code
+                json.decodeFromString(ApiEnvelope.serializer(ApiErrorDto.serializer()), raw).data?.code
             }.getOrNull()
         }.orEmpty()
 
         val resolved = code.ifBlank { fallbackCode(response.code()) }
-        return AuthError.Server(resolved, response.code())
+        return AuthError.Server(resolved, response.code(), body)
     }
 
     private fun fallbackCode(status: Int): String = when (status) {

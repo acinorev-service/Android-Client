@@ -46,6 +46,7 @@ import java.io.ByteArrayInputStream
 fun GameWebView(
     url: String,
     modifier: Modifier = Modifier,
+    platformBridge: GamePlatformBridge? = null,
     onPageStarted: () -> Unit = {},
     onPageFinished: () -> Unit = {},
     onError: () -> Unit = {},
@@ -83,6 +84,7 @@ fun GameWebView(
             callbacks = { callbacks.value },
             fullscreenHost = fullscreenHost,
             orientationBridge = orientationBridge,
+            platformBridge = platformBridge,
         )
     }
 
@@ -104,6 +106,7 @@ fun GameWebView(
 
     DisposableEffect(context) {
         onDispose {
+            platformBridge?.detach()
             fullscreenHost.hide()
             webView.stopLoading()
             webView.loadUrl(AboutBlank)
@@ -123,6 +126,7 @@ private fun buildGameWebView(
     callbacks: () -> WebViewCallbacks,
     fullscreenHost: FullscreenHost,
     orientationBridge: OrientationBridge,
+    platformBridge: GamePlatformBridge?,
 ): WebView {
     val webView = WebView(context)
     val cookieManager = CookieManager.getInstance().apply { setAcceptCookie(true) }
@@ -140,6 +144,20 @@ private fun buildGameWebView(
     addJavascriptInterface(orientationBridge, OrientationBridgeName)
     runCatching {
         WebViewCompat.addDocumentStartJavaScript(this, OrientationScript, setOf("*"))
+    }
+    if (platformBridge != null) {
+        addJavascriptInterface(platformBridge, PlatformHostName)
+        runCatching {
+            WebViewCompat.addDocumentStartJavaScript(this, PlatformBridgeScript, setOf("*"))
+        }
+        platformBridge.attach { payload ->
+            post {
+                evaluateJavascript(
+                    "window.__MTPlatformDeliver && window.__MTPlatformDeliver(${quoteJs(payload)});",
+                    null,
+                )
+            }
+        }
     }
 
     settings.apply {
@@ -463,6 +481,37 @@ private const val OrientationScript = """(function(){
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', publish, { once: true });
   }
+})();"""
+
+private const val PlatformHostName = "__MTNativeHost"
+private const val PlatformBridgeScript = """(function(){
+  if (window.__mtPlatformHostInstalled) return;
+  window.__mtPlatformHostInstalled = true;
+  var channel = new MessageChannel();
+  var port = channel.port1;
+  port.postMessage = function(message){
+    try {
+      var host = window.__MTNativeHost;
+      var payload = typeof message === 'string' ? message : JSON.stringify(message);
+      if (host && typeof host.postMessage === 'function') host.postMessage(payload);
+    } catch (err) {}
+  };
+  try {
+    Object.defineProperty(window, 'parent', {
+      configurable: true,
+      get: function(){ return port; }
+    });
+  } catch (err) {}
+  window.__MTPlatformDeliver = function(raw){
+    try {
+      var data = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      window.dispatchEvent(new MessageEvent('message', {
+        data: data,
+        origin: window.location.origin,
+        source: port
+      }));
+    } catch (err) {}
+  };
 })();"""
 
 private const val AboutBlank = "about:blank"

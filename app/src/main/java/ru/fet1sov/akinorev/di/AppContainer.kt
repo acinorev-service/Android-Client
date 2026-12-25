@@ -44,8 +44,10 @@ import ru.fet1sov.akinorev.data.notifications.DefaultNotificationsRepository
 import ru.fet1sov.akinorev.data.notifications.NotificationPreferencesRepository
 import ru.fet1sov.akinorev.data.notifications.NotificationsRepository
 import ru.fet1sov.akinorev.data.notifications.NotificationsUnreadStore
+import ru.fet1sov.akinorev.data.play.DefaultGamePlatformRepository
 import ru.fet1sov.akinorev.data.play.DefaultGameUrlResolver
 import ru.fet1sov.akinorev.data.play.DefaultPlaySessionRepository
+import ru.fet1sov.akinorev.data.play.GamePlatformRepository
 import ru.fet1sov.akinorev.data.play.GameUrlResolver
 import ru.fet1sov.akinorev.data.play.PlaySessionRepository
 import ru.fet1sov.akinorev.data.push.DefaultPushDeviceRepository
@@ -86,6 +88,7 @@ interface AppContainer {
     val libraryRepository: LibraryRepository
     val catalogRepository: CatalogRepository
     val playSessionRepository: PlaySessionRepository
+    val gamePlatformRepository: GamePlatformRepository
     val gameUrlResolver: GameUrlResolver
     val searchRepository: SearchRepository
     val communityRepository: CommunityRepository
@@ -201,6 +204,13 @@ class DefaultAppContainer(
     override val playSessionRepository: PlaySessionRepository by lazy {
         DefaultPlaySessionRepository(
             socket = realtimeSocket,
+            api = networkModule.api,
+            client = apiClient,
+        )
+    }
+
+    override val gamePlatformRepository: GamePlatformRepository by lazy {
+        DefaultGamePlatformRepository(
             api = networkModule.api,
             client = apiClient,
         )

@@ -102,6 +102,10 @@
     <string name="themes_light">Light</string>
     <string name="themes_dark">Dark</string>
 
+    <string name="settings_holiday_enabled">Christmas decoration</string>
+    <string name="settings_holiday_description">Slowly falling snowflakes with a soft glow across the interface</string>
+    <string name="settings_holiday_season_hint">Available from December 1 through January 15 inclusive</string>
+
     <string name="settings_language_title">Language</string>
     <string name="settings_language_description">Pick the language you prefer</string>
     <string name="settings_language_system">System</string>

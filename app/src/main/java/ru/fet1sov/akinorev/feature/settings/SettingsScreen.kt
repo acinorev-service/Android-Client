@@ -25,6 +25,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -65,6 +67,7 @@ import ru.fet1sov.akinorev.ui.icons.AppIconKind
 import ru.fet1sov.akinorev.ui.navigation.NavigationPalette
 import ru.fet1sov.akinorev.ui.navigation.navigationPalette
 import ru.fet1sov.akinorev.ui.system.findActivity
+import ru.fet1sov.akinorev.ui.system.rememberHolidaySeason
 import ru.fet1sov.akinorev.ui.theme.ErrorRed
 
 @Composable
@@ -75,6 +78,7 @@ fun SettingsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val updateState by updateViewModel.state.collectAsStateWithLifecycle()
+    val holidaySeasonActive = rememberHolidaySeason()
     val palette = navigationPalette()
     val tabs = SettingsTab.entries
     val context = LocalContext.current
@@ -167,6 +171,7 @@ fun SettingsScreen(
                 when (tabs[page]) {
                     SettingsTab.Appearance -> AppearanceSection(
                         uiState = uiState,
+                        holidaySeasonActive = holidaySeasonActive,
                         onThemeSelected = viewModel::setTheme,
                         onLanguageSelected = { language ->
                             if (language != uiState.language) {
@@ -176,6 +181,7 @@ fun SettingsScreen(
                         },
                         onCurrencySelected = viewModel::setCurrency,
                         onAnimationsChanged = viewModel::setAnimationsEnabled,
+                        onHolidayDecorationsChanged = viewModel::setHolidayDecorationsEnabled,
                     )
 
                     SettingsTab.Notifications -> NotificationsSection(
@@ -283,10 +289,12 @@ private fun UpdatesSection(
 @Composable
 private fun AppearanceSection(
     uiState: SettingsUiState,
+    holidaySeasonActive: Boolean,
     onThemeSelected: (AppTheme) -> Unit,
     onLanguageSelected: (AppLanguage) -> Unit,
     onCurrencySelected: (AppCurrency) -> Unit,
     onAnimationsChanged: (Boolean) -> Unit,
+    onHolidayDecorationsChanged: (Boolean) -> Unit,
 ) {
     SettingsTitle(stringResource(R.string.settings_themes_title))
     SettingsDescription(stringResource(R.string.settings_themes_description))
@@ -297,6 +305,17 @@ private fun AppearanceSection(
         },
         selected = uiState.theme,
         onSelect = onThemeSelected,
+    )
+
+    SettingsCheckboxRow(
+        checked = uiState.holidayDecorationsEnabled,
+        enabled = holidaySeasonActive,
+        title = stringResource(R.string.settings_holiday_enabled),
+        hint = stringResource(
+            if (holidaySeasonActive) R.string.settings_holiday_description
+            else R.string.settings_holiday_season_hint
+        ),
+        onCheckedChange = onHolidayDecorationsChanged,
     )
 
     Spacer(modifier = Modifier.height(24.dp))
@@ -708,6 +727,50 @@ private fun SettingsToggleRow(
         fontSize = 12.sp,
         lineHeight = 16.sp,
         modifier = Modifier.padding(start = 68.dp),
+    )
+}
+
+@Composable
+private fun SettingsCheckboxRow(
+    checked: Boolean,
+    enabled: Boolean,
+    title: String,
+    hint: String,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val palette = navigationPalette()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            enabled = enabled,
+            colors = CheckboxDefaults.colors(
+                checkedColor = palette.accent,
+                uncheckedColor = palette.barBorder,
+                checkmarkColor = palette.bar,
+                disabledCheckedColor = palette.barBorder,
+                disabledUncheckedColor = palette.barBorder.copy(alpha = 0.5f),
+            ),
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(
+            text = title,
+            color = if (enabled) palette.textPrimary else palette.textMuted,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+    Text(
+        text = hint,
+        color = palette.textMuted,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        modifier = Modifier.padding(start = 56.dp),
     )
 }
 

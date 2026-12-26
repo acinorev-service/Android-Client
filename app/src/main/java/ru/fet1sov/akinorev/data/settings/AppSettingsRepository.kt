@@ -15,4 +15,6 @@ interface AppSettingsRepository {
     fun setAnimationsEnabled(enabled: Boolean)
 
     fun setNotificationSoundEnabled(enabled: Boolean)
+
+    fun setHolidayDecorationsEnabled(enabled: Boolean)
 }

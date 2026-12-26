@@ -29,4 +29,8 @@ class FakeAppSettingsRepository(
     override fun setNotificationSoundEnabled(enabled: Boolean) {
         mutableSettings.update { it.copy(notificationSoundEnabled = enabled) }
     }
+
+    override fun setHolidayDecorationsEnabled(enabled: Boolean) {
+        mutableSettings.update { it.copy(holidayDecorationsEnabled = enabled) }
+    }
 }

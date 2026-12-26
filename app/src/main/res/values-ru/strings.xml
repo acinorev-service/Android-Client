@@ -102,6 +102,10 @@
     <string name="themes_light">Светлая</string>
     <string name="themes_dark">Тёмная</string>
 
+    <string name="settings_holiday_enabled">Новогоднее оформление</string>
+    <string name="settings_holiday_description">Медленно падающие снежинки с лёгким свечением в интерфейсе</string>
+    <string name="settings_holiday_season_hint">Оформление доступно с 1 декабря по 15 января включительно</string>
+
     <string name="settings_language_title">Выбор языка</string>
     <string name="settings_language_description">Выберите язык, который вам подходит</string>
     <string name="settings_language_system">Системный</string>

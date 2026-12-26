@@ -37,4 +37,5 @@ data class AppSettings(
     val language: AppLanguage = AppLanguage.System,
     val animationsEnabled: Boolean = true,
     val notificationSoundEnabled: Boolean = true,
+    val holidayDecorationsEnabled: Boolean = true,
 )

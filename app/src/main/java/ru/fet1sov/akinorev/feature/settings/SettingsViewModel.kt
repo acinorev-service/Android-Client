@@ -46,6 +46,7 @@ data class SettingsUiState(
     val language: AppLanguage = AppLanguage.System,
     val animationsEnabled: Boolean = true,
     val notificationSoundEnabled: Boolean = true,
+    val holidayDecorationsEnabled: Boolean = true,
     val isAuthPending: Boolean = true,
     val isAuthenticated: Boolean = false,
     val currency: AppCurrency = AppCurrency.Rub,
@@ -87,6 +88,7 @@ class SettingsViewModel(
                 language = settings.language,
                 animationsEnabled = settings.animationsEnabled,
                 notificationSoundEnabled = settings.notificationSoundEnabled,
+                holidayDecorationsEnabled = settings.holidayDecorationsEnabled,
             )
         }
 
@@ -98,6 +100,7 @@ class SettingsViewModel(
                         language = value.language,
                         animationsEnabled = value.animationsEnabled,
                         notificationSoundEnabled = value.notificationSoundEnabled,
+                        holidayDecorationsEnabled = value.holidayDecorationsEnabled,
                     )
                 }
             }
@@ -155,6 +158,10 @@ class SettingsViewModel(
 
     fun setNotificationSoundEnabled(enabled: Boolean) {
         appSettingsRepository.setNotificationSoundEnabled(enabled)
+    }
+
+    fun setHolidayDecorationsEnabled(enabled: Boolean) {
+        appSettingsRepository.setHolidayDecorationsEnabled(enabled)
     }
 
     fun setBatteryAccessEnabled(enabled: Boolean) {

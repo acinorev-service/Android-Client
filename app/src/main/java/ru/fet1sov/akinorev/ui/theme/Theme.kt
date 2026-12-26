@@ -1,21 +1,32 @@
 package ru.fet1sov.akinorev.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.fet1sov.akinorev.data.settings.AppSettingsRepository
 import ru.fet1sov.akinorev.model.AppTheme
+import ru.fet1sov.akinorev.ui.components.HolidaySnowflakes
+import ru.fet1sov.akinorev.ui.components.HolidaySnowflakesPointerState
 import ru.fet1sov.akinorev.ui.components.LocalNameAnimation
 import ru.fet1sov.akinorev.ui.components.rememberNameAnimation
 import ru.fet1sov.akinorev.ui.navigation.DarkNavigationPalette
 import ru.fet1sov.akinorev.ui.navigation.LightNavigationPalette
 import ru.fet1sov.akinorev.ui.navigation.LocalNavigationPalette
+import ru.fet1sov.akinorev.ui.system.LocalHolidayDecorationsEnabled
 import ru.fet1sov.akinorev.ui.system.LocalUiAnimationsEnabled
 
 private val LightColorScheme = lightColorScheme(
@@ -70,23 +81,67 @@ private val DarkColorScheme = darkColorScheme(
 fun AkinorevTheme(
     theme: AppTheme = AppTheme.System,
     animationsEnabled: Boolean = true,
+    holidayDecorationsEnabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val darkTheme = theme.isDark(isSystemInDarkTheme())
     val palette = if (darkTheme) DarkNavigationPalette else LightNavigationPalette
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
     val nameAnimation = rememberNameAnimation(animationsEnabled)
+    val snowPointer = remember { HolidaySnowflakesPointerState() }
 
     CompositionLocalProvider(
         LocalNavigationPalette provides palette,
         LocalUiAnimationsEnabled provides animationsEnabled,
+        LocalHolidayDecorationsEnabled provides holidayDecorationsEnabled,
         LocalNameAnimation provides nameAnimation,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,
-            content = content,
-        )
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(snowPointer) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                when (event.type) {
+                                    PointerEventType.Press,
+                                    PointerEventType.Move,
+                                    PointerEventType.Enter,
+                                    PointerEventType.Scroll -> {
+                                        val position = event.changes.lastOrNull()?.position
+                                        if (position != null) {
+                                            snowPointer.x = position.x
+                                            snowPointer.y = position.y
+                                            snowPointer.active = true
+                                        }
+                                    }
+
+                                    PointerEventType.Release -> {
+                                        val hasMouse = event.changes.any { it.type == PointerType.Mouse }
+                                        val hasPressed = event.changes.any { it.pressed }
+                                        if (!hasMouse && !hasPressed) {
+                                            snowPointer.active = false
+                                        }
+                                    }
+
+                                    PointerEventType.Exit -> snowPointer.active = false
+                                    else -> Unit
+                                }
+                            }
+                        }
+                    },
+            ) {
+                content()
+                HolidaySnowflakes(
+                    pointer = snowPointer,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
     }
 }
 
@@ -100,6 +155,7 @@ fun AcinorevAppTheme(
     AkinorevTheme(
         theme = settings.theme,
         animationsEnabled = settings.animationsEnabled,
+        holidayDecorationsEnabled = settings.holidayDecorationsEnabled,
         content = content,
     )
 }

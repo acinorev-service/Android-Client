@@ -144,14 +144,17 @@ class SettingsViewModelTest {
         viewModel.setTheme(AppTheme.Dark)
         viewModel.setLanguage(AppLanguage.Russian)
         viewModel.setAnimationsEnabled(false)
+        viewModel.setHolidayDecorationsEnabled(false)
         advanceUntilIdle()
 
         val settings = settingsRepository.settings.value
         assertEquals(AppTheme.Dark, settings.theme)
         assertEquals(AppLanguage.Russian, settings.language)
         assertFalse(settings.animationsEnabled)
+        assertFalse(settings.holidayDecorationsEnabled)
         assertEquals(1, localeUpdates)
         assertEquals(AppTheme.Dark, viewModel.uiState.value.theme)
+        assertFalse(viewModel.uiState.value.holidayDecorationsEnabled)
     }
 
     @Test
@@ -216,5 +219,9 @@ override fun setAnimationsEnabled(enabled: Boolean) {
 
 override fun setNotificationSoundEnabled(enabled: Boolean) {
         mutableSettings.update { it.copy(notificationSoundEnabled = enabled) }
+    }
+
+    override fun setHolidayDecorationsEnabled(enabled: Boolean) {
+        mutableSettings.update { it.copy(holidayDecorationsEnabled = enabled) }
     }
 }

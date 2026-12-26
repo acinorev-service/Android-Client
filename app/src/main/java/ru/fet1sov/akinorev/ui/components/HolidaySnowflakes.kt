@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import ru.fet1sov.akinorev.ui.navigation.navigationPalette
 import ru.fet1sov.akinorev.ui.system.LocalHolidayDecorationsEnabled
+import ru.fet1sov.akinorev.ui.system.LocalHolidaySnowflakesSuppression
 import ru.fet1sov.akinorev.ui.system.LocalUiAnimationsEnabled
 import ru.fet1sov.akinorev.ui.system.rememberHolidaySeason
 import kotlin.math.PI
@@ -90,7 +91,8 @@ fun HolidaySnowflakes(
 ) {
     val holidayDecorationsEnabled = LocalHolidayDecorationsEnabled.current
     val animationsEnabled = LocalUiAnimationsEnabled.current
-    if (!holidayDecorationsEnabled || !animationsEnabled) return
+    val suppression = LocalHolidaySnowflakesSuppression.current
+    if (!holidayDecorationsEnabled || !animationsEnabled || suppression.suppressed) return
 
     val seasonActive = rememberHolidaySeason()
     if (!seasonActive) return

@@ -39,6 +39,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.webkit.WebViewCompat
 import ru.fet1sov.akinorev.BuildConfig
+import ru.fet1sov.akinorev.ui.system.LocalHolidaySnowflakesSuppression
 import java.io.ByteArrayInputStream
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -52,6 +53,11 @@ fun GameWebView(
     onError: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val snowflakesSuppression = LocalHolidaySnowflakesSuppression.current
+    DisposableEffect(snowflakesSuppression) {
+        snowflakesSuppression.acquire()
+        onDispose { snowflakesSuppression.release() }
+    }
     var orientation by remember(context) { mutableStateOf(readDeviceOrientation(context)) }
 
     DisposableEffect(context) {

@@ -1,8 +1,10 @@
 package ru.fet1sov.akinorev.ui.components
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import ru.fet1sov.akinorev.ui.system.HolidaySnowflakesSuppression
 import kotlin.math.PI
 
 class HolidaySnowflakesTest {
@@ -89,5 +91,21 @@ class HolidaySnowflakesTest {
 
         assertTrue(near.x > farther.x)
         assertTrue(farther.x > 0f)
+    }
+
+    @Test
+    fun tracksNestedGameWindowSuppression() {
+        val suppression = HolidaySnowflakesSuppression()
+        assertFalse(suppression.suppressed)
+
+        suppression.acquire()
+        assertTrue(suppression.suppressed)
+
+        suppression.acquire()
+        suppression.release()
+        assertTrue(suppression.suppressed)
+
+        suppression.release()
+        assertFalse(suppression.suppressed)
     }
 }

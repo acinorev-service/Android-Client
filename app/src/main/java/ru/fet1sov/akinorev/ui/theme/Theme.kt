@@ -26,7 +26,9 @@ import ru.fet1sov.akinorev.ui.components.rememberNameAnimation
 import ru.fet1sov.akinorev.ui.navigation.DarkNavigationPalette
 import ru.fet1sov.akinorev.ui.navigation.LightNavigationPalette
 import ru.fet1sov.akinorev.ui.navigation.LocalNavigationPalette
+import ru.fet1sov.akinorev.ui.system.HolidaySnowflakesSuppression
 import ru.fet1sov.akinorev.ui.system.LocalHolidayDecorationsEnabled
+import ru.fet1sov.akinorev.ui.system.LocalHolidaySnowflakesSuppression
 import ru.fet1sov.akinorev.ui.system.LocalUiAnimationsEnabled
 
 private val LightColorScheme = lightColorScheme(
@@ -89,11 +91,13 @@ fun AkinorevTheme(
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
     val nameAnimation = rememberNameAnimation(animationsEnabled)
     val snowPointer = remember { HolidaySnowflakesPointerState() }
+    val snowflakesSuppression = remember { HolidaySnowflakesSuppression() }
 
     CompositionLocalProvider(
         LocalNavigationPalette provides palette,
         LocalUiAnimationsEnabled provides animationsEnabled,
         LocalHolidayDecorationsEnabled provides holidayDecorationsEnabled,
+        LocalHolidaySnowflakesSuppression provides snowflakesSuppression,
         LocalNameAnimation provides nameAnimation,
     ) {
         MaterialTheme(

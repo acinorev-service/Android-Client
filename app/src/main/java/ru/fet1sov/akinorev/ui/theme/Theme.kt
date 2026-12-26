@@ -108,7 +108,16 @@ fun AkinorevTheme(
                             while (true) {
                                 val event = awaitPointerEvent(PointerEventPass.Initial)
                                 when (event.type) {
-                                    PointerEventType.Press,
+                                    PointerEventType.Press -> {
+                                        val position = event.changes.lastOrNull()?.position
+                                        if (position != null) {
+                                            snowPointer.x = position.x
+                                            snowPointer.y = position.y
+                                            snowPointer.active = true
+                                            snowPointer.press(position.x, position.y)
+                                        }
+                                    }
+
                                     PointerEventType.Move,
                                     PointerEventType.Enter,
                                     PointerEventType.Scroll -> {

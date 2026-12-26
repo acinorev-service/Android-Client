@@ -38,12 +38,40 @@ class HolidaySnowflakesPointerState {
     var x: Float = 0f
     var y: Float = 0f
     var active: Boolean = false
+    var pressX: Float = 0f
+        private set
+    var pressY: Float = 0f
+        private set
+    var pressCount: Long = 0L
+        private set
+
+    fun press(x: Float, y: Float) {
+        pressX = x
+        pressY = y
+        pressCount += 1L
+    }
 }
 
 private class SnowflakeOffsets(count: Int) {
     val x = FloatArray(count)
     val y = FloatArray(count)
 }
+
+private class SnowflakeShatterState(count: Int) {
+    val respawnAt = FloatArray(count)
+    val particles = mutableListOf<Particle>()
+}
+
+private class Particle(
+    var x: Float,
+    var y: Float,
+    var vx: Float,
+    var vy: Float,
+    var ageSeconds: Float,
+    val lifetimeSeconds: Float,
+    val radiusPx: Float,
+    val alpha: Float,
+)
 
 private data class Snowflake(
     val xFraction: Float,
@@ -74,28 +102,53 @@ fun HolidaySnowflakes(
     val flakes = remember { createSnowflakes() }
     val snowflakePath = remember { buildSnowflakePath() }
     val offsets = remember(flakes) { SnowflakeOffsets(flakes.size) }
+    val shatterState = remember(flakes) { SnowflakeShatterState(flakes.size) }
+    val particleRandom = remember { Random(20261227) }
     val viewportWidth = remember { floatArrayOf(0f) }
     val viewportHeight = remember { floatArrayOf(0f) }
     val elapsedNanos = remember { mutableLongStateOf(0L) }
     val density = LocalDensity.current
 
-    LaunchedEffect(flakes, offsets, pointer, density) {
+    LaunchedEffect(flakes, offsets, shatterState, pointer, density) {
         val start = withFrameNanos { it }
         var lastFrame = start
+        var lastPressCount = pointer.pressCount
         while (true) {
             val frame = withFrameNanos { it }
             val dt = ((frame - lastFrame) / 1_000_000_000f).coerceIn(0f, 0.05f)
             lastFrame = frame
             val elapsedSeconds = (frame - start) / 1_000_000_000f
+            val viewportW = viewportWidth[0]
+            val viewportH = viewportHeight[0]
             updateOffsets(
                 flakes = flakes,
                 offsets = offsets,
                 elapsedSeconds = elapsedSeconds,
-                viewportWidth = viewportWidth[0],
-                viewportHeight = viewportHeight[0],
+                viewportWidth = viewportW,
+                viewportHeight = viewportH,
                 density = density.density,
                 pointer = pointer,
                 dt = dt,
+            )
+            if (pointer.pressCount != lastPressCount) {
+                lastPressCount = pointer.pressCount
+                shatterFlakes(
+                    flakes = flakes,
+                    offsets = offsets,
+                    shatterState = shatterState,
+                    elapsedSeconds = elapsedSeconds,
+                    pressX = pointer.pressX,
+                    pressY = pointer.pressY,
+                    viewportWidth = viewportW,
+                    viewportHeight = viewportH,
+                    density = density.density,
+                    random = particleRandom,
+                )
+            }
+            updateParticles(
+                particles = shatterState.particles,
+                dt = dt,
+                density = density.density,
             )
             elapsedNanos.longValue = frame - start
         }
@@ -112,16 +165,23 @@ fun HolidaySnowflakes(
     ) {
         val elapsedSeconds = elapsedNanos.longValue / 1_000_000_000f
         flakes.forEachIndexed { index, flake ->
-            drawSnowflake(
-                flake = flake,
-                elapsedSeconds = elapsedSeconds,
-                offsetX = offsets.x[index],
-                offsetY = offsets.y[index],
-                path = snowflakePath,
-                color = flakeColor,
-                glowColor = glowColor,
-            )
+            if (elapsedSeconds >= shatterState.respawnAt[index]) {
+                drawSnowflake(
+                    flake = flake,
+                    elapsedSeconds = elapsedSeconds,
+                    offsetX = offsets.x[index],
+                    offsetY = offsets.y[index],
+                    path = snowflakePath,
+                    color = flakeColor,
+                    glowColor = glowColor,
+                )
+            }
         }
+        drawParticles(
+            particles = shatterState.particles,
+            color = flakeColor,
+            glowColor = glowColor,
+        )
     }
 }
 
@@ -146,17 +206,9 @@ private fun updateOffsets(
         var targetY = 0f
 
         if (pointer.active && hasViewport) {
-            val fallFraction = ((elapsedSeconds / flake.durationSeconds) + flake.phaseOffset) % 1f
-            val driftPx = flake.driftDp * density
-            val swayPhase = (elapsedSeconds / flake.swayPeriodSeconds + flake.phaseOffset * 2f) *
-                (2f * PI.toFloat())
-            val centerX = flake.xFraction * viewportWidth +
-                driftPx * (fallFraction - 0.5f) +
-                sin(swayPhase) * driftPx * 0.5f
-            val centerY = (-0.1f + 1.2f * fallFraction) * viewportHeight
             val target = snowflakePushTarget(
-                centerX = centerX,
-                centerY = centerY,
+                centerX = flakeCenterX(flake, elapsedSeconds, viewportWidth, density),
+                centerY = flakeCenterY(flake, elapsedSeconds, viewportHeight),
                 pointerX = pointer.x,
                 pointerY = pointer.y,
                 fallbackAngle = flake.phaseOffset * 2f * PI.toFloat(),
@@ -193,6 +245,133 @@ internal fun snowflakePushTarget(
     val influence = 1f - distance / radiusPx
     val push = influence * influence * maxPushPx
     return Offset(directionX * push, directionY * push)
+}
+
+private fun flakeCenterX(
+    flake: Snowflake,
+    elapsedSeconds: Float,
+    viewportWidth: Float,
+    density: Float,
+): Float {
+    val fallFraction = ((elapsedSeconds / flake.durationSeconds) + flake.phaseOffset) % 1f
+    val driftPx = flake.driftDp * density
+    val swayPhase = (elapsedSeconds / flake.swayPeriodSeconds + flake.phaseOffset * 2f) *
+        (2f * PI.toFloat())
+    return flake.xFraction * viewportWidth +
+        driftPx * (fallFraction - 0.5f) +
+        sin(swayPhase) * driftPx * 0.5f
+}
+
+private fun flakeCenterY(
+    flake: Snowflake,
+    elapsedSeconds: Float,
+    viewportHeight: Float,
+): Float {
+    val fallFraction = ((elapsedSeconds / flake.durationSeconds) + flake.phaseOffset) % 1f
+    return (-0.1f + 1.2f * fallFraction) * viewportHeight
+}
+
+private fun shatterFlakes(
+    flakes: List<Snowflake>,
+    offsets: SnowflakeOffsets,
+    shatterState: SnowflakeShatterState,
+    elapsedSeconds: Float,
+    pressX: Float,
+    pressY: Float,
+    viewportWidth: Float,
+    viewportHeight: Float,
+    density: Float,
+    random: Random,
+) {
+    if (viewportWidth <= 0f || viewportHeight <= 0f) return
+    val shatterRadiusPx = ShatterRadiusDp * density
+    val shatterRadiusSquared = shatterRadiusPx * shatterRadiusPx
+    val fullCircle = 2f * PI.toFloat()
+
+    for (index in flakes.indices) {
+        if (elapsedSeconds < shatterState.respawnAt[index]) continue
+        val flake = flakes[index]
+        val centerX = flakeCenterX(flake, elapsedSeconds, viewportWidth, density) + offsets.x[index]
+        val centerY = flakeCenterY(flake, elapsedSeconds, viewportHeight) + offsets.y[index]
+        val dx = centerX - pressX
+        val dy = centerY - pressY
+        if (dx * dx + dy * dy > shatterRadiusSquared) continue
+
+        shatterState.respawnAt[index] = elapsedSeconds + ShatterRespawnSeconds
+        val flakeRadiusPx = flake.radiusDp * density
+        val baseAngle = random.nextFloat() * fullCircle
+        val angleStep = fullCircle / ParticleCount
+
+        for (particleIndex in 0 until ParticleCount) {
+            val angle = baseAngle + particleIndex * angleStep +
+                (random.nextFloat() - 0.5f) * ParticleAngleJitter
+            val speed = (ParticleMinSpeedDp + random.nextFloat() * ParticleSpeedSpreadDp) * density
+            val lifetime = ParticleMinLifetimeSeconds +
+                random.nextFloat() * ParticleLifetimeSpreadSeconds
+            val radius = (ParticleMinRadiusDp + random.nextFloat() * ParticleRadiusSpreadDp) * density
+            shatterState.particles += Particle(
+                x = centerX + cos(angle) * flakeRadiusPx * 0.4f,
+                y = centerY + sin(angle) * flakeRadiusPx * 0.4f,
+                vx = cos(angle) * speed,
+                vy = sin(angle) * speed,
+                ageSeconds = 0f,
+                lifetimeSeconds = lifetime,
+                radiusPx = radius,
+                alpha = flake.opacity,
+            )
+        }
+    }
+}
+
+private fun updateParticles(
+    particles: MutableList<Particle>,
+    dt: Float,
+    density: Float,
+) {
+    if (particles.isEmpty()) return
+    val drag = exp(-dt * ParticleDragRate)
+    val gravity = ParticleGravityDp * density
+    var writeIndex = 0
+    for (readIndex in particles.indices) {
+        val particle = particles[readIndex]
+        particle.ageSeconds += dt
+        if (particle.ageSeconds >= particle.lifetimeSeconds) continue
+        particle.x += particle.vx * dt
+        particle.y += particle.vy * dt
+        particle.vx *= drag
+        particle.vy = particle.vy * drag + gravity * dt
+        particles[writeIndex] = particle
+        writeIndex += 1
+    }
+    while (particles.size > writeIndex) {
+        particles.removeAt(particles.size - 1)
+    }
+}
+
+private fun DrawScope.drawParticles(
+    particles: List<Particle>,
+    color: Color,
+    glowColor: Color,
+) {
+    particles.forEach { particle ->
+        val progress = (particle.ageSeconds / particle.lifetimeSeconds).coerceIn(0f, 1f)
+        val alpha = particle.alpha * (1f - progress) * (1f - progress)
+        if (alpha <= 0.001f) return@forEach
+        val radius = particle.radiusPx * (1f - 0.35f * progress)
+        val center = Offset(particle.x, particle.y)
+        drawCircle(
+            color = glowColor,
+            alpha = alpha * GlowAlphaFactor,
+            radius = radius * 2.2f,
+            center = center,
+        )
+        drawCircle(
+            color = color,
+            alpha = alpha,
+            radius = radius,
+            center = center,
+        )
+    }
 }
 
 private fun createSnowflakes(): List<Snowflake> {
@@ -309,3 +488,15 @@ private const val CursorRadiusDp = 110f
 private const val CursorPushDp = 48f
 private const val OffsetEasingRate = 12f
 private const val OffsetSnapPx = 0.05f
+private const val ShatterRadiusDp = 64f
+private const val ShatterRespawnSeconds = 4f
+private const val ParticleCount = 8
+private const val ParticleAngleJitter = 0.3f
+private const val ParticleMinSpeedDp = 55f
+private const val ParticleSpeedSpreadDp = 65f
+private const val ParticleMinLifetimeSeconds = 0.5f
+private const val ParticleLifetimeSpreadSeconds = 0.45f
+private const val ParticleMinRadiusDp = 1.4f
+private const val ParticleRadiusSpreadDp = 1.4f
+private const val ParticleDragRate = 2.4f
+private const val ParticleGravityDp = 28f

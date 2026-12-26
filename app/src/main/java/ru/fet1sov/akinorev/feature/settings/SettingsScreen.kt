@@ -25,8 +25,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -62,6 +60,7 @@ import ru.fet1sov.akinorev.model.AppLanguage
 import ru.fet1sov.akinorev.model.AppTheme
 import ru.fet1sov.akinorev.model.NotificationPreferenceKey
 import ru.fet1sov.akinorev.ui.components.SkeletonBlock
+import ru.fet1sov.akinorev.ui.components.UCheckbox
 import ru.fet1sov.akinorev.ui.icons.AppIcon
 import ru.fet1sov.akinorev.ui.icons.AppIconKind
 import ru.fet1sov.akinorev.ui.navigation.NavigationPalette
@@ -739,39 +738,25 @@ private fun SettingsCheckboxRow(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val palette = navigationPalette()
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(top = 10.dp),
     ) {
-        Checkbox(
+        UCheckbox(
             checked = checked,
             onCheckedChange = onCheckedChange,
             enabled = enabled,
-            colors = CheckboxDefaults.colors(
-                checkedColor = palette.accent,
-                uncheckedColor = palette.barBorder,
-                checkmarkColor = palette.bar,
-                disabledCheckedColor = palette.barBorder,
-                disabledUncheckedColor = palette.barBorder.copy(alpha = 0.5f),
-            ),
+            label = title,
         )
-        Spacer(modifier = Modifier.width(4.dp))
         Text(
-            text = title,
-            color = if (enabled) palette.textPrimary else palette.textMuted,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
+            text = hint,
+            color = palette.textMuted,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            modifier = Modifier.padding(start = 30.dp, top = 2.dp),
         )
     }
-    Text(
-        text = hint,
-        color = palette.textMuted,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        modifier = Modifier.padding(start = 56.dp),
-    )
 }
 
 @Composable

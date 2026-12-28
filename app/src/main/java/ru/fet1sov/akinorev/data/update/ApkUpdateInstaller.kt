@@ -20,21 +20,19 @@ sealed interface InstallResult {
     data class Error(val message: String) : InstallResult
 }
 
-/**
- * Скачивает APK обновления во временный кэш, проверяет SHA-256 и передаёт файл
- * системному установщику через FileProvider. Разрешение «установка из
- * неизвестных источников» проверяется отдельно и запрашивается через настройки.
- */
 class ApkUpdateInstaller(
     private val context: Context,
     private val client: OkHttpClient,
 ) {
+    fun apkFile(update: AppUpdate): File =
+        File(updatesDir(), "akinorev-${update.versionCode}.apk")
+
     suspend fun download(
         update: AppUpdate,
         onProgress: (Float?) -> Unit,
     ): File = withContext(Dispatchers.IO) {
-        val dir = File(context.cacheDir, UPDATES_DIR).apply { mkdirs() }
-        val target = File(dir, "akinorev-${update.versionCode}.apk")
+        val dir = updatesDir().apply { mkdirs() }
+        val target = apkFile(update)
 
         if (target.isFile && target.length() > 0) {
             val existingHash = sha256(target)
@@ -42,6 +40,7 @@ class ApkUpdateInstaller(
                 onProgress(1f)
                 return@withContext target
             }
+            target.delete()
         }
 
         val request = Request.Builder().url(update.downloadUrl).build()
@@ -98,27 +97,34 @@ class ApkUpdateInstaller(
     }
 
     fun install(apk: File): InstallResult {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            !context.packageManager.canRequestPackageInstalls()
-        ) {
+        if (!isInstallPermissionGranted()) {
             return InstallResult.PermissionRequired
         }
+        val intent = buildInstallIntent(apk)
+            ?: return InstallResult.Error("cannot build install intent")
         return try {
-            val uri = FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                apk,
-            )
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, APK_MIME_TYPE)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
             context.startActivity(intent)
             InstallResult.Started
         } catch (error: Exception) {
             InstallResult.Error(error.message ?: "install failed")
         }
     }
+
+    fun buildInstallIntent(apk: File): Intent? = runCatching {
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            apk,
+        )
+        Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, APK_MIME_TYPE)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }.getOrNull()
+
+    fun isInstallPermissionGranted(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+            context.packageManager.canRequestPackageInstalls()
 
     fun openInstallPermissionSettings() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -128,6 +134,25 @@ class ApkUpdateInstaller(
         ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching { context.startActivity(intent) }
     }
+
+    fun deleteApk(update: AppUpdate) {
+        val target = apkFile(update)
+        target.delete()
+        File(target.parentFile, target.name + ".part").delete()
+    }
+
+    fun cleanupObsolete(currentVersionCode: Int) {
+        val dir = updatesDir()
+        if (!dir.isDirectory) return
+        val pattern = Regex("""akinorev-(\d+)\.apk(?:\.part)?""")
+        dir.listFiles()?.forEach { file ->
+            val match = pattern.matchEntire(file.name) ?: return@forEach
+            val version = match.groupValues[1].toIntOrNull() ?: return@forEach
+            if (version <= currentVersionCode) file.delete()
+        }
+    }
+
+    private fun updatesDir(): File = File(context.cacheDir, UPDATES_DIR)
 
     private fun sha256(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")

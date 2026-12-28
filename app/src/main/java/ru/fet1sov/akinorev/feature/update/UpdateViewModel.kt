@@ -5,24 +5,22 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import ru.fet1sov.akinorev.AcinorevApplication
+import ru.fet1sov.akinorev.BuildConfig
 import ru.fet1sov.akinorev.data.remote.AuthResult
 import ru.fet1sov.akinorev.data.update.ApkUpdateInstaller
 import ru.fet1sov.akinorev.data.update.AppUpdateRepository
-import ru.fet1sov.akinorev.data.update.InstallResult
+import ru.fet1sov.akinorev.data.update.UpdateError
+import ru.fet1sov.akinorev.data.update.UpdateJobState
+import ru.fet1sov.akinorev.data.update.UpdateManager
 import ru.fet1sov.akinorev.model.AppUpdate
-
-enum class UpdateError {
-    Network,
-    Download,
-    Verification,
-    Install,
-}
 
 sealed interface UpdateUiState {
     data object Idle : UpdateUiState
@@ -32,41 +30,95 @@ sealed interface UpdateUiState {
     data class Downloading(val update: AppUpdate, val progress: Float?) : UpdateUiState
     data class Installing(val update: AppUpdate) : UpdateUiState
     data class NeedsPermission(val update: AppUpdate) : UpdateUiState
+    data class Downloaded(val update: AppUpdate) : UpdateUiState
     data class Failed(val update: AppUpdate?, val error: UpdateError) : UpdateUiState
 }
 
 class UpdateViewModel(
     private val repository: AppUpdateRepository,
+    private val manager: UpdateManager,
     private val installer: ApkUpdateInstaller,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow<UpdateUiState>(UpdateUiState.Idle)
     val state: StateFlow<UpdateUiState> = mutableState.asStateFlow()
 
-    fun checkForUpdates(manual: Boolean) {
-        if (mutableState.value is UpdateUiState.Checking ||
-            mutableState.value is UpdateUiState.Downloading ||
-            mutableState.value is UpdateUiState.Installing
-        ) {
-            return
-        }
+    private val mutableMinimized = MutableStateFlow(false)
+    val minimized: StateFlow<Boolean> = mutableMinimized.asStateFlow()
+
+    private var checkingJob: Job? = null
+
+    init {
         viewModelScope.launch {
-            mutableState.value = UpdateUiState.Checking
-            when (val result = repository.checkForUpdate()) {
+            manager.state.collect(::applyJobState)
+        }
+    }
+
+    fun checkForUpdates(manual: Boolean) {
+        val jobState = manager.state.value
+        if (jobState is UpdateJobState.Downloading || jobState is UpdateJobState.Installing) return
+        if (mutableState.value is UpdateUiState.Checking) return
+        checkingJob?.cancel()
+        checkingJob = viewModelScope.launch {
+            val downloaded = withContext(Dispatchers.IO) {
+                manager.findDownloaded(BuildConfig.VERSION_CODE)
+            }
+            if (downloaded != null) {
+                if (!isJobActive()) {
+                    mutableState.value = UpdateUiState.Downloaded(downloaded)
+                    mutableMinimized.value = false
+                }
+                if (!manual) return@launch
+            } else if (!isJobActive()) {
+                mutableState.value = UpdateUiState.Checking
+            }
+
+            val result = repository.checkForUpdate()
+            if (isJobActive()) return@launch
+
+            when (result) {
                 is AuthResult.Success -> {
                     val update = result.value
-                    mutableState.value = when {
-                        update != null -> UpdateUiState.Available(update)
-                        manual -> UpdateUiState.UpToDate
-                        else -> UpdateUiState.Idle
+                    when {
+                        update != null && downloaded != null && update.versionCode > downloaded.versionCode -> {
+                            withContext(Dispatchers.IO) { manager.discardDownloaded() }
+                            mutableState.value = UpdateUiState.Available(update)
+                            mutableMinimized.value = false
+                        }
+
+                        update != null && downloaded != null && update.versionCode == downloaded.versionCode -> {
+                            mutableState.value = UpdateUiState.Downloaded(update)
+                            mutableMinimized.value = false
+                        }
+
+                        update != null && downloaded != null && downloaded.versionCode > update.versionCode -> {
+                            mutableState.value = UpdateUiState.Downloaded(downloaded)
+                            mutableMinimized.value = false
+                        }
+
+                        update != null -> {
+                            mutableState.value = UpdateUiState.Available(update)
+                            mutableMinimized.value = false
+                        }
+
+                        downloaded != null -> {
+                            mutableState.value = UpdateUiState.Downloaded(downloaded)
+                            mutableMinimized.value = false
+                        }
+
+                        else -> {
+                            mutableState.value = if (manual) UpdateUiState.UpToDate else UpdateUiState.Idle
+                            mutableMinimized.value = false
+                        }
                     }
                 }
 
                 is AuthResult.Failure -> {
-                    mutableState.value = if (manual) {
-                        UpdateUiState.Failed(null, UpdateError.Network)
-                    } else {
-                        UpdateUiState.Idle
+                    mutableState.value = when {
+                        downloaded != null -> UpdateUiState.Downloaded(downloaded)
+                        manual -> UpdateUiState.Failed(null, UpdateError.Network)
+                        else -> UpdateUiState.Idle
                     }
+                    mutableMinimized.value = false
                 }
             }
         }
@@ -74,52 +126,37 @@ class UpdateViewModel(
 
     fun startUpdate() {
         val update = activeUpdate() ?: return
-        if (mutableState.value is UpdateUiState.Downloading ||
-            mutableState.value is UpdateUiState.Installing
-        ) {
-            return
-        }
-        viewModelScope.launch {
-            mutableState.value = UpdateUiState.Downloading(update, null)
-            val apk = try {
-                installer.download(update) { progress ->
-                    mutableState.value = UpdateUiState.Downloading(update, progress)
-                }
-            } catch (cancel: CancellationException) {
-                throw cancel
-            } catch (error: Exception) {
-                val isVerification = error.message?.contains("sha256", ignoreCase = true) == true ||
-                    error.message?.contains("incomplete", ignoreCase = true) == true
-                mutableState.value = UpdateUiState.Failed(
-                    update,
-                    if (isVerification) UpdateError.Verification else UpdateError.Download,
-                )
-                return@launch
-            }
-
-            mutableState.value = UpdateUiState.Installing(update)
-            when (val result = installer.install(apk)) {
-                InstallResult.Started -> mutableState.value = UpdateUiState.Idle
-                InstallResult.PermissionRequired -> mutableState.value = UpdateUiState.NeedsPermission(update)
-                is InstallResult.Error -> mutableState.value = UpdateUiState.Failed(update, UpdateError.Install)
-            }
-        }
+        val jobState = manager.state.value
+        if (jobState is UpdateJobState.Downloading || jobState is UpdateJobState.Installing) return
+        checkingJob?.cancel()
+        manager.startUpdate(update)
     }
 
     fun openInstallPermissionSettings() {
         installer.openInstallPermissionSettings()
     }
 
+    fun minimize() {
+        if (activeUpdate() == null) return
+        mutableMinimized.value = true
+    }
+
+    fun expand() {
+        mutableMinimized.value = false
+    }
+
     fun dismiss() {
         val update = activeUpdate()
         if (update?.required == true) return
-        if (mutableState.value is UpdateUiState.Checking ||
-            mutableState.value is UpdateUiState.Downloading ||
-            mutableState.value is UpdateUiState.Installing
-        ) {
-            return
+        when (mutableState.value) {
+            is UpdateUiState.Checking,
+            is UpdateUiState.Downloading,
+            is UpdateUiState.Installing,
+            -> return
+            else -> Unit
         }
         mutableState.value = UpdateUiState.Idle
+        mutableMinimized.value = false
     }
 
     fun resetStatus() {
@@ -128,14 +165,42 @@ class UpdateViewModel(
         }
     }
 
-    private fun activeUpdate(): AppUpdate? = when (val current = mutableState.value) {
-        is UpdateUiState.Available -> current.update
-        is UpdateUiState.Downloading -> current.update
-        is UpdateUiState.Installing -> current.update
-        is UpdateUiState.NeedsPermission -> current.update
-        is UpdateUiState.Failed -> current.update
-        else -> null
+    private fun applyJobState(job: UpdateJobState) {
+        when (job) {
+            UpdateJobState.Idle -> {
+                val current = mutableState.value
+                if (current is UpdateUiState.Downloading || current is UpdateUiState.Installing) {
+                    mutableState.value = UpdateUiState.Idle
+                }
+                mutableMinimized.value = false
+            }
+
+            is UpdateJobState.Downloading -> {
+                mutableState.value = UpdateUiState.Downloading(job.update, job.progress)
+            }
+
+            is UpdateJobState.Installing -> {
+                mutableState.value = UpdateUiState.Installing(job.update)
+            }
+
+            is UpdateJobState.NeedsPermission -> {
+                mutableState.value = UpdateUiState.NeedsPermission(job.update)
+                mutableMinimized.value = false
+            }
+
+            is UpdateJobState.Failed -> {
+                mutableState.value = UpdateUiState.Failed(job.update, job.error)
+                mutableMinimized.value = false
+            }
+        }
     }
+
+    private fun isJobActive(): Boolean {
+        val jobState = manager.state.value
+        return jobState is UpdateJobState.Downloading || jobState is UpdateJobState.Installing
+    }
+
+    private fun activeUpdate(): AppUpdate? = mutableState.value.activeUpdate()
 
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
@@ -143,6 +208,7 @@ class UpdateViewModel(
                 val application = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as AcinorevApplication
                 UpdateViewModel(
                     repository = application.container.appUpdateRepository,
+                    manager = application.container.updateManager,
                     installer = application.container.apkUpdateInstaller,
                 )
             }

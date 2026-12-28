@@ -38,7 +38,7 @@ import ru.fet1sov.akinorev.feature.posts.CreatePostEvent
 import ru.fet1sov.akinorev.feature.posts.CreatePostViewModel
 import ru.fet1sov.akinorev.feature.presence.PresenceViewModel
 import ru.fet1sov.akinorev.feature.push.PushTokenViewModel
-import ru.fet1sov.akinorev.feature.update.UpdateDialog
+import ru.fet1sov.akinorev.feature.update.UpdateOverlay
 import ru.fet1sov.akinorev.feature.update.UpdateViewModel
 import ru.fet1sov.akinorev.model.ChatDestination
 import ru.fet1sov.akinorev.model.CreateDestination
@@ -65,6 +65,7 @@ fun AcinorevApp(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val createPostState by createPostViewModel.uiState.collectAsStateWithLifecycle()
     val updateState by updateViewModel.state.collectAsStateWithLifecycle()
+    val updateMinimized by updateViewModel.minimized.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -187,7 +188,10 @@ fun AcinorevApp(
                     }
                 },
         ) {
-            AcinorevNavHost(navController = navController)
+            AcinorevNavHost(
+                navController = navController,
+                updateViewModel = updateViewModel,
+            )
         }
 
         SnackbarHost(
@@ -197,14 +201,17 @@ fun AcinorevApp(
                 .navigationBarsPadding()
                 .padding(start = 16.dp, end = 16.dp, bottom = 104.dp),
         )
-    }
 
-    UpdateDialog(
-        state = updateState,
-        onDismiss = updateViewModel::dismiss,
-        onUpdate = updateViewModel::startUpdate,
-        onOpenPermissionSettings = updateViewModel::openInstallPermissionSettings,
-    )
+        UpdateOverlay(
+            state = updateState,
+            minimized = updateMinimized,
+            onDismiss = updateViewModel::dismiss,
+            onMinimize = updateViewModel::minimize,
+            onExpand = updateViewModel::expand,
+            onUpdate = updateViewModel::startUpdate,
+            onOpenPermissionSettings = updateViewModel::openInstallPermissionSettings,
+        )
+    }
 
     if (createPostState.isOpen) {
         CreatePostDialog(

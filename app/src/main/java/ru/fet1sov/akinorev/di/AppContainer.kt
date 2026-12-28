@@ -72,6 +72,8 @@ import ru.fet1sov.akinorev.data.social.SuggestedUsersRepository
 import ru.fet1sov.akinorev.data.update.ApkUpdateInstaller
 import ru.fet1sov.akinorev.data.update.AppUpdateRepository
 import ru.fet1sov.akinorev.data.update.DefaultAppUpdateRepository
+import ru.fet1sov.akinorev.data.update.UpdateManager
+import ru.fet1sov.akinorev.data.update.UpdateStore
 import ru.fet1sov.akinorev.push.FcmPushConfig
 import ru.fet1sov.akinorev.push.FcmPushConnection
 import ru.fet1sov.akinorev.push.FcmPushTokenSource
@@ -108,6 +110,8 @@ interface AppContainer {
     val paymentRepository: PaymentRepository
     val appUpdateRepository: AppUpdateRepository
     val apkUpdateInstaller: ApkUpdateInstaller
+    val updateStore: UpdateStore
+    val updateManager: UpdateManager
 }
 
 class DefaultAppContainer(
@@ -343,6 +347,18 @@ class DefaultAppContainer(
         ApkUpdateInstaller(
             context = applicationContext,
             client = networkModule.downloadClient,
+        )
+    }
+
+    override val updateStore: UpdateStore by lazy {
+        UpdateStore(applicationContext)
+    }
+
+    override val updateManager: UpdateManager by lazy {
+        UpdateManager(
+            context = applicationContext,
+            store = updateStore,
+            installer = apkUpdateInstaller,
         )
     }
 

@@ -52,7 +52,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import ru.fet1sov.akinorev.BuildConfig
 import ru.fet1sov.akinorev.R
-import ru.fet1sov.akinorev.feature.update.UpdateDialog
 import ru.fet1sov.akinorev.feature.update.UpdateUiState
 import ru.fet1sov.akinorev.feature.update.UpdateViewModel
 import ru.fet1sov.akinorev.model.AppCurrency
@@ -69,9 +68,9 @@ import ru.fet1sov.akinorev.ui.theme.ErrorRed
 
 @Composable
 fun SettingsScreen(
+    updateViewModel: UpdateViewModel,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory),
-    updateViewModel: UpdateViewModel = viewModel(factory = UpdateViewModel.Factory),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val updateState by updateViewModel.state.collectAsStateWithLifecycle()
@@ -218,13 +217,6 @@ fun SettingsScreen(
             }
         }
     }
-
-    UpdateDialog(
-        state = updateState,
-        onDismiss = updateViewModel::dismiss,
-        onUpdate = updateViewModel::startUpdate,
-        onOpenPermissionSettings = updateViewModel::openInstallPermissionSettings,
-    )
 }
 
 @Composable
@@ -260,6 +252,14 @@ private fun UpdatesSection(
     when (updateState) {
         is UpdateUiState.UpToDate -> Text(
             text = stringResource(R.string.settings_updates_up_to_date),
+            color = palette.accent,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(top = 10.dp),
+        )
+
+        is UpdateUiState.Downloaded -> Text(
+            text = stringResource(R.string.settings_updates_downloaded),
             color = palette.accent,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,

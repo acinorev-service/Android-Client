@@ -40,6 +40,7 @@ import ru.fet1sov.akinorev.feature.notifications.NotificationsScreen
 import ru.fet1sov.akinorev.feature.payments.PaymentScreen
 import ru.fet1sov.akinorev.feature.profile.ProfileScreen
 import ru.fet1sov.akinorev.feature.settings.SettingsScreen
+import ru.fet1sov.akinorev.feature.update.UpdateViewModel
 import ru.fet1sov.akinorev.feature.wallet.WalletScreen
 import ru.fet1sov.akinorev.model.CommunityDestination
 import ru.fet1sov.akinorev.model.ChatDestination
@@ -76,6 +77,7 @@ private const val ChatFadeMillis = 200
 @Composable
 fun AcinorevNavHost(
     navController: NavHostController,
+    updateViewModel: UpdateViewModel,
     modifier: Modifier = Modifier.fillMaxSize(),
 ) {
     val animationsEnabled = LocalUiAnimationsEnabled.current
@@ -237,7 +239,7 @@ fun AcinorevNavHost(
             EmojiCreateScreen(onClose = menuActions::closeEmojiCreate)
         }
         composable<SettingsDestination> {
-            SettingsScreen()
+            SettingsScreen(updateViewModel = updateViewModel)
         }
         composable<InventoryDestination> {
             InventoryScreen(onBack = { navController.popBackStack() })

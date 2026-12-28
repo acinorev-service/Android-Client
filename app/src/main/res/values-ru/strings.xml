@@ -960,16 +960,20 @@
     <string name="settings_updates_checking">Проверяем обновления…</string>
     <string name="settings_updates_up_to_date">Установлена последняя версия</string>
     <string name="settings_updates_check_failed">Не удалось проверить обновления</string>
+    <string name="settings_updates_downloaded">Обновление скачано — готово к установке</string>
 
     <string name="update_dialog_title">Доступно обновление</string>
     <string name="update_dialog_version">Версия %1$s</string>
     <string name="update_dialog_notes_title">Что нового</string>
-    <string name="update_dialog_update">Обновить</string>
+    <string name="update_dialog_update">Обновить приложение</string>
     <string name="update_dialog_later">Позже</string>
     <string name="update_dialog_retry">Повторить</string>
+    <string name="update_dialog_minimize">Свернуть</string>
     <string name="update_dialog_downloading">Загрузка…</string>
     <string name="update_dialog_downloading_percent">Загрузка… %1$d%%</string>
     <string name="update_dialog_installing">Запускаем установщик…</string>
+    <string name="update_dialog_downloaded_title">Обновление скачано</string>
+    <string name="update_dialog_downloaded_text">Обновление уже загружено. Установите его, чтобы перейти на новую версию.</string>
     <string name="update_dialog_required_note">Это обновление обязательно для продолжения работы</string>
     <string name="update_dialog_permission_text">Разрешите установку приложений из этого источника в системных настройках и попробуйте снова</string>
     <string name="update_dialog_open_settings">Открыть настройки</string>
@@ -978,6 +982,8 @@
     <string name="update_dialog_error_verify">Скачанный файл повреждён или загружен не полностью</string>
     <string name="update_dialog_error_install">Не удалось запустить установщик</string>
 
+    <string name="update_topbar_downloaded">Обновление скачано — нажмите, чтобы установить</string>
+    <string name="update_topbar_permission">Нужно разрешение на установку</string>
 
     <string name="update_notification_channel_name">Обновления приложения</string>
     <string name="update_notification_channel_description">Загрузка обновлений приложения</string>
@@ -991,6 +997,7 @@
     <string name="update_notification_download_failed_title">Не удалось скачать обновление</string>
     <string name="update_notification_install_failed_title">Не удалось запустить установщик</string>
 </resources>
+
 
 
 

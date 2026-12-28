@@ -7,6 +7,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,12 +18,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.awaitCancellation
 import ru.fet1sov.akinorev.feature.auth.login.LoginScreen
 import ru.fet1sov.akinorev.feature.auth.login.LoginViewModel
-import ru.fet1sov.akinorev.feature.update.UpdateDialog
+import ru.fet1sov.akinorev.feature.update.UpdateOverlay
 import ru.fet1sov.akinorev.feature.update.UpdateViewModel
 import ru.fet1sov.akinorev.ui.splash.SplashScreen
 import ru.fet1sov.akinorev.ui.system.AppLocale
@@ -46,6 +49,7 @@ class LoginActivity : ComponentActivity() {
                 val uiState by viewModel.uiState.collectAsStateWithLifecycle()
                 val updateViewModel: UpdateViewModel = viewModel(factory = UpdateViewModel.Factory)
                 val updateState by updateViewModel.state.collectAsStateWithLifecycle()
+                val updateMinimized by updateViewModel.minimized.collectAsStateWithLifecycle()
                 val lifecycleOwner = LocalLifecycleOwner.current
                 var splashDone by rememberSaveable { mutableStateOf(false) }
 
@@ -63,45 +67,50 @@ class LoginActivity : ComponentActivity() {
                     }
                 }
 
-                Crossfade(
-                    targetState = splashDone,
-                    animationSpec = tween(durationMillis = SplashFadeMillis),
-                    label = "splash",
-                ) { done ->
-                    if (done) {
-                        LoginScreen(
-                            uiState = uiState,
-                            onUsernameChange = viewModel::onUsernameChange,
-                            onPasswordChange = viewModel::onPasswordChange,
-                            onTogglePasswordVisibility = viewModel::onTogglePasswordVisibility,
-                            onSubmit = viewModel::onSubmit,
-                            onNavigateToRegister = ::openRegister,
-                            onOpenQrLogin = viewModel::openQrLogin,
-                            onCloseQrLogin = viewModel::closeQrLogin,
-                            onQrTokenDetected = viewModel::inspectQr,
-                            onApproveQrLogin = viewModel::approveQr,
-                            onRejectQrLogin = viewModel::rejectQr,
-                        )
-                    } else {
-                        SplashScreen(
-                            onFinished = { splashDone = true },
-                            isWaiting = uiState.isInitializing || uiState.isRestoring || uiState.isServerUnavailable,
-                            errorText = if (uiState.isServerUnavailable) {
-                                stringResource(R.string.splash_server_unavailable)
-                            } else {
-                                null
-                            },
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Crossfade(
+                        targetState = splashDone,
+                        animationSpec = tween(durationMillis = SplashFadeMillis),
+                        label = "splash",
+                    ) { done ->
+                        if (done) {
+                            LoginScreen(
+                                uiState = uiState,
+                                onUsernameChange = viewModel::onUsernameChange,
+                                onPasswordChange = viewModel::onPasswordChange,
+                                onTogglePasswordVisibility = viewModel::onTogglePasswordVisibility,
+                                onSubmit = viewModel::onSubmit,
+                                onNavigateToRegister = ::openRegister,
+                                onOpenQrLogin = viewModel::openQrLogin,
+                                onCloseQrLogin = viewModel::closeQrLogin,
+                                onQrTokenDetected = viewModel::inspectQr,
+                                onApproveQrLogin = viewModel::approveQr,
+                                onRejectQrLogin = viewModel::rejectQr,
+                            )
+                        } else {
+                            SplashScreen(
+                                onFinished = { splashDone = true },
+                                isWaiting = uiState.isInitializing || uiState.isRestoring || uiState.isServerUnavailable,
+                                errorText = if (uiState.isServerUnavailable) {
+                                    stringResource(R.string.splash_server_unavailable)
+                                } else {
+                                    null
+                                },
+                            )
+                        }
+                    }
+
+                    if (splashDone && !uiState.isAuthenticated) {
+                        UpdateOverlay(
+                            state = updateState,
+                            minimized = updateMinimized,
+                            onDismiss = updateViewModel::dismiss,
+                            onMinimize = updateViewModel::minimize,
+                            onExpand = updateViewModel::expand,
+                            onUpdate = updateViewModel::startUpdate,
+                            onOpenPermissionSettings = updateViewModel::openInstallPermissionSettings,
                         )
                     }
-                }
-
-                if (splashDone && !uiState.isAuthenticated) {
-                    UpdateDialog(
-                        state = updateState,
-                        onDismiss = updateViewModel::dismiss,
-                        onUpdate = updateViewModel::startUpdate,
-                        onOpenPermissionSettings = updateViewModel::openInstallPermissionSettings,
-                    )
                 }
             }
         }

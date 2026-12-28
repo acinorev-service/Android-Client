@@ -5,8 +5,11 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -17,13 +20,18 @@ import ru.fet1sov.akinorev.BuildConfig
 import ru.fet1sov.akinorev.data.auth.AuthRepository
 import ru.fet1sov.akinorev.data.auth.SessionState
 import ru.fet1sov.akinorev.data.catalog.CatalogRepository
+import ru.fet1sov.akinorev.data.messages.MessengerSession
 import ru.fet1sov.akinorev.data.play.GamePaymentData
 import ru.fet1sov.akinorev.data.play.GamePlatformRepository
 import ru.fet1sov.akinorev.data.play.GameUrlResolver
 import ru.fet1sov.akinorev.data.play.PlaySessionRepository
 import ru.fet1sov.akinorev.data.remote.AuthResult
+import ru.fet1sov.akinorev.data.search.SearchRepository
 import ru.fet1sov.akinorev.data.settings.AppSettingsRepository
 import ru.fet1sov.akinorev.model.CatalogGame
+import ru.fet1sov.akinorev.model.Conversation
+import ru.fet1sov.akinorev.model.SearchCategory
+import ru.fet1sov.akinorev.model.SearchResult
 import ru.fet1sov.akinorev.ui.components.apiOrigin
 import java.security.SecureRandom
 import java.util.Locale
@@ -58,15 +66,39 @@ class PlayViewModel(
     private val gameUrlResolver: GameUrlResolver,
     private val gamePlatformRepository: GamePlatformRepository,
     private val appSettingsRepository: AppSettingsRepository,
+    private val messengerSession: MessengerSession,
+    private val searchRepository: SearchRepository,
+    private val initialRoom: String = "",
 ) : ViewModel() {
     private val mutableUiState = MutableStateFlow(
-        PlayUiState(
+        initialPlayUiState(),
+    )
+    val uiState: StateFlow<PlayUiState> = mutableUiState.asStateFlow()
+
+    private val mutableInviteState = MutableStateFlow(
+        GameInviteUiState(
+            isAuthPending = authRepository.session.value is SessionState.Loading,
+            isAuthenticated = authRepository.session.value is SessionState.Authorized,
+        ),
+    )
+    val inviteState: StateFlow<GameInviteUiState> = mutableInviteState.asStateFlow()
+
+    private val mutableEvents = MutableSharedFlow<PlayEvent>(extraBufferCapacity = 4)
+    val events: SharedFlow<PlayEvent> = mutableEvents
+
+    private var searchJob: Job? = null
+    private var copyJob: Job? = null
+
+    private fun initialPlayUiState(): PlayUiState {
+        val normalizedRoom = initialRoom.trim().uppercase()
+        return PlayUiState(
             gameId = gameId,
             fallbackTitle = fallbackTitle,
             gameUrl = "",
-        ),
-    )
-    val uiState: StateFlow<PlayUiState> = mutableUiState.asStateFlow()
+            roomCode = normalizedRoom,
+            inviteLink = if (normalizedRoom.isNotBlank()) buildInviteLink(gameId, normalizedRoom) else "",
+        )
+    }
 
     val platformBridge = GamePlatformBridge(
         gameId = gameId,
@@ -100,11 +132,203 @@ class PlayViewModel(
     init {
         observePlayers()
         observeSession()
+        observeInviteState()
         load()
         viewModelScope.launch { authRepository.restoreSession() }
     }
 
     fun retry() = load()
+
+    fun openInvite() {
+        ensureRoom()
+        searchJob?.cancel()
+        copyJob?.cancel()
+        mutableInviteState.update {
+            it.copy(
+                isOpen = true,
+                selected = emptyList(),
+                query = "",
+                found = emptyList(),
+                isSearching = false,
+                addingUserKey = null,
+                isSending = false,
+                failed = false,
+                isCopied = false,
+            )
+        }
+        val state = mutableInviteState.value
+        if (!state.isAuthenticated) return
+        messengerSession.start()
+        if (state.conversations.isEmpty()) {
+            viewModelScope.launch {
+                runCatching { messengerSession.loadConversations() }
+                    .onFailure { mutableInviteState.update { it.copy(failed = true) } }
+            }
+        }
+    }
+
+    fun closeInvite() {
+        searchJob?.cancel()
+        copyJob?.cancel()
+        mutableInviteState.update {
+            it.copy(isOpen = false, isSending = false, isCopied = false)
+        }
+    }
+
+    fun onInviteLinkCopied() {
+        mutableInviteState.update { it.copy(isCopied = true) }
+        copyJob?.cancel()
+        copyJob = viewModelScope.launch {
+            delay(InviteCopiedResetMillis)
+            mutableInviteState.update { it.copy(isCopied = false) }
+        }
+    }
+
+    fun onInviteQueryChange(value: String) {
+        searchJob?.cancel()
+        val query = value.trim()
+        mutableInviteState.update {
+            it.copy(
+                query = value,
+                isSearching = false,
+                found = if (query.length < InviteSearchMinQuery) emptyList() else it.found,
+            )
+        }
+        if (query.length < InviteSearchMinQuery || !mutableInviteState.value.isAuthenticated) {
+            mutableInviteState.update { it.copy(found = emptyList(), isSearching = false) }
+            return
+        }
+        searchJob = viewModelScope.launch {
+            delay(InviteSearchDebounceMillis)
+            mutableInviteState.update { it.copy(isSearching = true) }
+            val users = try {
+                when (val result = searchRepository.search(query, InviteSearchLimit)) {
+                    is AuthResult.Success -> {
+                        val current = mutableInviteState.value
+                        val selfId = (authRepository.session.value as? SessionState.Authorized)?.user?.id.orEmpty()
+                        val knownNames = current.conversations.map { it.username.lowercase() }.toSet()
+                        val userCategory = result.value.groups
+                            .firstOrNull { it.category == SearchCategory.Users }
+                        userCategory?.results
+                            .orEmpty()
+                            .filterIsInstance<SearchResult.User>()
+                            .filter { !it.isService && it.id != selfId }
+                            .filter { it.username.lowercase() !in knownNames }
+                            .distinctBy { it.username.lowercase() }
+                            .take(InviteSearchLimit)
+                            .map { user ->
+                                InviteFoundUserUi(
+                                    id = user.id,
+                                    username = user.username,
+                                    avatar = user.avatarPath,
+                                    bio = user.bio,
+                                )
+                            }
+                    }
+
+                    is AuthResult.Failure -> emptyList()
+                }
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (_: Throwable) {
+                emptyList()
+            }
+            if (mutableInviteState.value.query.trim() != query) {
+                mutableInviteState.update { it.copy(isSearching = false) }
+                return@launch
+            }
+            mutableInviteState.update { it.copy(found = users, isSearching = false) }
+        }
+    }
+
+    fun toggleInviteConversation(conversationId: String) {
+        val state = mutableInviteState.value
+        if (state.selected.any { it.id == conversationId }) {
+            mutableInviteState.update { current ->
+                current.copy(selected = current.selected.filterNot { it.id == conversationId })
+            }
+            return
+        }
+        val peer = state.conversations.firstOrNull { it.id == conversationId } ?: return
+        mutableInviteState.update { current ->
+            if (current.selected.any { it.id == peer.id }) current
+            else current.copy(selected = current.selected + peer)
+        }
+    }
+
+    fun toggleInviteFoundUser(user: InviteFoundUserUi) {
+        val state = mutableInviteState.value
+        if (state.selected.any { it.username.equals(user.username, ignoreCase = true) }) {
+            mutableInviteState.update { current ->
+                current.copy(
+                    selected = current.selected.filterNot {
+                        it.username.equals(user.username, ignoreCase = true)
+                    },
+                )
+            }
+            return
+        }
+        if (state.addingUserKey != null) return
+        mutableInviteState.update { it.copy(addingUserKey = user.key, failed = false) }
+        viewModelScope.launch {
+            try {
+                val conversation = messengerSession.requestConversation(user.username)
+                if (conversation == null) {
+                    mutableInviteState.update { it.copy(failed = true) }
+                    return@launch
+                }
+                val peer = InvitePeerUi(
+                    id = conversation.id,
+                    userId = conversation.peerUserId,
+                    username = conversation.peerUsername.ifBlank { user.username },
+                    avatar = conversation.peerAvatar.ifBlank { user.avatar },
+                )
+                mutableInviteState.update { current ->
+                    if (current.selected.any { it.id == peer.id }) current
+                    else current.copy(selected = current.selected + peer)
+                }
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (_: Throwable) {
+                mutableInviteState.update { it.copy(failed = true) }
+            } finally {
+                mutableInviteState.update { it.copy(addingUserKey = null) }
+            }
+        }
+    }
+
+    fun sendInvites(messageText: String) {
+        val state = mutableInviteState.value
+        if (!state.isAuthenticated || state.selected.isEmpty() || state.isSending) return
+        if (mutableUiState.value.roomCode.isBlank() || messageText.isBlank()) return
+        mutableInviteState.update { it.copy(isSending = true, failed = false) }
+        viewModelScope.launch {
+            var sent = 0
+            try {
+                for (peer in state.selected) {
+                    if (!messengerSession.canSendMessage(peer.id)) continue
+                    if (messengerSession.sendMessage(peer.id, messageText)) sent += 1
+                }
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (_: Throwable) {
+                sent = 0
+            }
+            if (sent == 0) {
+                mutableInviteState.update { it.copy(isSending = false, failed = true) }
+                return@launch
+            }
+            mutableInviteState.update {
+                it.copy(
+                    isSending = false,
+                    isOpen = false,
+                    selected = emptyList(),
+                    failed = false,
+                )
+            }
+            mutableEvents.tryEmit(PlayEvent.InviteSent(sent))
+        }
+    }
 
     fun toggleFullscreen() {
         mutableUiState.update { it.copy(isFullscreen = !it.isFullscreen) }
@@ -226,6 +450,41 @@ class PlayViewModel(
         }
     }
 
+    private fun observeInviteState() {
+        viewModelScope.launch {
+            messengerSession.conversations.collect { list ->
+                mutableInviteState.update { it.copy(conversations = list.toInvitePeers()) }
+            }
+        }
+        viewModelScope.launch {
+            messengerSession.isLoadingList.collect { loading ->
+                mutableInviteState.update { it.copy(isLoadingConversations = loading) }
+            }
+        }
+        viewModelScope.launch {
+            authRepository.session.collect { state ->
+                val pending = state is SessionState.Loading
+                val authorized = state is SessionState.Authorized
+                mutableInviteState.update { current ->
+                    if (authorized) {
+                        current.copy(isAuthPending = pending, isAuthenticated = true)
+                    } else {
+                        current.copy(
+                            isAuthPending = pending,
+                            isAuthenticated = false,
+                            selected = emptyList(),
+                            query = "",
+                            found = emptyList(),
+                            isSearching = false,
+                            addingUserKey = null,
+                            failed = false,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     private fun startSessionIfNeeded() {
         val state = mutableUiState.value
         if (startedSession || gameId.isBlank()) return
@@ -249,6 +508,8 @@ class PlayViewModel(
 
     override fun onCleared() {
         platformBridge.detach()
+        searchJob?.cancel()
+        copyJob?.cancel()
         heartbeatJob?.cancel()
         heartbeatJob = null
         if (startedSession) {
@@ -263,8 +524,12 @@ class PlayViewModel(
         private const val HeartbeatIntervalMillis = 60_000L
         private const val RoomLength = 6
         private const val RoomAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        private const val InviteSearchDebounceMillis = 250L
+        private const val InviteSearchMinQuery = 2
+        private const val InviteSearchLimit = 5
+        private const val InviteCopiedResetMillis = 2_000L
 
-        fun factory(gameId: String, title: String): ViewModelProvider.Factory = viewModelFactory {
+        fun factory(gameId: String, title: String, room: String = ""): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val application = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as AcinorevApplication
                 PlayViewModel(
@@ -276,11 +541,26 @@ class PlayViewModel(
                     gameUrlResolver = application.container.gameUrlResolver,
                     gamePlatformRepository = application.container.gamePlatformRepository,
                     appSettingsRepository = application.container.appSettingsRepository,
+                    messengerSession = application.container.messengerSession,
+                    searchRepository = application.container.searchRepository,
+                    initialRoom = room,
                 )
             }
         }
     }
 }
+
+private fun List<Conversation>.toInvitePeers(): List<InvitePeerUi> =
+    filter { !it.peerIsService && !it.isBlocked && !it.isPending && !it.isNotes }
+        .map { conversation ->
+            InvitePeerUi(
+                id = conversation.id,
+                userId = if (conversation.isGroup) conversation.id else conversation.peerUserId,
+                username = conversation.displayName,
+                avatar = if (conversation.isGroup) conversation.avatar else conversation.peerAvatar,
+            )
+        }
+        .filter { it.username.isNotBlank() }
 
 internal fun buildGameUrl(gameId: String, room: String?): String {
     val origin = apiOrigin(BuildConfig.API_BASE_URL)

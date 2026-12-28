@@ -3,7 +3,7 @@
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -54,6 +54,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ru.fet1sov.akinorev.AcinorevApplication
 import ru.fet1sov.akinorev.R
 import ru.fet1sov.akinorev.data.play.GamePaymentData
+import ru.fet1sov.akinorev.feature.messages.chat.buildGameInviteMarker
 import ru.fet1sov.akinorev.model.AppCurrency
 import ru.fet1sov.akinorev.model.CatalogGame
 import ru.fet1sov.akinorev.ui.components.ModalSheet
@@ -82,9 +83,11 @@ fun PlayScreen(
     title: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: PlayViewModel = viewModel(factory = PlayViewModel.factory(gameId, title)),
+    room: String = "",
+    viewModel: PlayViewModel = viewModel(factory = PlayViewModel.factory(gameId, title, room)),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val inviteState by viewModel.inviteState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val app = context.applicationContext as AcinorevApplication
     val settings by app.container.appSettingsRepository.settings.collectAsStateWithLifecycle()
@@ -93,11 +96,21 @@ fun PlayScreen(
 
     var isPageLoading by remember { mutableStateOf(true) }
     var hasPageError by remember { mutableStateOf(false) }
-    var isInviteOpen by remember { mutableStateOf(false) }
-    var isLinkCopied by remember { mutableStateOf(false) }
 
     val release = rememberReleaseCountdown(uiState.game?.releaseAtMillis)
     val playerMounted = uiState.game != null && !uiState.isReleasePending && !uiState.isUnavailable
+
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            when (event) {
+                is PlayEvent.InviteSent -> Toast.makeText(
+                    context,
+                    context.getString(R.string.play_invite_sent, event.count),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+    }
 
     LaunchedEffect(uiState.isReleasePending, release.pending) {
         if (uiState.isReleasePending && !release.pending && uiState.game?.releaseAtMillis != null) {
@@ -227,27 +240,33 @@ fun PlayScreen(
                 PlayToolbar(
                     uiState = uiState,
                     palette = palette,
-                    onInvite = {
-                        viewModel.ensureRoom()
-                        isLinkCopied = false
-                        isInviteOpen = true
-                    },
+                    onInvite = viewModel::openInvite,
                 )
             }
         }
     }
 
-    if (isInviteOpen) {
-        InviteDialog(
+    if (inviteState.isOpen) {
+        GameInviteModal(
             roomCode = uiState.roomCode,
             inviteLink = uiState.inviteLink,
-            isCopied = isLinkCopied,
+            state = inviteState,
+            palette = palette,
+            onQueryChange = viewModel::onInviteQueryChange,
+            onToggleConversation = viewModel::toggleInviteConversation,
+            onToggleFoundUser = viewModel::toggleInviteFoundUser,
             onCopy = {
                 copyToClipboard(context, uiState.inviteLink)
-                isLinkCopied = true
+                viewModel.onInviteLinkCopied()
             },
-            onShare = { shareInvite(context, uiState.title, uiState.inviteLink) },
-            onDismiss = { isInviteOpen = false },
+            onSend = {
+                val message = listOf(
+                    context.getString(R.string.play_invite_message, uiState.title),
+                    buildGameInviteMarker(uiState.gameId, uiState.roomCode),
+                ).joinToString("\n\n")
+                viewModel.sendInvites(message)
+            },
+            onDismiss = viewModel::closeInvite,
         )
     }
 
@@ -262,11 +281,6 @@ fun PlayScreen(
         )
     }
 
-    LaunchedEffect(isLinkCopied) {
-        if (!isLinkCopied) return@LaunchedEffect
-        kotlinx.coroutines.delay(2_000)
-        isLinkCopied = false
-    }
 }
 
 @Composable
@@ -689,91 +703,6 @@ private fun paymentErrorMessage(code: String): String = when (code) {
 }
 
 @Composable
-private fun InviteDialog(
-    roomCode: String,
-    inviteLink: String,
-    isCopied: Boolean,
-    onCopy: () -> Unit,
-    onShare: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val palette = navigationPalette()
-    ModalSheet(
-        onDismissRequest = onDismiss,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        ModalSheetTitle(text = stringResource(R.string.play_invite_title))
-        Text(
-            text = stringResource(R.string.play_invite_hint),
-            color = palette.textMuted,
-            fontSize = 13.sp,
-            lineHeight = 18.sp,
-        )
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(palette.barBorder.copy(alpha = 0.25f))
-                .padding(14.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.play_room),
-                color = palette.textMuted,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                text = roomCode,
-                color = palette.textPrimary,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Black,
-                modifier = Modifier.padding(vertical = 4.dp),
-            )
-            Text(
-                text = inviteLink,
-                color = palette.textMuted,
-                fontSize = 12.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (isCopied) {
-            Text(
-                text = stringResource(R.string.play_link_copied),
-                color = palette.accent,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-        ) {
-            TextButton(onClick = onCopy) {
-                Text(
-                    text = stringResource(R.string.play_copy_link),
-                    color = palette.textPrimary,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            Button(
-                onClick = onShare,
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.idleContent,
-                    contentColor = palette.bar,
-                ),
-            ) {
-                Text(
-                    text = stringResource(R.string.play_share_link),
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun PlayerSystemBarsEffect(
     isFullscreen: Boolean,
     appDarkTheme: Boolean,
@@ -816,18 +745,6 @@ private fun copyToClipboard(context: Context, value: String) {
     if (value.isBlank()) return
     val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
     manager.setPrimaryClip(ClipData.newPlainText("game-invite", value))
-}
-
-private fun shareInvite(context: Context, title: String, link: String) {
-    if (link.isBlank()) return
-    val intent = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(Intent.EXTRA_SUBJECT, title)
-        putExtra(Intent.EXTRA_TEXT, "$title\n$link")
-    }
-    runCatching {
-        context.startActivity(Intent.createChooser(intent, title))
-    }
 }
 
 private fun headerTopColor(palette: NavigationPalette): Color = lerp(palette.bar, palette.screen, 0.5f)

@@ -17,6 +17,12 @@ private val GameInviteMarker = Regex(
     "\\[\\[mt-invite:([A-Za-z0-9-]{1,64}):([A-Z0-9]{3,12}):(\\d{10,16})]]",
 )
 
+internal fun buildGameInviteMarker(
+    gameId: String,
+    room: String,
+    createdAtMillis: Long = System.currentTimeMillis(),
+): String = "[[mt-invite:$gameId:${room.uppercase()}:$createdAtMillis]]"
+
 internal fun parseGameInvite(text: String): GameInviteRaw? {
     if (text.isEmpty()) return null
     val match = GameInviteMarker.find(text) ?: return null

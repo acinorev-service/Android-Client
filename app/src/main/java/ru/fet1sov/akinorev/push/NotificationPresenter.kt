@@ -21,6 +21,8 @@ import ru.fet1sov.akinorev.ui.components.resolveAvatarUrl
 
 object NotificationPresenter {
     private const val AvatarTimeoutMs = 2500L
+private const val ServiceFlag = "service"
+private const val ServiceAvatarPath = "/veronica-avatar.png"
 
     suspend fun show(context: Context, message: PushMessage) {
         if (!canPostNotifications(context)) return
@@ -65,6 +67,9 @@ object NotificationPresenter {
     }
 
     private suspend fun actorIcon(context: Context, message: PushMessage): Bitmap? {
+        if (message.isServiceAccount()) {
+            return BitmapFactory.decodeResource(context.resources, R.drawable.veronica_avatar)
+        }
         val userId = message.avatarUserId?.takeIf { it.isNotBlank() } ?: return null
 
         val url = resolveAvatarUrl(message.avatar.orEmpty(), userId)
@@ -74,6 +79,9 @@ object NotificationPresenter {
         }
         return BitmapFactory.decodeResource(context.resources, R.drawable.no_avatar_notification)
     }
+
+    private fun PushMessage.isServiceAccount(): Boolean =
+        data[ServiceFlag] == "true" || avatar == ServiceAvatarPath
 
     private fun AvatarImage.toBitmap(): Bitmap? = when (this) {
         is AvatarImage.Still -> bitmap

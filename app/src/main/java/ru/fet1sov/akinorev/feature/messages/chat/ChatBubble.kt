@@ -119,7 +119,7 @@ fun ChatBubble(
     onOpenForwardedProfile: () -> Unit,
     onOpenLink: (String) -> Unit,
     onOpenProfile: (String) -> Unit,
-    onJoinGame: (String, String) -> Unit,
+    onJoinGame: (String, String, String) -> Unit,
     senderPlaying: String = "",
     presenceKnown: Boolean = false,
 ) {
@@ -429,7 +429,7 @@ fun ChatBubble(
                                 contentColor = contentColor,
                                 senderPlaying = senderPlaying,
                                 presenceKnown = presenceKnown,
-                                onJoin = { onJoinGame(invite.gameId, invite.gameTitle) },
+                                onJoin = { onJoinGame(invite.gameId, invite.gameTitle, invite.room) },
                             )
                         }
 
@@ -438,7 +438,7 @@ fun ChatBubble(
                             ServiceModerationCard(
                                 event = event,
                                 palette = palette,
-                                onOpenGame = { onJoinGame(event.gameId, event.gameTitle) },
+                                onOpenGame = { onJoinGame(event.gameId, event.gameTitle, "") },
                             )
                         }
 

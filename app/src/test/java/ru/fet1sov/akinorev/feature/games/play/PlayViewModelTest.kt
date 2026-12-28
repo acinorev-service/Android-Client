@@ -19,12 +19,18 @@ import ru.fet1sov.akinorev.data.auth.asDomain
 import ru.fet1sov.akinorev.data.catalog.DefaultCatalogRepository
 import ru.fet1sov.akinorev.data.remote.ApiClient
 import ru.fet1sov.akinorev.data.remote.dto.CatalogGamePayloadDto
+import ru.fet1sov.akinorev.feature.messages.chat.buildGameInviteMarker
+import ru.fet1sov.akinorev.model.Conversation
+import ru.fet1sov.akinorev.model.ConversationBlockState
+import ru.fet1sov.akinorev.model.ConversationStatus
 import ru.fet1sov.akinorev.testing.ApiFixtures
 import ru.fet1sov.akinorev.testing.FakeAcinorevApi
 import ru.fet1sov.akinorev.testing.FakeAppSettingsRepository
 import ru.fet1sov.akinorev.testing.FakeGamePlatformRepository
 import ru.fet1sov.akinorev.testing.FakeGameUrlResolver
+import ru.fet1sov.akinorev.testing.FakeMessengerSession
 import ru.fet1sov.akinorev.testing.FakePlaySessionRepository
+import ru.fet1sov.akinorev.testing.FakeSearchRepository
 import ru.fet1sov.akinorev.testing.InMemorySessionStorage
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -39,11 +45,17 @@ class PlayViewModelTest {
     private val gameUrlResolver = FakeGameUrlResolver()
     private val gamePlatformRepository = FakeGamePlatformRepository()
     private val appSettingsRepository = FakeAppSettingsRepository()
+    private val messengerSession = FakeMessengerSession()
+    private val searchRepository = FakeSearchRepository()
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule(mainDispatcher)
 
-    private fun viewModel(gameId: String = "game-1", title: String = "Neon Runner") = PlayViewModel(
+    private fun viewModel(
+        gameId: String = "game-1",
+        title: String = "Neon Runner",
+        room: String = "",
+    ) = PlayViewModel(
         gameId = gameId,
         fallbackTitle = title,
         catalogRepository = catalogRepository,
@@ -52,6 +64,28 @@ class PlayViewModelTest {
         gameUrlResolver = gameUrlResolver,
         gamePlatformRepository = gamePlatformRepository,
         appSettingsRepository = appSettingsRepository,
+        messengerSession = messengerSession,
+        searchRepository = searchRepository,
+        initialRoom = room,
+    )
+
+    private fun conversation(id: String = "c1", peer: String = "alice") = Conversation(
+        id = id,
+        peerUserId = "u-$peer",
+        peerUsername = peer,
+        peerAvatar = "",
+        peerDhPubKey = "",
+        peerLastSeenMillis = null,
+        peerLastSeenDevice = "",
+        peerIsSubscribed = false,
+        peerNameColor = "",
+        peerNameAnimation = "",
+        status = ConversationStatus.Active,
+        lastAtMillis = 1_000L,
+        unread = 0,
+        requesterId = "u-$peer",
+        isIncoming = false,
+        blockState = ConversationBlockState.None,
     )
 
     @Test
@@ -153,6 +187,70 @@ class PlayViewModelTest {
 
         viewModel.onOrientationChanged(isLandscape = false)
         assertFalse(viewModel.uiState.value.isFullscreen)
+    }
+
+    @Test
+    fun initialRoom_isAppliedToUrlAndInviteLink() = runTest(mainDispatcher) {
+        api.onGetGame = { ApiFixtures.success(CatalogGamePayloadDto(game = ApiFixtures.catalogGame())) }
+        api.onGetGamePlayers = { ApiFixtures.success(ApiFixtures.gamePlayers("game-1", 0)) }
+
+        val viewModel = viewModel(room = "ab12cd")
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals("AB12CD", state.roomCode)
+        assertTrue(state.inviteLink.contains("/play/game-1?room=AB12CD"))
+        assertTrue(state.gameUrl.contains("room=AB12CD"))
+    }
+
+    @Test
+    fun invite_sendsMessageWithMarkerToSelectedConversation() = runTest(mainDispatcher) {
+        sessionManager.save(ApiFixtures.user.asDomain(), ApiFixtures.tokens.asDomain())
+        api.onGetGame = { ApiFixtures.success(CatalogGamePayloadDto(game = ApiFixtures.catalogGame())) }
+        api.onGetGamePlayers = { ApiFixtures.success(ApiFixtures.gamePlayers("game-1", 0)) }
+        messengerSession.conversations.value = listOf(
+            conversation(id = "c1", peer = "alice"),
+            conversation(id = "c2", peer = "bob"),
+        )
+
+        val viewModel = viewModel()
+        runCurrent()
+
+        viewModel.openInvite()
+        runCurrent()
+        assertTrue(viewModel.inviteState.value.isOpen)
+        assertEquals(2, viewModel.inviteState.value.conversations.size)
+
+        viewModel.toggleInviteConversation("c1")
+        assertEquals(listOf("c1"), viewModel.inviteState.value.selected.map { it.id })
+
+        val room = viewModel.uiState.value.roomCode
+        val text = "Приглашаю в игру «Neon Runner».\n\n" + buildGameInviteMarker("game-1", room)
+        viewModel.sendInvites(text)
+        runCurrent()
+
+        assertEquals(1, messengerSession.sendCalls)
+        assertEquals(text, messengerSession.lastSentText)
+        assertFalse(viewModel.inviteState.value.isOpen)
+        viewModel.viewModelScope.cancel()
+    }
+
+    @Test
+    fun invite_skipsServiceAndBlockedConversations() = runTest(mainDispatcher) {
+        api.onGetGame = { ApiFixtures.success(CatalogGamePayloadDto(game = ApiFixtures.catalogGame())) }
+        messengerSession.conversations.value = listOf(
+            conversation(id = "c1", peer = "alice"),
+            conversation(id = "c2", peer = "Veronica").copy(peerIsService = true),
+            conversation(id = "c3", peer = "mallory").copy(blockState = ConversationBlockState.Blocked),
+        )
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.openInvite()
+        advanceUntilIdle()
+
+        assertEquals(listOf("alice"), viewModel.inviteState.value.conversations.map { it.username })
     }
 
     @Test

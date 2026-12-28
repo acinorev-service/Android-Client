@@ -158,8 +158,8 @@ fun AcinorevNavHost(
                 conversationId = destination.conversationId,
                 onBack = { navController.popBackStack() },
                 onOpenProfile = menuActions::openProfile,
-                onOpenGame = { gameId, title ->
-                    navController.navigate(PlayDestination(gameId = gameId, title = title))
+                onOpenGame = { gameId, title, room ->
+                    navController.navigate(PlayDestination(gameId = gameId, title = title, room = room))
                 },
             )
         }
@@ -200,6 +200,7 @@ fun AcinorevNavHost(
             PlayScreen(
                 gameId = destination.gameId,
                 title = destination.title,
+                room = destination.room,
                 onBack = { navController.popBackStack() },
             )
         }

@@ -120,7 +120,7 @@ fun ChatScreen(
     conversationId: String,
     onBack: () -> Unit,
     onOpenProfile: (String) -> Unit,
-    onOpenGame: (String, String) -> Unit,
+    onOpenGame: (String, String, String) -> Unit,
     modifier: Modifier = Modifier,
     chatViewModel: ChatViewModel = viewModel(
         key = "chat-$conversationId",

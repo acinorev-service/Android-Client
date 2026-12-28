@@ -977,8 +977,20 @@
     <string name="update_dialog_error_download">Не удалось скачать обновление</string>
     <string name="update_dialog_error_verify">Скачанный файл повреждён или загружен не полностью</string>
     <string name="update_dialog_error_install">Не удалось запустить установщик</string>
-</resources>
 
+
+    <string name="update_notification_channel_name">Обновления приложения</string>
+    <string name="update_notification_channel_description">Загрузка обновлений приложения</string>
+    <string name="update_notification_downloading_title">Загрузка обновления %1$s…</string>
+    <string name="update_notification_downloading_percent">%1$d%%</string>
+    <string name="update_notification_ready_title">Обновление скачано</string>
+    <string name="update_notification_ready_text">Нажмите, чтобы установить обновление</string>
+    <string name="update_notification_install_action">Установить</string>
+    <string name="update_notification_permission_title">Разрешите установку обновления</string>
+    <string name="update_notification_open_settings">Открыть настройки</string>
+    <string name="update_notification_download_failed_title">Не удалось скачать обновление</string>
+    <string name="update_notification_install_failed_title">Не удалось запустить установщик</string>
+</resources>
 
 
 

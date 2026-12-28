@@ -964,8 +964,20 @@
     <string name="update_dialog_error_download">Could not download the update</string>
     <string name="update_dialog_error_verify">The downloaded file is damaged or incomplete</string>
     <string name="update_dialog_error_install">Could not launch the installer</string>
-</resources>
 
+
+    <string name="update_notification_channel_name">App updates</string>
+    <string name="update_notification_channel_description">Downloading app updates</string>
+    <string name="update_notification_downloading_title">Downloading update %1$s…</string>
+    <string name="update_notification_downloading_percent">%1$d%%</string>
+    <string name="update_notification_ready_title">Update downloaded</string>
+    <string name="update_notification_ready_text">Tap to install the update</string>
+    <string name="update_notification_install_action">Install</string>
+    <string name="update_notification_permission_title">Allow update installation</string>
+    <string name="update_notification_open_settings">Open settings</string>
+    <string name="update_notification_download_failed_title">Could not download the update</string>
+    <string name="update_notification_install_failed_title">Could not launch the installer</string>
+</resources>
 
 
 

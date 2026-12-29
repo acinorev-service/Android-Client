@@ -673,6 +673,9 @@
     <string name="messages_empty_hint">Нажмите «+», чтобы отправить запрос на переписку</string>
     <string name="messages_no_requests">Запросов нет</string>
     <string name="messages_typing">печатает…</string>
+    <string name="messages_typing_user">%1$s печатает…</string>
+    <string name="messages_typing_two">%1$s и %2$s печатают…</string>
+    <string name="messages_typing_unknown">кто-то печатает…</string>
     <string name="messages_draft">Черновик</string>
     <string name="messages_pending">Ожидает подтверждения</string>
     <string name="messages_online">в сети</string>
@@ -916,7 +919,7 @@
     <string name="messages_transcribe_failed">Не удалось распознать голосовое сообщение</string>
     <string name="messages_recording_status">записывает голосовое сообщение…</string>
     <string name="messages_ai_thinking">думает…</string>
-    <string name="messages_typing_many">участники печатают…</string>
+    <string name="messages_typing_many">несколько человек печатают…</string>
     <string name="messages_recording_many">участники записывают голосовое сообщение…</string>
 
     <string name="legal_loading">Загружаем документы…</string>

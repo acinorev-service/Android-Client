@@ -38,6 +38,8 @@ data class ChatListUi(
     val onlineCount: Int = 0,
     val isNotes: Boolean = false,
     val isService: Boolean = false,
+    val typingUsers: List<TypingUserUi> = emptyList(),
+    val typingUserCount: Int = 0,
 )
 
 data class RequestListUi(

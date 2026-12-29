@@ -88,6 +88,7 @@ class DefaultMessengerSession(
     private val attachmentCache = HashMap<String, ByteArray>()
     private val previewAttempts = ConcurrentHashMap<String, Long>()
     private val previewInFlight = ConcurrentHashMap.newKeySet<String>()
+    private val groupMembersFetching = ConcurrentHashMap.newKeySet<String>()
     private val previewSemaphore = Semaphore(PreviewConcurrency)
 
     private val mutableConversations = MutableStateFlow<List<Conversation>>(emptyList())
@@ -1669,10 +1670,24 @@ class DefaultMessengerSession(
             val senderId = payload.payloadString("sender_id").orEmpty()
             if (senderId.isNotBlank()) {
                 setGroupActivityUser(mutableGroupTypingUsers, conversationId, senderId, isTyping)
+                if (isTyping) ensureGroupMembersLoaded(conversationId, conversation)
             }
             return
         }
         setPeerTyping(conversationId, isTyping)
+    }
+
+    private fun ensureGroupMembersLoaded(conversationId: String, conversation: Conversation?) {
+        val loaded = mutableGroupMembers.value[conversationId].orEmpty()
+        if (loaded.isNotEmpty() || conversation?.members?.isNotEmpty() == true) return
+        if (!groupMembersFetching.add(conversationId)) return
+        scope.launch {
+            try {
+                fetchGroup(conversationId)
+            } finally {
+                groupMembersFetching.remove(conversationId)
+            }
+        }
     }
 
     private fun onRecording(payload: JsonObject) {

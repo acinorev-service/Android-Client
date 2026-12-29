@@ -40,6 +40,9 @@ import ru.fet1sov.akinorev.data.messages.MessagesRepository
 import ru.fet1sov.akinorev.data.messages.MessengerSession
 import ru.fet1sov.akinorev.data.realtime.RealtimeSocket
 import ru.fet1sov.akinorev.data.remote.AuthResult
+import ru.fet1sov.akinorev.feature.messages.MaxGroupTypingUsers
+import ru.fet1sov.akinorev.feature.messages.TypingUserUi
+import ru.fet1sov.akinorev.feature.messages.resolveGroupTypingUsers
 import ru.fet1sov.akinorev.model.AttachmentKind
 import ru.fet1sov.akinorev.model.CatalogGame
 import ru.fet1sov.akinorev.model.Conversation
@@ -1216,12 +1219,28 @@ class ChatViewModel(
         val selected = selectedIds.value
         val composer = mutableUiState.value.composer
         val dialogs = dialogState.value
+        val groupTypingIds = if (conversation?.isGroup == true) {
+            session.groupTypingUsers.value[conversationId].orEmpty()
+        } else {
+            emptyList()
+        }
+        val typingMembers = session.groupMembers.value[conversationId]
+            ?: conversation?.members.orEmpty()
+        val typingUsers = resolveGroupTypingUsers(groupTypingIds, typingMembers)
 
         if (conversation != null) {
             watchCurrentPresence()
         }
 
-        val header = conversation?.let { toHeader(it, presence, typing) }
+        val header = conversation?.let {
+            toHeader(
+                conversation = it,
+                presence = presence,
+                typing = typing,
+                typingUsers = typingUsers,
+                typingUserCount = groupTypingIds.size,
+            )
+        }
         val tailMessage = messages.lastOrNull()
         val tailId = tailMessage?.id
         val newTail = lastTrackedTailId != null && lastTrackedTailId != tailId && messages.size > lastTrackedCount
@@ -1307,6 +1326,8 @@ class ChatViewModel(
         conversation: Conversation,
         presence: PeerPresence?,
         typing: Boolean,
+        typingUsers: List<TypingUserUi>,
+        typingUserCount: Int,
     ): ChatHeaderUi {
         val online = presence?.online ?: false
         val battery = presence?.battery?.takeIf { online }
@@ -1316,7 +1337,7 @@ class ChatViewModel(
             session.recording.value[conversation.id] == true
         }
         val effectiveTyping = if (conversation.isGroup) {
-            session.groupTypingUsers.value[conversation.id].orEmpty().isNotEmpty()
+            typingUserCount > 0
         } else {
             typing
         }
@@ -1355,6 +1376,8 @@ class ChatViewModel(
             isGroupOwner = conversation.isOwner || conversation.ownerId == session.currentUserId,
             groupDescription = conversation.description,
             memberCount = conversation.memberCount,
+            typingUsers = if (conversation.isGroup) typingUsers.take(MaxGroupTypingUsers) else emptyList(),
+            typingUserCount = if (conversation.isGroup) typingUserCount else 0,
         )
     }
 

@@ -289,6 +289,28 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun groupTypingHeaderResolvesUpToTwoUsersAndCount() = runTest(mainDispatcher) {
+        session.conversations.value = listOf(conversation("g1", kind = ConversationKind.Group))
+        session.groupMembers.value = mapOf(
+            "g1" to listOf(
+                GroupMember("u1", "alice", "https://cdn.example/a.png", "owner", true, true, "#ff0000", "gradient"),
+                GroupMember("u2", "bob", "https://cdn.example/b.png", "member", false, false, "", ""),
+                GroupMember("u3", "carol", "https://cdn.example/c.png", "member", false, false, "", ""),
+            ),
+        )
+        session.groupTypingUsers.value = mapOf("g1" to listOf("u1", "u2", "u3"))
+
+        val viewModel = viewModel(conversationId = "g1")
+        advanceUntilIdle()
+
+        val header = viewModel.uiState.value.header
+        assertTrue(header?.typing == true)
+        assertEquals(3, header?.typingUserCount)
+        assertEquals(listOf("alice", "bob"), header?.typingUsers?.map { it.username })
+        assertEquals("https://cdn.example/a.png", header?.typingUsers?.first()?.avatar)
+    }
+
+    @Test
     fun restoresDraftFromSession() = runTest(mainDispatcher) {
         session.conversations.value = listOf(conversation("c1"))
         session.drafts.value = mapOf("c1" to "черновик")

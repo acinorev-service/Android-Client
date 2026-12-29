@@ -668,6 +668,9 @@
     <string name="messages_empty_hint">Tap “+” to send a conversation request</string>
     <string name="messages_no_requests">No requests</string>
     <string name="messages_typing">typing…</string>
+    <string name="messages_typing_user">%1$s is typing…</string>
+    <string name="messages_typing_two">%1$s and %2$s are typing…</string>
+    <string name="messages_typing_unknown">someone is typing…</string>
     <string name="messages_draft">Draft</string>
     <string name="messages_pending">Awaiting confirmation</string>
     <string name="messages_online">online</string>
@@ -903,7 +906,7 @@
     <string name="messages_transcribe_failed">Could not transcribe the voice message</string>
     <string name="messages_recording_status">recording a voice message…</string>
     <string name="messages_ai_thinking">thinking…</string>
-    <string name="messages_typing_many">members are typing…</string>
+    <string name="messages_typing_many">several people are typing…</string>
     <string name="messages_recording_many">members are recording voice messages…</string>
 
     <string name="legal_loading">Loading documents…</string>

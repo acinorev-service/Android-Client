@@ -364,63 +364,92 @@ fun ChatScreen(
                     ) {
                         items(uiState.scheduled.asReversed(), key = { it.id }) { message ->
                             var scheduledMenuOpen by remember(message.id) { mutableStateOf(false) }
-                            Box {
-                                ChatBubble(
-                                    ui = message,
-                                    palette = palette,
-                                    selectionMode = false,
-                                    pickerEmojis = emojis,
-                                    emojiUrls = emojiUrls,
-                                    mentionProfiles = uiState.mentionProfiles,
-                                    imageLoader = { index -> chatViewModel.loadAttachment(message.id, index) },
-                                    audioState = audioState,
-                                    onPlayAudio = { attachment ->
-                                        audioPlayer.toggle(message.id, attachment) {
-                                            chatViewModel.loadAttachment(message.id, attachment.index)
-                                        }
-                                    },
-                                    onSeekAudio = { attachment, fraction ->
-                                        audioPlayer.seek(message.id, attachment, fraction)
-                                    },
-                                    onOpenVideo = { attachment ->
-                                        openedVideo = OpenedVideo(message.id, attachment)
-                                    },
-                                    onOpenFile = { attachment ->
-                                        scope.launch {
-                                            val file = chatViewModel.loadFile(message.id, attachment.index)
-                                            if (file != null) openFileAttachment(context, file)
-                                        }
-                                    },
-                                    onTranscribe = { },
-                                    isSubscribed = false,
-                                    transcribing = false,
-                                    onLongPress = { scheduledMenuOpen = true },
-                                    onTap = { },
-                                    onOpenImage = { attachment ->
-                                        openedImage = OpenedImage(
-                                            message.id,
-                                            message.images,
-                                            attachment.index,
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.Top,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Box(modifier = Modifier.weight(1f)) {
+                                    ChatBubble(
+                                        ui = message,
+                                        palette = palette,
+                                        selectionMode = false,
+                                        pickerEmojis = emojis,
+                                        emojiUrls = emojiUrls,
+                                        mentionProfiles = uiState.mentionProfiles,
+                                        imageLoader = { index -> chatViewModel.loadAttachment(message.id, index) },
+                                        audioState = audioState,
+                                        onPlayAudio = { attachment ->
+                                            audioPlayer.toggle(message.id, attachment) {
+                                                chatViewModel.loadAttachment(message.id, attachment.index)
+                                            }
+                                        },
+                                        onSeekAudio = { attachment, fraction ->
+                                            audioPlayer.seek(message.id, attachment, fraction)
+                                        },
+                                        onOpenVideo = { attachment ->
+                                            openedVideo = OpenedVideo(message.id, attachment)
+                                        },
+                                        onOpenFile = { attachment ->
+                                            scope.launch {
+                                                val file = chatViewModel.loadFile(message.id, attachment.index)
+                                                if (file != null) openFileAttachment(context, file)
+                                            }
+                                        },
+                                        onTranscribe = { },
+                                        isSubscribed = false,
+                                        transcribing = false,
+                                        onLongPress = { scheduledMenuOpen = true },
+                                        onTap = { },
+                                        onOpenImage = { attachment ->
+                                            openedImage = OpenedImage(
+                                                message.id,
+                                                message.images,
+                                                attachment.index,
+                                            )
+                                        },
+                                        onQuoteJump = { },
+                                        onRetry = { },
+                                        onQuote = { },
+                                        onReact = { },
+                                        onOpenForwardedProfile = { },
+                                        onOpenLink = { url ->
+                                            if (isDirectContactLink(url)) openExternalLink(context, url)
+                                            else pendingExternalLink = url
+                                        },
+                                        onOpenProfile = { },
+                                        onJoinGame = onOpenGame,
+                                    )
+                                }
+                                Box {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(ScheduledMenuButtonSize)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (scheduledMenuOpen) {
+                                                    palette.barBorder.copy(alpha = 0.35f)
+                                                } else {
+                                                    Color.Transparent
+                                                },
+                                            )
+                                            .clickable { scheduledMenuOpen = true },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        AppIcon(
+                                            kind = AppIconKind.More,
+                                            tint = palette.textMuted,
+                                            size = 18.dp,
+                                            contentDescription = stringResource(R.string.messages_scheduled_actions),
                                         )
-                                    },
-                                    onQuoteJump = { },
-                                    onRetry = { },
-                                    onQuote = { },
-                                    onReact = { },
-                                    onOpenForwardedProfile = { },
-                                    onOpenLink = { url ->
-                                        if (isDirectContactLink(url)) openExternalLink(context, url)
-                                        else pendingExternalLink = url
-                                    },
-                                    onOpenProfile = { },
-                                    onJoinGame = onOpenGame,
-                                )
-                                ScheduledMessageContextMenu(
-                                    expanded = scheduledMenuOpen,
-                                    palette = palette,
-                                    onDismiss = { scheduledMenuOpen = false },
-                                    onCancel = { chatViewModel.cancelScheduled(message.id) },
-                                )
+                                    }
+                                    ScheduledMessageContextMenu(
+                                        expanded = scheduledMenuOpen,
+                                        palette = palette,
+                                        onDismiss = { scheduledMenuOpen = false },
+                                        onCancel = { chatViewModel.cancelScheduled(message.id) },
+                                    )
+                                }
                             }
                         }
                     }
@@ -2675,6 +2704,7 @@ private val ChatPendingColor = Color(0xFFF59E0B)
 private val GroupTypingAvatarSize = 16.dp
 private val TypingIndicatorAvatarSize = 28.dp
 private val RemoveMemberAvatarSize = 36.dp
+private val ScheduledMenuButtonSize = 36.dp
 private val ChatHeaderHeight = 56.dp
 private val ChatHeaderSidePadding = 8.dp
 private const val HeaderAnimationMillis = 200

@@ -121,14 +121,14 @@ internal fun ScheduledMessageContextMenu(
         palette = palette,
         items = listOf(
             ContextMenuItem(
-                icon = AppIconKind.Calendar,
+                icon = AppIconKind.Trashbin,
                 label = cancelLabel,
                 destructive = true,
                 onClick = onCancel,
             ),
         ),
         onDismiss = onDismiss,
-        minWidth = ScheduledMenuMinWidth,
+        minWidth = GroupMenuMinWidth,
     )
 }
 
@@ -330,7 +330,6 @@ private val MenuDangerColor = Color(0xFFEF4444)
 private val MenuEnterEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 private val MenuExitEasing = CubicBezierEasing(0.42f, 0f, 1f, 1f)
 private val GroupMenuMinWidth = 200.dp
-private val ScheduledMenuMinWidth = 160.dp
 private val ContextMenuMaxWidth = 280.dp
 private val MenuShadowElevation = 16.dp
 private val MenuScreenMargin = 8.dp

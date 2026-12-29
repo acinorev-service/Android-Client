@@ -848,7 +848,8 @@
     <string name="messages_scheduled_hint">Выберите дату и время отправки</string>
     <string name="messages_scheduled_confirm">Запланировать</string>
     <string name="messages_scheduled_cancel">Отмена</string>
-    <string name="messages_scheduled_cancel_hint">Долгое нажатие по сообщению — отменить отправку</string>
+    <string name="messages_scheduled_cancel_hint">Нажмите на три точки или удерживайте сообщение, чтобы отменить отправку</string>
+    <string name="messages_scheduled_actions">Действия с запланированным сообщением</string>
     <string name="messages_scheduled_time_invalid">Выберите время не раньше чем через минуту</string>
     <string name="messages_scheduled_scheduled_toast">Сообщение запланировано</string>
     <string name="messages_scheduled_failed">Не удалось запланировать сообщение</string>

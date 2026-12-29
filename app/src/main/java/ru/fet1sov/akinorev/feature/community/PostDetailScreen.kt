@@ -48,6 +48,7 @@ import ru.fet1sov.akinorev.feature.profile.components.RepostDialog
 import ru.fet1sov.akinorev.feature.profile.components.postActionErrorText
 import ru.fet1sov.akinorev.ui.icons.AppIcon
 import ru.fet1sov.akinorev.ui.icons.AppIconKind
+import ru.fet1sov.akinorev.ui.navigation.NavigationBarContentPadding
 import ru.fet1sov.akinorev.ui.navigation.navigationPalette
 
 @Composable
@@ -167,7 +168,7 @@ fun PostDetailScreen(
                         .fillMaxWidth()
                         .weight(1f)
                         .verticalScroll(rememberScrollState())
-                        .padding(bottom = 24.dp),
+                        .padding(bottom = NavigationBarContentPadding),
                 ) {
                     uiState.actionError?.let { error ->
                         Row(

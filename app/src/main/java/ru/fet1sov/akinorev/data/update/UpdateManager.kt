@@ -26,6 +26,7 @@ class UpdateManager(
             installer.deleteApk(previous.update)
         }
         UpdateNotifications.cancelResult(appContext)
+        UpdateNotifications.cancelAvailable(appContext)
         store.savePending(update)
         mutableState.value = UpdateJobState.Downloading(update, null)
         UpdateDownloadService.start(appContext, update)
@@ -37,6 +38,7 @@ class UpdateManager(
         if (stored.update.versionCode <= currentVersionCode) {
             store.clear()
             UpdateNotifications.cancelResult(appContext)
+            UpdateNotifications.cancelAvailable(appContext)
             return null
         }
         if (!stored.downloaded) return null
@@ -53,6 +55,7 @@ class UpdateManager(
         val stored = store.read()
         if (stored != null) installer.deleteApk(stored.update)
         store.clear()
+        UpdateNotifications.cancelAvailable(appContext)
     }
 
     fun onDownloading(update: AppUpdate, progress: Float?) {

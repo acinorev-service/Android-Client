@@ -17,6 +17,7 @@ object UpdateNotifications {
     const val ChannelId = "acinorev_updates"
     const val ProgressNotificationId = 4301
     const val ResultNotificationId = 4302
+    const val AvailableNotificationId = 4303
 
     fun ensureChannel(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
@@ -29,6 +30,34 @@ object UpdateNotifications {
             setShowBadge(false)
         }
         manager.createNotificationChannel(channel)
+    }
+
+    fun notifyAvailable(context: Context, update: AppUpdate) {
+        val notes = update.releaseNotes.trim()
+        val text = if (notes.isBlank()) {
+            context.getString(R.string.update_notification_available_text, update.versionName)
+        } else {
+            notes
+        }
+        val builder = NotificationCompat.Builder(context, ChannelId)
+            .setSmallIcon(R.drawable.ic_push_notification)
+            .setContentTitle(context.getString(R.string.update_notification_available_title))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
+        appLaunchPendingIntent(context)?.let(builder::setContentIntent)
+        runCatching {
+            NotificationManagerCompat.from(context)
+                .notify(AvailableNotificationId, builder.build())
+        }
+    }
+
+    fun cancelAvailable(context: Context) {
+        runCatching {
+            NotificationManagerCompat.from(context).cancel(AvailableNotificationId)
+        }
     }
 
     fun buildProgress(context: Context, update: AppUpdate, progress: Float?): Notification {

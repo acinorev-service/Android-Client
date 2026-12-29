@@ -1008,6 +1008,8 @@
 
     <string name="update_notification_channel_name">Обновления приложения</string>
     <string name="update_notification_channel_description">Загрузка обновлений приложения</string>
+    <string name="update_notification_available_title">Доступна новая версия приложения</string>
+    <string name="update_notification_available_text">Версия %1$s готова к обновлению</string>
     <string name="update_notification_downloading_title">Загрузка обновления %1$s…</string>
     <string name="update_notification_downloading_percent">%1$d%%</string>
     <string name="update_notification_ready_title">Обновление скачано</string>

@@ -995,6 +995,8 @@
 
     <string name="update_notification_channel_name">App updates</string>
     <string name="update_notification_channel_description">Downloading app updates</string>
+    <string name="update_notification_available_title">New app version available</string>
+    <string name="update_notification_available_text">Version %1$s is ready to update</string>
     <string name="update_notification_downloading_title">Downloading update %1$s…</string>
     <string name="update_notification_downloading_percent">%1$d%%</string>
     <string name="update_notification_ready_title">Update downloaded</string>

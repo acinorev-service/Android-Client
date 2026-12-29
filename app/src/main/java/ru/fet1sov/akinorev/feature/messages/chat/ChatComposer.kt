@@ -7,6 +7,7 @@ import android.media.MediaRecorder
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -17,8 +18,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -63,6 +67,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -79,6 +84,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -125,6 +131,7 @@ fun ChatComposer(
     onCancelEdit: () -> Unit,
     onCancelQuote: () -> Unit,
     onToggleEmojiPicker: () -> Unit,
+    onCloseEmojiPicker: () -> Unit = onToggleEmojiPicker,
     onInsertEmoji: (String) -> Unit,
     onLoadMoreEmojis: () -> Unit,
     onAttachFiles: (List<String>) -> Unit,
@@ -313,8 +320,20 @@ fun ChatComposer(
         val scope = rememberCoroutineScope()
         val haptic = LocalHapticFeedback.current
         val density = LocalDensity.current
+        val keyboardController = LocalSoftwareKeyboardController.current
+        val inputFocusRequester = remember { FocusRequester() }
+        val currentEmojiPickerOpen by rememberUpdatedState(isEmojiPickerOpen)
         val dragLimitPx = with(density) { VoiceDragLimit.toPx() }
         val cancelThresholdPx = with(density) { VoiceCancelThreshold.toPx() }
+
+        LaunchedEffect(isEmojiPickerOpen) {
+            if (isEmojiPickerOpen) {
+                runCatching { inputFocusRequester.requestFocus() }
+                keyboardController?.hide()
+                delay(EmojiKeyboardHideDelayMillis)
+                if (currentEmojiPickerOpen) keyboardController?.hide()
+            }
+        }
 
         var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
         var voiceFile by remember { mutableStateOf<File?>(null) }
@@ -517,11 +536,19 @@ fun ChatComposer(
                     verticalArrangement = Arrangement.spacedBy(ComposerButtonGap),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    RoundIconButton(
-                        kind = AppIconKind.Emojis,
+                    EmojiToggleButton(
+                        isEmojiPickerOpen = isEmojiPickerOpen,
                         palette = palette,
                         enabled = !state.isSending,
-                        onClick = onToggleEmojiPicker,
+                        onClick = {
+                            if (isEmojiPickerOpen) {
+                                onCloseEmojiPicker()
+                                runCatching { inputFocusRequester.requestFocus() }
+                                keyboardController?.show()
+                            } else {
+                                onToggleEmojiPicker()
+                            }
+                        },
                     )
                     if (!isEditing) {
                         RoundIconButton(
@@ -585,6 +612,10 @@ fun ChatComposer(
                     minHeight = if (isEditing) ComposerButtonSize else ComposerButtonSize * 2 + ComposerButtonGap,
                     keyboardOptions = keyboardOptions,
                     keyboardActions = keyboardActions,
+                    focusRequester = inputFocusRequester,
+                    onFieldTap = {
+                        if (isEmojiPickerOpen) onCloseEmojiPicker()
+                    },
                     onTextChange = onTextChange,
                 )
             }
@@ -1063,6 +1094,43 @@ private fun EmojiPanel(
 }
 
 @Composable
+private fun EmojiToggleButton(
+    isEmojiPickerOpen: Boolean,
+    palette: NavigationPalette,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(ComposerButtonSize)
+            .clip(CircleShape)
+            .background(palette.subtleSurface)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        AnimatedContent(
+            targetState = isEmojiPickerOpen,
+            transitionSpec = {
+                (
+                    fadeIn(tween(EmojiToggleEnterMillis)) +
+                        scaleIn(tween(EmojiToggleEnterMillis), initialScale = 0.6f)
+                    ).togetherWith(
+                        fadeOut(tween(EmojiToggleExitMillis)) +
+                            scaleOut(tween(EmojiToggleExitMillis), targetScale = 0.6f),
+                    )
+            },
+            label = "composer-emoji-toggle",
+        ) { pickerOpen ->
+            AppIcon(
+                kind = if (pickerOpen) AppIconKind.Keyboard else AppIconKind.Emojis,
+                tint = if (enabled) palette.textPrimary else palette.textMuted.copy(alpha = 0.5f),
+                size = 18.dp,
+            )
+        }
+    }
+}
+
+@Composable
 private fun RoundIconButton(
     kind: AppIconKind,
     palette: NavigationPalette,
@@ -1102,6 +1170,9 @@ private val RejectTint = Color(0xFFEF4444)
 private val VoiceAccent = Color(0xFF0EA800)
 private const val QuoteAnimationMillis = 220
 private const val QuoteExitMillis = 160
+private const val EmojiToggleEnterMillis = 220
+private const val EmojiToggleExitMillis = 140
+private const val EmojiKeyboardHideDelayMillis = 60L
 private const val VoiceMimeType = "audio/mp4"
 private const val VoiceHoldMillis = 280L
 private const val VoiceHintMillis = 1600L

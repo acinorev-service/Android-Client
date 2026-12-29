@@ -121,7 +121,7 @@ internal fun ScheduledMessageContextMenu(
         palette = palette,
         items = listOf(
             ContextMenuItem(
-                icon = AppIconKind.Trashbin,
+                icon = AppIconKind.Calendar,
                 label = cancelLabel,
                 destructive = true,
                 onClick = onCancel,

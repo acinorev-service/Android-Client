@@ -835,8 +835,7 @@
     <string name="messages_scheduled_hint">Choose the date and time to send</string>
     <string name="messages_scheduled_confirm">Schedule</string>
     <string name="messages_scheduled_cancel">Cancel</string>
-    <string name="messages_scheduled_cancel_hint">Tap the three dots or hold a message to cancel sending</string>
-    <string name="messages_scheduled_actions">Scheduled message actions</string>
+    <string name="messages_scheduled_cancel_hint">Long press a message to cancel sending</string>
     <string name="messages_scheduled_time_invalid">Choose a time at least one minute from now</string>
     <string name="messages_scheduled_scheduled_toast">Message scheduled</string>
     <string name="messages_scheduled_failed">Could not schedule the message</string>

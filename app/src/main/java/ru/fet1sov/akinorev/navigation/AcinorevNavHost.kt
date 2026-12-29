@@ -330,8 +330,8 @@ fun AcinorevNavHost(
             ProfileScreen(
                 username = destination.username,
                 onOpenProfile = { username ->
-                    navController.navigate(ProfileDestination(username)) {
-                        launchSingleTop = true
+                    if (!username.equals(destination.username, ignoreCase = true)) {
+                        navController.navigate(ProfileDestination(username))
                     }
                 },
                 onProfileRenamed = { username ->

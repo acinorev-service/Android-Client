@@ -31,6 +31,7 @@ import ru.fet1sov.akinorev.model.ConversationKind
 import ru.fet1sov.akinorev.model.ConversationStatus
 import ru.fet1sov.akinorev.model.DmAttachment
 import ru.fet1sov.akinorev.model.DmMessage
+import ru.fet1sov.akinorev.model.GroupMember
 import ru.fet1sov.akinorev.model.MessageDelivery
 import ru.fet1sov.akinorev.model.SearchPage
 import ru.fet1sov.akinorev.testing.FakeAcinorevApi
@@ -189,6 +190,37 @@ class MessagesViewModelTest {
         assertEquals("voice", state.chats.first { it.id == "c3" }.preview)
         assertTrue(state.chats.first { it.id == "c3" }.previewFromMe)
         assertTrue(state.chats.first { it.id == "c4" }.isNotes)
+    }
+
+    @Test
+    fun groupChatExposesResolvedTypingUsers() = runTest(mainDispatcher) {
+        session.conversations.value = listOf(
+            conversation("g1", peer = "g", kind = ConversationKind.Group),
+        )
+        session.groupMembers.value = mapOf(
+            "g1" to listOf(
+                GroupMember(
+                    "u1",
+                    "alice",
+                    "https://cdn.example/a.png",
+                    "owner",
+                    true,
+                    true,
+                    "#ff0000",
+                    "gradient",
+                ),
+            ),
+        )
+        session.groupTypingUsers.value = mapOf("g1" to listOf("u1"))
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        val chat = viewModel.uiState.value.chats.single { it.id == "g1" }
+        assertTrue(chat.groupTyping)
+        assertEquals(1, chat.typingUserCount)
+        assertEquals("alice", chat.typingUsers.single().username)
+        assertEquals("https://cdn.example/a.png", chat.typingUsers.single().avatar)
     }
 
     @Test

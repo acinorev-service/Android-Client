@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import ru.fet1sov.akinorev.data.auth.SessionState
 import ru.fet1sov.akinorev.feature.session.SessionViewModel
 import ru.fet1sov.akinorev.navigation.AcinorevApp
+import ru.fet1sov.akinorev.push.NotificationPresenter
 import ru.fet1sov.akinorev.push.PushConfig
 import ru.fet1sov.akinorev.ui.components.SessionGateScreen
 import ru.fet1sov.akinorev.ui.system.AppLocale
@@ -67,14 +68,20 @@ class NavigationActivity : ComponentActivity() {
     }
 
     private fun applyPushIntent(intent: Intent?) {
-        val conversationId = intent?.getStringExtra(PushConfig.ExtraConversationId)
+        if (intent == null) return
+        val notificationId = intent.getIntExtra(PushConfig.ExtraNotificationId, 0)
+        if (notificationId != 0) {
+            val notificationTag = intent.getStringExtra(PushConfig.ExtraNotificationTag)
+            NotificationPresenter.cancel(this, notificationTag, notificationId)
+        }
+        val conversationId = intent.getStringExtra(PushConfig.ExtraConversationId)
             ?.takeIf { it.isNotBlank() }
         if (conversationId != null) {
             openConversation.value = conversationId
             openNotifications.value = false
             return
         }
-        if (intent?.wantsNotifications() == true) {
+        if (intent.wantsNotifications()) {
             openNotifications.value = true
         }
     }

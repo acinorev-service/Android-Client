@@ -92,7 +92,10 @@ fun ProfileScreen(
     onProfileRenamed: (String) -> Unit,
     modifier: Modifier = Modifier,
     onOpenChat: (String) -> Unit = {},
-    viewModel: ProfileViewModel = viewModel(factory = ProfileViewModel.factory(username)),
+    viewModel: ProfileViewModel = viewModel(
+        key = "profile-$username",
+        factory = ProfileViewModel.factory(username),
+    ),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val palette = navigationPalette()

@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -85,6 +86,22 @@ fun UserAvatar(
             }
         }
     }
+}
+
+@Composable
+fun GroupNoAvatar(
+    size: Dp,
+    modifier: Modifier = Modifier,
+    shape: Shape = CircleShape,
+) {
+    Image(
+        painter = painterResource(R.drawable.no_group_avatar),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier
+            .size(size)
+            .clip(shape),
+    )
 }
 
 const val ServiceAccountAvatar = "asset://veronica-avatar"

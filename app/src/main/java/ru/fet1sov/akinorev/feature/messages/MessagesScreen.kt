@@ -986,15 +986,34 @@ private fun ChatRow(
                                 overflow = TextOverflow.Ellipsis,
                             )
     
-                            chat.typing || chat.groupTyping -> Text(
-                                text = stringResource(
-                                    if (chat.isGroup) R.string.messages_typing_many else R.string.messages_typing,
-                                ),
-                                color = ChatAccentColor,
-                                fontSize = 12.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            chat.typing || chat.groupTyping -> if (chat.isGroup) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    GroupTypingStatusAvatars(
+                                        users = chat.typingUsers,
+                                        count = chat.typingUserCount,
+                                        size = GroupTypingStatusAvatarSize,
+                                    )
+                                    Text(
+                                        text = groupTypingLabel(chat.typingUsers, chat.typingUserCount),
+                                        color = ChatAccentColor,
+                                        fontSize = 12.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                }
+                            } else {
+                                Text(
+                                    text = stringResource(R.string.messages_typing),
+                                    color = ChatAccentColor,
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
     
                             chat.draft.isNotBlank() -> Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
@@ -2039,3 +2058,4 @@ private val ChatAccentColor = Color(0xFF0EA800)
 private val ChatBadgeColor = Color(0xFFEF4444)
 private val ChatRowHeight = 64.dp
 private val ChatRowAvatarSize = 40.dp
+private val GroupTypingStatusAvatarSize = 16.dp

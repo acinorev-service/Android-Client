@@ -5,11 +5,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
@@ -57,6 +60,9 @@ fun NavigationScaffold(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    .consumeWindowInsets(
+                        WindowInsets.navigationBars.only(WindowInsetsSides.Bottom),
+                    )
                     .onGloballyPositioned { contentOrigin = it.positionInRoot() }
                     .drawWithContent {
                         contentLayer.record { this@drawWithContent.drawContent() }

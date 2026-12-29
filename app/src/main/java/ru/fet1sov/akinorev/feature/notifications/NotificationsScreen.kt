@@ -45,6 +45,7 @@ import ru.fet1sov.akinorev.ui.components.SkeletonBlock
 import ru.fet1sov.akinorev.ui.components.UserAvatar
 import ru.fet1sov.akinorev.ui.icons.AppIcon
 import ru.fet1sov.akinorev.ui.icons.AppIconKind
+import ru.fet1sov.akinorev.ui.navigation.NavigationBarContentPadding
 import ru.fet1sov.akinorev.ui.navigation.NavigationPalette
 import ru.fet1sov.akinorev.ui.navigation.navigationPalette
 import java.time.Instant
@@ -92,7 +93,12 @@ fun NotificationsScreen(
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
+        contentPadding = PaddingValues(
+            start = 24.dp,
+            end = 24.dp,
+            top = 16.dp,
+            bottom = NavigationBarContentPadding,
+        ),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item(key = HeaderKey) {

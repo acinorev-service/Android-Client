@@ -215,6 +215,8 @@
     <string name="push_connection_channel_name">Push notifications</string>
     <string name="push_connection_channel_description">Keeps connection for push notifications</string>
     <string name="push_connection_notification_title">Akinorev</string>
+    <string name="notification_action_reply">Reply</string>
+    <string name="notification_action_mark_read">Mark read</string>
     <string name="library_title">My games</string>
     <string name="library_subtitle">Games you have already played</string>
     <string name="library_games_count">Games: %1$d</string>
@@ -668,6 +670,9 @@
     <string name="messages_empty_hint">Tap “+” to send a conversation request</string>
     <string name="messages_no_requests">No requests</string>
     <string name="messages_typing">typing…</string>
+    <string name="messages_typing_user">%1$s is typing…</string>
+    <string name="messages_typing_two">%1$s and %2$s are typing…</string>
+    <string name="messages_typing_unknown">someone is typing…</string>
     <string name="messages_draft">Draft</string>
     <string name="messages_pending">Awaiting confirmation</string>
     <string name="messages_online">online</string>
@@ -874,6 +879,7 @@
     <string name="messages_group_remove">Remove from group</string>
     <string name="messages_group_remove_title">Remove member</string>
     <string name="messages_group_remove_hint">Remove %1$s from the group?</string>
+    <string name="messages_group_remove_hint_plain">Remove this member from the group?</string>
     <string name="messages_group_remove_confirm">Remove</string>
     <string name="messages_group_removed">Member removed</string>
     <string name="messages_group_remove_failed">Could not remove the member</string>
@@ -903,7 +909,7 @@
     <string name="messages_transcribe_failed">Could not transcribe the voice message</string>
     <string name="messages_recording_status">recording a voice message…</string>
     <string name="messages_ai_thinking">thinking…</string>
-    <string name="messages_typing_many">members are typing…</string>
+    <string name="messages_typing_many">several people are typing…</string>
     <string name="messages_recording_many">members are recording voice messages…</string>
 
     <string name="legal_loading">Loading documents…</string>
@@ -991,6 +997,8 @@
 
     <string name="update_notification_channel_name">App updates</string>
     <string name="update_notification_channel_description">Downloading app updates</string>
+    <string name="update_notification_available_title">New app version available</string>
+    <string name="update_notification_available_text">Version %1$s is ready to update</string>
     <string name="update_notification_downloading_title">Downloading update %1$s…</string>
     <string name="update_notification_downloading_percent">%1$d%%</string>
     <string name="update_notification_ready_title">Update downloaded</string>

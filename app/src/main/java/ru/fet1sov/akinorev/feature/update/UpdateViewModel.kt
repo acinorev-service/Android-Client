@@ -1,6 +1,7 @@
 package ru.fet1sov.akinorev.feature.update
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
@@ -20,6 +21,7 @@ import ru.fet1sov.akinorev.data.update.AppUpdateRepository
 import ru.fet1sov.akinorev.data.update.UpdateError
 import ru.fet1sov.akinorev.data.update.UpdateJobState
 import ru.fet1sov.akinorev.data.update.UpdateManager
+import ru.fet1sov.akinorev.data.update.UpdateNotifications
 import ru.fet1sov.akinorev.model.AppUpdate
 
 sealed interface UpdateUiState {
@@ -35,10 +37,11 @@ sealed interface UpdateUiState {
 }
 
 class UpdateViewModel(
+    application: Application,
     private val repository: AppUpdateRepository,
     private val manager: UpdateManager,
     private val installer: ApkUpdateInstaller,
-) : ViewModel() {
+) : AndroidViewModel(application) {
     private val mutableState = MutableStateFlow<UpdateUiState>(UpdateUiState.Idle)
     val state: StateFlow<UpdateUiState> = mutableState.asStateFlow()
 
@@ -66,6 +69,7 @@ class UpdateViewModel(
                 if (!isJobActive()) {
                     mutableState.value = UpdateUiState.Downloaded(downloaded)
                     mutableMinimized.value = false
+                    notifyAvailable(downloaded)
                 }
                 if (!manual) return@launch
             } else if (!isJobActive()) {
@@ -83,26 +87,31 @@ class UpdateViewModel(
                             withContext(Dispatchers.IO) { manager.discardDownloaded() }
                             mutableState.value = UpdateUiState.Available(update)
                             mutableMinimized.value = false
+                            notifyAvailable(update)
                         }
 
                         update != null && downloaded != null && update.versionCode == downloaded.versionCode -> {
                             mutableState.value = UpdateUiState.Downloaded(update)
                             mutableMinimized.value = false
+                            notifyAvailable(update)
                         }
 
                         update != null && downloaded != null && downloaded.versionCode > update.versionCode -> {
                             mutableState.value = UpdateUiState.Downloaded(downloaded)
                             mutableMinimized.value = false
+                            notifyAvailable(downloaded)
                         }
 
                         update != null -> {
                             mutableState.value = UpdateUiState.Available(update)
                             mutableMinimized.value = false
+                            notifyAvailable(update)
                         }
 
                         downloaded != null -> {
                             mutableState.value = UpdateUiState.Downloaded(downloaded)
                             mutableMinimized.value = false
+                            notifyAvailable(downloaded)
                         }
 
                         else -> {
@@ -129,6 +138,7 @@ class UpdateViewModel(
         val jobState = manager.state.value
         if (jobState is UpdateJobState.Downloading || jobState is UpdateJobState.Installing) return
         checkingJob?.cancel()
+        UpdateNotifications.cancelAvailable(getApplication())
         manager.startUpdate(update)
     }
 
@@ -200,6 +210,10 @@ class UpdateViewModel(
         return jobState is UpdateJobState.Downloading || jobState is UpdateJobState.Installing
     }
 
+    private fun notifyAvailable(update: AppUpdate) {
+        UpdateNotifications.notifyAvailable(getApplication(), update)
+    }
+
     private fun activeUpdate(): AppUpdate? = mutableState.value.activeUpdate()
 
     companion object {
@@ -207,6 +221,7 @@ class UpdateViewModel(
             initializer {
                 val application = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as AcinorevApplication
                 UpdateViewModel(
+                    application = application,
                     repository = application.container.appUpdateRepository,
                     manager = application.container.updateManager,
                     installer = application.container.apkUpdateInstaller,

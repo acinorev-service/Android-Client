@@ -1,5 +1,6 @@
 package ru.fet1sov.akinorev.feature.messages.chat
 
+import ru.fet1sov.akinorev.feature.messages.TypingUserUi
 import ru.fet1sov.akinorev.model.AttachmentKind
 import ru.fet1sov.akinorev.model.DmMessage
 import ru.fet1sov.akinorev.model.DmReaction
@@ -46,6 +47,8 @@ data class ChatHeaderUi(
     val isGroupOwner: Boolean = false,
     val groupDescription: String = "",
     val memberCount: Int = 0,
+    val typingUsers: List<TypingUserUi> = emptyList(),
+    val typingUserCount: Int = 0,
 )
 
 data class ChatAttachmentUi(

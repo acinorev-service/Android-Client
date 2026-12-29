@@ -9,9 +9,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
@@ -88,6 +90,7 @@ class DefaultMessengerSession(
     private val attachmentCache = HashMap<String, ByteArray>()
     private val previewAttempts = ConcurrentHashMap<String, Long>()
     private val previewInFlight = ConcurrentHashMap.newKeySet<String>()
+    private val groupMembersFetching = ConcurrentHashMap.newKeySet<String>()
     private val previewSemaphore = Semaphore(PreviewConcurrency)
 
     private val mutableConversations = MutableStateFlow<List<Conversation>>(emptyList())
@@ -1287,6 +1290,28 @@ class DefaultMessengerSession(
         if (!hasNewerPeer) markConversationReadLocally(conversationId)
     }
 
+    override suspend fun markConversationRead(conversationId: String, messageId: String?) {
+        if (conversationId.isBlank()) return
+        val frame = buildJsonObject {
+            put("type", "dm_read")
+            put("conversation_id", conversationId)
+            if (!messageId.isNullOrBlank()) put("message_id", messageId)
+        }
+        if (sendFrame(frame)) {
+            markConversationReadLocally(conversationId)
+            return
+        }
+        val wasStarted = started
+        if (!wasStarted) realtimeSocket.connect()
+        val connected = withTimeoutOrNull(MarkReadConnectTimeoutMillis) {
+            realtimeSocket.isConnected.first { it }
+        } == true
+        if (connected && sendFrame(frame)) {
+            markConversationReadLocally(conversationId)
+        }
+        if (!wasStarted) realtimeSocket.disconnect()
+    }
+
     override fun notifyTyping(conversationId: String) {
         if (conversationId.isBlank()) return
         if (typingState.conversationId != null && typingState.conversationId != conversationId) {
@@ -1669,10 +1694,24 @@ class DefaultMessengerSession(
             val senderId = payload.payloadString("sender_id").orEmpty()
             if (senderId.isNotBlank()) {
                 setGroupActivityUser(mutableGroupTypingUsers, conversationId, senderId, isTyping)
+                if (isTyping) ensureGroupMembersLoaded(conversationId, conversation)
             }
             return
         }
         setPeerTyping(conversationId, isTyping)
+    }
+
+    private fun ensureGroupMembersLoaded(conversationId: String, conversation: Conversation?) {
+        val loaded = mutableGroupMembers.value[conversationId].orEmpty()
+        if (loaded.isNotEmpty() || conversation?.members?.isNotEmpty() == true) return
+        if (!groupMembersFetching.add(conversationId)) return
+        scope.launch {
+            try {
+                fetchGroup(conversationId)
+            } finally {
+                groupMembersFetching.remove(conversationId)
+            }
+        }
     }
 
     private fun onRecording(payload: JsonObject) {
@@ -2108,6 +2147,7 @@ class DefaultMessengerSession(
         const val TypingIdleMillis = 4_000L
         const val TypingHeartbeatMillis = 3_000L
         const val RecordingHeartbeatMillis = 3_000L
+        const val MarkReadConnectTimeoutMillis = 8_000L
         const val PeerTypingTtlMillis = 9_000L
         const val AiThinkingTtlMillis = 60_000L
         val ImageMarkerIndexRegex = Regex("\\[\\[img:(\\d+)]]")

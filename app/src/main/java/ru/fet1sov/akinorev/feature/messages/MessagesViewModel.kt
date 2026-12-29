@@ -775,6 +775,9 @@ class MessagesViewModel(
             .filterNot { it.isPending }
             .map { conversation ->
                 val preview = previews[conversation.id]
+                val groupTypingIds = groupTyping[conversation.id].orEmpty()
+                val typingMembers = session.groupMembers.value[conversation.id]
+                    ?: conversation.members
                 toChatUi(
                     conversation = conversation,
                     presence = presence[conversation.peerUsername],
@@ -782,9 +785,11 @@ class MessagesViewModel(
                     previewFromMe = preview?.fromMe == true,
                     typing = typing[conversation.id] == true,
                     recording = recording[conversation.id] == true,
-                    groupTyping = groupTyping[conversation.id].orEmpty().isNotEmpty(),
+                    groupTyping = groupTypingIds.isNotEmpty(),
                     groupRecording = groupRecording[conversation.id].orEmpty().isNotEmpty(),
                     draft = drafts[conversation.id].orEmpty(),
+                    typingUsers = resolveGroupTypingUsers(groupTypingIds, typingMembers),
+                    typingUserCount = groupTypingIds.size,
                 )
             }
         val requests = conversations
@@ -862,6 +867,8 @@ class MessagesViewModel(
         groupTyping: Boolean,
         groupRecording: Boolean,
         draft: String,
+        typingUsers: List<TypingUserUi>,
+        typingUserCount: Int,
     ): ChatListUi {
         val online = presence?.online ?: false
         return ChatListUi(
@@ -897,6 +904,8 @@ class MessagesViewModel(
             onlineCount = conversation.onlineCount,
             isNotes = conversation.isNotes,
             isService = conversation.peerIsService,
+            typingUsers = if (conversation.isGroup) typingUsers.take(MaxGroupTypingUsers) else emptyList(),
+            typingUserCount = if (conversation.isGroup) typingUserCount else 0,
         )
     }
 

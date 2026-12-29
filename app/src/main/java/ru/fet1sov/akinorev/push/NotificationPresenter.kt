@@ -33,10 +33,11 @@ private const val ServiceAvatarPath = "/veronica-avatar.png"
         val tag = message.tag?.takeIf { it.isNotBlank() }
             ?: message.notificationId?.takeIf { it.isNotBlank() }
         val conversationId = message.conversationId?.takeIf { it.isNotBlank() }
+        val id = notificationId(tag)
 
         val contentIntent = PendingIntent.getActivity(
             context,
-            notificationId(tag),
+            requestCode(id, RequestSlotContent),
             Intent(context, NavigationActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_CLEAR_TOP or
@@ -59,12 +60,71 @@ private const val ServiceAvatarPath = "/veronica-avatar.png"
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
 
+        if (conversationId != null && message.isMessageNotification()) {
+            val messageId = message.data[PushConfig.DataMessageId]?.takeIf { it.isNotBlank() }
+            val replyIntent = PendingIntent.getActivity(
+                context,
+                requestCode(id, RequestSlotReply),
+                Intent(context, NavigationActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    putExtra(PushConfig.ExtraConversationId, conversationId)
+                    putExtra(PushConfig.ExtraOpenNotifications, false)
+                    putExtra(PushConfig.ExtraNotificationTag, tag)
+                    putExtra(PushConfig.ExtraNotificationId, id)
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            builder.addAction(
+                0,
+                context.getString(R.string.notification_action_reply),
+                replyIntent,
+            )
+
+            val markReadIntent = PendingIntent.getBroadcast(
+                context,
+                requestCode(id, RequestSlotMarkRead),
+                Intent(context, NotificationActionReceiver::class.java).apply {
+                    action = PushConfig.ActionMarkRead
+                    putExtra(PushConfig.ExtraConversationId, conversationId)
+                    putExtra(PushConfig.ExtraMessageId, messageId)
+                    putExtra(PushConfig.ExtraNotificationTag, tag)
+                    putExtra(PushConfig.ExtraNotificationId, id)
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            builder.addAction(
+                0,
+                context.getString(R.string.notification_action_mark_read),
+                markReadIntent,
+            )
+        }
+
         actorIcon(context, message)?.let(builder::setLargeIcon)
 
         runCatching {
-            NotificationManagerCompat.from(context).notify(tag, notificationId(tag), builder.build())
+            NotificationManagerCompat.from(context).notify(tag, id, builder.build())
         }
     }
+
+    fun cancel(context: Context, tag: String?, notificationId: Int) {
+        if (notificationId == 0) return
+        runCatching {
+            val manager = NotificationManagerCompat.from(context)
+            if (tag.isNullOrBlank()) {
+                manager.cancel(notificationId)
+            } else {
+                manager.cancel(tag, notificationId)
+            }
+        }
+    }
+
+    internal fun PushMessage.isMessageNotification(): Boolean =
+        type == TypeMessage || type == TypeMention
+
+    private fun requestCode(notificationId: Int, slot: Int): Int =
+        notificationId * RequestSlots + slot
 
     private suspend fun actorIcon(context: Context, message: PushMessage): Bitmap? {
         if (message.isServiceAccount()) {
@@ -105,4 +165,11 @@ private const val ServiceAvatarPath = "/veronica-avatar.png"
 
     private fun notificationId(tag: String?): Int =
         tag?.hashCode() ?: (System.currentTimeMillis() and Int.MAX_VALUE.toLong()).toInt()
+
+    private const val RequestSlotContent = 0
+    private const val RequestSlotReply = 1
+    private const val RequestSlotMarkRead = 2
+    private const val RequestSlots = 3
+    private const val TypeMessage = "message"
+    private const val TypeMention = "mention"
 }

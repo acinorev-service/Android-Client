@@ -1,14 +1,10 @@
 package ru.fet1sov.akinorev.feature.messages
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import ru.fet1sov.akinorev.R
 import ru.fet1sov.akinorev.model.GroupMember
 import ru.fet1sov.akinorev.ui.components.GroupNoAvatar
@@ -73,28 +69,21 @@ internal fun GroupTypingStatusAvatars(
     size: Dp,
     modifier: Modifier = Modifier,
 ) {
-    val showAvatars = count in 1..MaxGroupTypingUsers && users.size == count
-    if (!showAvatars) {
+    val singleUser = if (count == 1) users.firstOrNull() else null
+    if (singleUser == null) {
         GroupNoAvatar(size = size, modifier = modifier)
         return
     }
-    Row(
+    UserAvatar(
+        avatar = singleUser.avatar,
+        userId = singleUser.userId,
+        username = singleUser.username,
+        size = size,
+        isSubscribed = singleUser.isSubscribed,
+        showSubscriptionBadge = false,
+        shape = CircleShape,
         modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        users.forEach { user ->
-            UserAvatar(
-                avatar = user.avatar,
-                userId = user.userId,
-                username = user.username,
-                size = size,
-                isSubscribed = user.isSubscribed,
-                showSubscriptionBadge = false,
-                shape = CircleShape,
-            )
-        }
-    }
+    )
 }
 
 internal const val MaxGroupTypingUsers = 2

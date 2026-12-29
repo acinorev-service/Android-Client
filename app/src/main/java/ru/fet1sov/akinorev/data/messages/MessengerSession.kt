@@ -113,6 +113,8 @@ interface MessengerSession {
 
     fun markRead(conversationId: String, messageId: String)
 
+    suspend fun markConversationRead(conversationId: String, messageId: String? = null)
+
     fun notifyTyping(conversationId: String)
 
     fun stopTyping(conversationId: String? = null)

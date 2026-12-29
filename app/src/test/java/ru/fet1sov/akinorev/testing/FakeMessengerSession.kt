@@ -187,6 +187,15 @@ class FakeMessengerSession : MessengerSession {
 
     override fun markRead(conversationId: String, messageId: String) = Unit
 
+    val markConversationReadCalls = mutableListOf<Pair<String, String?>>()
+
+    override suspend fun markConversationRead(conversationId: String, messageId: String?) {
+        markConversationReadCalls += conversationId to messageId
+        conversations.value = conversations.value.map {
+            if (it.id == conversationId) it.copy(unread = 0) else it
+        }
+    }
+
     override fun notifyTyping(conversationId: String) = Unit
 
     override fun stopTyping(conversationId: String?) = Unit

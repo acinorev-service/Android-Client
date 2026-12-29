@@ -866,13 +866,7 @@ fun ChatScreen(
             busy = uiState.groupBusy,
             error = uiState.groupError,
             onDismiss = chatViewModel::closeGroupInfo,
-            onEdit = chatViewModel::openGroupEdit,
-            onInvite = chatViewModel::openGroupInvite,
             onLeave = chatViewModel::requestLeaveGroup,
-            onDelete = {
-                chatViewModel.closeGroupInfo()
-                chatViewModel.requestDeleteConversation()
-            },
             onRemoveMember = chatViewModel::removeGroupMember,
         )
     }
@@ -2091,10 +2085,7 @@ private fun GroupInfoDialog(
     busy: Boolean,
     error: String?,
     onDismiss: () -> Unit,
-    onEdit: () -> Unit,
-    onInvite: () -> Unit,
     onLeave: () -> Unit,
-    onDelete: () -> Unit,
     onRemoveMember: (String) -> Unit,
 ) {
     var removeTarget by remember { mutableStateOf<GroupMemberUi?>(null) }
@@ -2220,39 +2211,15 @@ private fun GroupInfoDialog(
                     fontSize = 12.sp,
                 )
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (header.isGroupOwner) {
-                    DialogAction(
-                        label = stringResource(R.string.messages_group_edit),
-                        palette = palette,
-                        enabled = !busy,
-                        onClick = onEdit,
-                        modifier = Modifier.weight(1f),
-                    )
-                    DialogAction(
-                        label = stringResource(R.string.messages_group_add_action),
-                        palette = palette,
-                        enabled = !busy,
-                        onClick = onInvite,
-                        modifier = Modifier.weight(1f),
-                    )
-                    DialogAction(
-                        label = stringResource(R.string.messages_group_delete),
-                        palette = palette,
-                        enabled = !busy,
-                        tint = ChatDangerColor,
-                        onClick = onDelete,
-                        modifier = Modifier.weight(1f),
-                    )
-                } else {
-                    DialogAction(
+            if (!header.isGroupOwner) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    GroupLeaveAction(
                         label = stringResource(R.string.messages_group_leave),
                         palette = palette,
                         enabled = !busy,
-                        tint = ChatDangerColor,
                         onClick = onLeave,
                         modifier = Modifier.weight(1f),
                     )
@@ -2263,11 +2230,10 @@ private fun GroupInfoDialog(
             }
     }
     removeTarget?.let { member ->
-        ConfirmDialog(
-            title = stringResource(R.string.messages_group_remove_title),
-            text = stringResource(R.string.messages_group_remove_hint, member.username),
-            confirmLabel = stringResource(R.string.messages_group_remove_confirm),
+        RemoveMemberDialog(
+            member = member,
             palette = palette,
+            busy = busy,
             onConfirm = {
                 removeTarget = null
                 onRemoveMember(member.userId)
@@ -2278,13 +2244,12 @@ private fun GroupInfoDialog(
 }
 
 @Composable
-private fun DialogAction(
+private fun GroupLeaveAction(
     label: String,
     palette: NavigationPalette,
     enabled: Boolean,
-    modifier: Modifier = Modifier,
-    tint: Color? = null,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Surface(
         onClick = onClick,
@@ -2299,12 +2264,85 @@ private fun DialogAction(
         ) {
             Text(
                 text = label,
-                color = tint ?: palette.textPrimary,
+                color = ChatDangerColor,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+    }
+}
+
+@Composable
+private fun RemoveMemberDialog(
+    member: GroupMemberUi,
+    palette: NavigationPalette,
+    busy: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalSheet(
+        onDismissRequest = onDismiss,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        ModalSheetTitle(text = stringResource(R.string.messages_group_remove_title))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            UserAvatar(
+                avatar = member.avatar,
+                userId = member.userId,
+                username = member.username,
+                size = RemoveMemberAvatarSize,
+                isSubscribed = member.isSubscribed,
+                showSubscriptionBadge = false,
+                shape = CircleShape,
+            )
+            val hasNameStyle = member.isSubscribed ||
+                member.nameColor.isNotBlank() ||
+                member.nameAnimation.isNotBlank()
+            if (hasNameStyle) {
+                ProfileName(
+                    username = member.username,
+                    nameColor = member.nameColor,
+                    nameAnimation = member.nameAnimation,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            } else {
+                Text(
+                    text = member.username,
+                    color = palette.textPrimary,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
+        }
+        Text(
+            text = stringResource(R.string.messages_group_remove_hint_plain),
+            color = palette.textMuted,
+            fontSize = 14.sp,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+        ) {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.messages_cancel), color = palette.textPrimary)
+            }
+            TextButton(onClick = onConfirm, enabled = !busy) {
+                Text(
+                    text = stringResource(R.string.messages_group_remove_confirm),
+                    color = ChatDangerColor,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         }
     }
 }
@@ -2635,6 +2673,7 @@ private fun isDirectContactLink(url: String): Boolean =
 private val ChatPendingColor = Color(0xFFF59E0B)
 private val GroupTypingAvatarSize = 16.dp
 private val TypingIndicatorAvatarSize = 28.dp
+private val RemoveMemberAvatarSize = 36.dp
 private val ChatHeaderHeight = 56.dp
 private val ChatHeaderSidePadding = 8.dp
 private const val HeaderAnimationMillis = 200

@@ -890,6 +890,7 @@
     <string name="messages_group_remove">Удалить из группы</string>
     <string name="messages_group_remove_title">Удалить участника</string>
     <string name="messages_group_remove_hint">Удалить %1$s из группы?</string>
+    <string name="messages_group_remove_hint_plain">Удалить этого участника из группы?</string>
     <string name="messages_group_remove_confirm">Удалить</string>
     <string name="messages_group_removed">Участник удалён</string>
     <string name="messages_group_remove_failed">Не удалось удалить участника</string>

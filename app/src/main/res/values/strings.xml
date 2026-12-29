@@ -877,6 +877,7 @@
     <string name="messages_group_remove">Remove from group</string>
     <string name="messages_group_remove_title">Remove member</string>
     <string name="messages_group_remove_hint">Remove %1$s from the group?</string>
+    <string name="messages_group_remove_hint_plain">Remove this member from the group?</string>
     <string name="messages_group_remove_confirm">Remove</string>
     <string name="messages_group_removed">Member removed</string>
     <string name="messages_group_remove_failed">Could not remove the member</string>

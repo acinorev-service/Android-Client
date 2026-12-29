@@ -62,6 +62,7 @@ import ru.fet1sov.akinorev.ui.components.SkeletonBlock
 import ru.fet1sov.akinorev.ui.components.UCheckbox
 import ru.fet1sov.akinorev.ui.icons.AppIcon
 import ru.fet1sov.akinorev.ui.icons.AppIconKind
+import ru.fet1sov.akinorev.ui.navigation.NavigationBarContentPadding
 import ru.fet1sov.akinorev.ui.navigation.NavigationPalette
 import ru.fet1sov.akinorev.ui.navigation.navigationPalette
 import ru.fet1sov.akinorev.ui.system.findActivity
@@ -218,7 +219,7 @@ fun SettingsScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(NavigationBarContentPadding))
             }
         }
     }

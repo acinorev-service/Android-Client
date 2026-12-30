@@ -6,6 +6,7 @@ import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,6 +44,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -82,6 +84,7 @@ fun PlayScreen(
     gameId: String,
     title: String,
     onBack: () -> Unit,
+    onOpenDeveloper: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     room: String = "",
     viewModel: PlayViewModel = viewModel(factory = PlayViewModel.factory(gameId, title, room)),
@@ -241,6 +244,7 @@ fun PlayScreen(
                     uiState = uiState,
                     palette = palette,
                     onInvite = viewModel::openInvite,
+                    onOpenDeveloper = onOpenDeveloper,
                 )
             }
         }
@@ -346,6 +350,7 @@ private fun PlayToolbar(
     uiState: PlayUiState,
     palette: NavigationPalette,
     onInvite: () -> Unit,
+    onOpenDeveloper: (String) -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -390,14 +395,39 @@ private fun PlayToolbar(
             }
 
             if (game.developerName.isNotBlank()) {
-                Text(
-                    text = "· ${game.developerName}",
-                    color = palette.textMuted,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = 6.dp),
-                )
+                val canOpenDeveloper = game.developerId.isNotBlank()
+                Row(
+                    modifier = Modifier
+                        .padding(start = 6.dp)
+                        .weight(1f, fill = false)
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(
+                            enabled = canOpenDeveloper,
+                            onClick = { onOpenDeveloper(game.developerId) },
+                        )
+                        .padding(horizontal = 2.dp, vertical = 1.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "· ${game.developerName}",
+                        color = palette.textMuted,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textDecoration = if (canOpenDeveloper) {
+                            TextDecoration.Underline
+                        } else {
+                            null
+                        },
+                    )
+                    if (canOpenDeveloper) {
+                        AppIcon(
+                            kind = AppIconKind.ChevronRight,
+                            tint = palette.textMuted,
+                            modifier = Modifier.size(12.dp),
+                        )
+                    }
+                }
             }
 
             game.publishedAtMillis?.let { millis ->

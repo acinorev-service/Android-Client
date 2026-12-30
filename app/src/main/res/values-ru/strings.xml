@@ -1021,6 +1021,19 @@
     <string name="update_notification_open_settings">Открыть настройки</string>
     <string name="update_notification_download_failed_title">Не удалось скачать обновление</string>
     <string name="update_notification_install_failed_title">Не удалось запустить установщик</string>
+
+    <string name="developer_games">Игры</string>
+    <string name="developer_games_count">Игр в каталоге: %1$d</string>
+    <string name="developer_on_platform_since">На платформе с %1$s</string>
+    <string name="developer_no_games">У разработчика пока нет опубликованных игр</string>
+    <string name="developer_load_more">Показать ещё</string>
+    <string name="developer_loading_more">Загружаем…</string>
+    <string name="developer_not_found">Разработчик не найден</string>
+    <string name="developer_not_found_description">Возможно, профиль удалён или ссылка устарела</string>
+    <string name="developer_banned_title">Профиль разработчика заблокирован</string>
+    <string name="developer_banned_body">Этот профиль разработчика получил блокировку сообщества Akinorev и временно недоступен.</string>
+    <string name="developer_load_error">Не удалось загрузить профиль разработчика</string>
+    <string name="developer_retry">Повторить</string>
 </resources>
 
 

@@ -1008,6 +1008,19 @@
     <string name="update_notification_open_settings">Open settings</string>
     <string name="update_notification_download_failed_title">Could not download the update</string>
     <string name="update_notification_install_failed_title">Could not launch the installer</string>
+
+    <string name="developer_games">Games</string>
+    <string name="developer_games_count">Games in the catalog: %1$d</string>
+    <string name="developer_on_platform_since">On the platform since %1$s</string>
+    <string name="developer_no_games">This developer has no published games yet</string>
+    <string name="developer_load_more">Show more</string>
+    <string name="developer_loading_more">Loading…</string>
+    <string name="developer_not_found">Developer not found</string>
+    <string name="developer_not_found_description">The profile may have been deleted or the link is outdated</string>
+    <string name="developer_banned_title">Developer profile banned</string>
+    <string name="developer_banned_body">This developer profile received a community ban from Akinorev and is temporarily unavailable.</string>
+    <string name="developer_load_error">Failed to load the developer profile</string>
+    <string name="developer_retry">Retry</string>
 </resources>
 
 

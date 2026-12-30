@@ -38,6 +38,8 @@ import ru.fet1sov.akinorev.data.remote.dto.CatalogGenreDto
 import ru.fet1sov.akinorev.data.remote.dto.CatalogGenresPayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.CatalogPlatformDto
 import ru.fet1sov.akinorev.data.remote.dto.DepositKeyRequest
+import ru.fet1sov.akinorev.data.remote.dto.DeveloperPayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.DeveloperProfileDto
 import ru.fet1sov.akinorev.data.remote.dto.EmojiDeletedDto
 import ru.fet1sov.akinorev.data.remote.dto.EmojiDto
 import ru.fet1sov.akinorev.data.remote.dto.EmojiListDto
@@ -236,6 +238,14 @@ class FakeAcinorevApi : AcinorevApi {
         { _, _, _, _, _ -> error(404) }
     var onGetGame: suspend (String) -> Response<ApiEnvelope<CatalogGamePayloadDto>> = { error(404) }
     var onGetGenres: suspend () -> Response<ApiEnvelope<CatalogGenresPayloadDto>> = { error(404) }
+    var onGetDeveloper: suspend (String, Int, Int) -> Response<ApiEnvelope<DeveloperPayloadDto>> =
+        { _, _, _ -> error(404) }
+    var onGetDeveloperGames: suspend (
+        String,
+        String,
+        Int,
+        Int,
+    ) -> Response<ApiEnvelope<CatalogGamesPayloadDto>> = { _, _, _, _ -> error(404) }
     var onSearch: suspend (String, Int) -> Response<ApiEnvelope<SearchPayloadDto>> = { _, _ -> error(404) }
     var onGetGamePlayers: suspend (String) -> Response<ApiEnvelope<GamePlayersPayloadDto>> = { error(404) }
     var onStartPlay: suspend (String) -> Response<ApiEnvelope<PlayStatePayloadDto>> = { error(404) }
@@ -512,6 +522,20 @@ class FakeAcinorevApi : AcinorevApi {
     override suspend fun getGame(id: String): Response<ApiEnvelope<CatalogGamePayloadDto>> = onGetGame(id)
 
     override suspend fun getGenres(): Response<ApiEnvelope<CatalogGenresPayloadDto>> = onGetGenres()
+
+    override suspend fun getDeveloper(
+        id: String,
+        limit: Int,
+        offset: Int,
+    ): Response<ApiEnvelope<DeveloperPayloadDto>> = onGetDeveloper(id, limit, offset)
+
+    override suspend fun getDeveloperGames(
+        developerId: String,
+        platform: String,
+        limit: Int,
+        offset: Int,
+    ): Response<ApiEnvelope<CatalogGamesPayloadDto>> =
+        onGetDeveloperGames(developerId, platform, limit, offset)
 
     override suspend fun search(query: String, limit: Int): Response<ApiEnvelope<SearchPayloadDto>> =
         onSearch(query, limit)
@@ -933,5 +957,31 @@ object ApiFixtures {
         total = games.size + developers.size + users.size,
         limit = 20,
         offset = 0,
+    )
+
+    fun developerPayload(
+        id: String = "developer-1",
+        name: String = "Akinorev Studio",
+        handle: String = "acinorev",
+        avatar: String? = "http://localhost:8090/f/dev.png",
+        website: String? = "https://akinorev.su",
+        createdAt: String? = "2025-06-15T10:00:00Z",
+        games: List<CatalogGameDto> = listOf(catalogGame()),
+        total: Int = games.size,
+        limit: Int = 24,
+        offset: Int = 0,
+    ): DeveloperPayloadDto = DeveloperPayloadDto(
+        developer = DeveloperProfileDto(
+            id = id,
+            name = name,
+            handle = handle,
+            avatar = avatar,
+            website = website,
+            createdAt = createdAt,
+            games = games,
+            total = total,
+            limit = limit,
+            offset = offset,
+        ),
     )
 }

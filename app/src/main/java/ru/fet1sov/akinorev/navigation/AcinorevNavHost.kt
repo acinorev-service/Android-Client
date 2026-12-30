@@ -19,6 +19,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import ru.fet1sov.akinorev.feature.community.CommunityScreen
 import ru.fet1sov.akinorev.feature.community.PostDetailScreen
+import ru.fet1sov.akinorev.feature.developers.DeveloperProfileScreen
 import ru.fet1sov.akinorev.feature.emojis.EmojiCreateScreen
 import ru.fet1sov.akinorev.feature.emojis.EmojisScreen
 import ru.fet1sov.akinorev.feature.games.GamesScreen
@@ -44,6 +45,7 @@ import ru.fet1sov.akinorev.feature.update.UpdateViewModel
 import ru.fet1sov.akinorev.feature.wallet.WalletScreen
 import ru.fet1sov.akinorev.model.CommunityDestination
 import ru.fet1sov.akinorev.model.ChatDestination
+import ru.fet1sov.akinorev.model.DeveloperProfileDestination
 import ru.fet1sov.akinorev.model.DevelopersApiDestination
 import ru.fet1sov.akinorev.model.DevelopersDestination
 import ru.fet1sov.akinorev.model.DevelopersGamesDestination
@@ -116,6 +118,11 @@ fun AcinorevNavHost(
                 },
                 onOpenUser = { username ->
                     navController.navigate(ProfileDestination(username = username))
+                },
+                onOpenDeveloper = { developerId ->
+                    navController.navigate(DeveloperProfileDestination(developerId = developerId)) {
+                        launchSingleTop = true
+                    }
                 },
                 onOpenCommunity = {
                     navController.navigate(CommunityDestination) {
@@ -202,6 +209,21 @@ fun AcinorevNavHost(
                 title = destination.title,
                 room = destination.room,
                 onBack = { navController.popBackStack() },
+                onOpenDeveloper = { developerId ->
+                    navController.navigate(DeveloperProfileDestination(developerId = developerId)) {
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+        composable<DeveloperProfileDestination> { entry ->
+            val destination = entry.toRoute<DeveloperProfileDestination>()
+            DeveloperProfileScreen(
+                developerId = destination.developerId,
+                onBack = { navController.popBackStack() },
+                onPlay = { gameId, title ->
+                    navController.navigate(PlayDestination(gameId = gameId, title = title))
+                },
             )
         }
         composable<NotificationsDestination> {

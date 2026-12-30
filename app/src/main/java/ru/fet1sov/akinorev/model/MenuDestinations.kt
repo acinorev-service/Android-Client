@@ -101,6 +101,14 @@ data class ProfileDestination(
 }
 
 @Serializable
+data class DeveloperProfileDestination(
+    val developerId: String,
+) {
+    val path: String
+        get() = "/developers/$developerId"
+}
+
+@Serializable
 data class ChatDestination(
     val conversationId: String,
 ) {

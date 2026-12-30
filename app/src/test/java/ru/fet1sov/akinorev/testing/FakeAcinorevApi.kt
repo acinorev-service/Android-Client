@@ -240,6 +240,12 @@ class FakeAcinorevApi : AcinorevApi {
     var onGetGenres: suspend () -> Response<ApiEnvelope<CatalogGenresPayloadDto>> = { error(404) }
     var onGetDeveloper: suspend (String, Int, Int) -> Response<ApiEnvelope<DeveloperPayloadDto>> =
         { _, _, _ -> error(404) }
+    var onGetDeveloperGames: suspend (
+        String,
+        String,
+        Int,
+        Int,
+    ) -> Response<ApiEnvelope<CatalogGamesPayloadDto>> = { _, _, _, _ -> error(404) }
     var onSearch: suspend (String, Int) -> Response<ApiEnvelope<SearchPayloadDto>> = { _, _ -> error(404) }
     var onGetGamePlayers: suspend (String) -> Response<ApiEnvelope<GamePlayersPayloadDto>> = { error(404) }
     var onStartPlay: suspend (String) -> Response<ApiEnvelope<PlayStatePayloadDto>> = { error(404) }
@@ -522,6 +528,14 @@ class FakeAcinorevApi : AcinorevApi {
         limit: Int,
         offset: Int,
     ): Response<ApiEnvelope<DeveloperPayloadDto>> = onGetDeveloper(id, limit, offset)
+
+    override suspend fun getDeveloperGames(
+        developerId: String,
+        platform: String,
+        limit: Int,
+        offset: Int,
+    ): Response<ApiEnvelope<CatalogGamesPayloadDto>> =
+        onGetDeveloperGames(developerId, platform, limit, offset)
 
     override suspend fun search(query: String, limit: Int): Response<ApiEnvelope<SearchPayloadDto>> =
         onSearch(query, limit)

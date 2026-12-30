@@ -15,7 +15,7 @@ import ru.fet1sov.akinorev.data.developer.DeveloperRepository
 import ru.fet1sov.akinorev.data.remote.AuthError
 import ru.fet1sov.akinorev.data.remote.AuthResult
 import ru.fet1sov.akinorev.model.CatalogGame
-import ru.fet1sov.akinorev.model.DeveloperPage
+import ru.fet1sov.akinorev.model.DeveloperGamesPage
 import ru.fet1sov.akinorev.model.DeveloperProfile
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -28,10 +28,10 @@ class DeveloperProfileViewModelTest {
 
     @Test
     fun load_exposesDeveloperAndGames() = runTest(mainDispatcher) {
-        repository.result = { _, _, _ ->
+        repository.profileResult = { AuthResult.Success(developer()) }
+        repository.gamesResult = { _, _, _ ->
             AuthResult.Success(
-                DeveloperPage(
-                    developer = developer(),
+                DeveloperGamesPage(
                     games = listOf(game("game-1"), game("game-2")),
                     total = 5,
                 ),
@@ -53,21 +53,20 @@ class DeveloperProfileViewModelTest {
 
     @Test
     fun loadMore_appendsUniqueGamesAndUpdatesPageOffset() = runTest(mainDispatcher) {
+        repository.profileResult = { AuthResult.Success(developer()) }
         var call = 0
-        repository.result = { _, _, offset ->
+        repository.gamesResult = { _, _, offset ->
             call += 1
             if (offset == 0) {
                 AuthResult.Success(
-                    DeveloperPage(
-                        developer = developer(),
+                    DeveloperGamesPage(
                         games = listOf(game("game-1")),
                         total = 2,
                     ),
                 )
             } else {
                 AuthResult.Success(
-                    DeveloperPage(
-                        developer = developer(),
+                    DeveloperGamesPage(
                         games = listOf(game("game-1"), game("game-2")),
                         total = 2,
                     ),
@@ -88,14 +87,13 @@ class DeveloperProfileViewModelTest {
         assertEquals(2, state.total)
         assertFalse(state.hasMore)
         assertEquals(2, call)
-        assertEquals(1, repository.offsets[1])
+        assertEquals(1, repository.gameOffsets[1])
     }
 
     @Test
     fun banned_setsBannedState() = runTest(mainDispatcher) {
-        repository.result = { _, _, _ ->
-            AuthResult.Failure(AuthError.Server("developer_banned", 423))
-        }
+        repository.profileResult = { AuthResult.Failure(AuthError.Server("developer_banned", 423)) }
+        repository.gamesResult = { _, _, _ -> AuthResult.Success(DeveloperGamesPage(emptyList(), 0)) }
 
         val viewModel = viewModel()
         advanceUntilIdle()
@@ -108,9 +106,8 @@ class DeveloperProfileViewModelTest {
 
     @Test
     fun notFound_setsNotFoundError() = runTest(mainDispatcher) {
-        repository.result = { _, _, _ ->
-            AuthResult.Failure(AuthError.Server("developer_not_found", 404))
-        }
+        repository.profileResult = { AuthResult.Failure(AuthError.Server("developer_not_found", 404)) }
+        repository.gamesResult = { _, _, _ -> AuthResult.Success(DeveloperGamesPage(emptyList(), 0)) }
 
         val viewModel = viewModel()
         advanceUntilIdle()
@@ -122,16 +119,17 @@ class DeveloperProfileViewModelTest {
 
     @Test
     fun networkError_setsUnavailableErrorAndRetryReloads() = runTest(mainDispatcher) {
-        repository.result = { _, _, _ -> AuthResult.Failure(AuthError.Network) }
+        repository.profileResult = { AuthResult.Failure(AuthError.Network) }
+        repository.gamesResult = { _, _, _ -> AuthResult.Success(DeveloperGamesPage(emptyList(), 0)) }
 
         val viewModel = viewModel()
         advanceUntilIdle()
         assertEquals(DeveloperProfileError.Unavailable, viewModel.uiState.value.loadError)
 
-        repository.result = { _, _, _ ->
+        repository.profileResult = { AuthResult.Success(developer()) }
+        repository.gamesResult = { _, _, _ ->
             AuthResult.Success(
-                DeveloperPage(
-                    developer = developer(),
+                DeveloperGamesPage(
                     games = listOf(game("game-1")),
                     total = 1,
                 ),
@@ -143,7 +141,21 @@ class DeveloperProfileViewModelTest {
         val state = viewModel.uiState.value
         assertNull(state.loadError)
         assertEquals(1, state.games.size)
-        assertEquals(2, repository.requests.size)
+        assertEquals(2, repository.profileRequests.size)
+        assertEquals(2, repository.gameRequests.size)
+    }
+
+    @Test
+    fun gamesFailure_setsUnavailableError() = runTest(mainDispatcher) {
+        repository.profileResult = { AuthResult.Success(developer()) }
+        repository.gamesResult = { _, _, _ -> AuthResult.Failure(AuthError.Server("server_error", 500)) }
+
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(DeveloperProfileError.Unavailable, state.loadError)
+        assertNull(state.developer)
     }
 
     private fun viewModel() = DeveloperProfileViewModel("developer-1", repository)
@@ -174,20 +186,29 @@ class DeveloperProfileViewModelTest {
     )
 
     private class FakeDeveloperRepository : DeveloperRepository {
-        var result: suspend (String, Int, Int) -> AuthResult<DeveloperPage> = { _, _, _ ->
+        var profileResult: suspend (String) -> AuthResult<DeveloperProfile> = {
             AuthResult.Failure(AuthError.Network)
         }
-        val requests = mutableListOf<Triple<String, Int, Int>>()
-        val offsets: List<Int>
-            get() = requests.map { it.third }
+        var gamesResult: suspend (String, Int, Int) -> AuthResult<DeveloperGamesPage> = { _, _, _ ->
+            AuthResult.Failure(AuthError.Network)
+        }
+        val profileRequests = mutableListOf<String>()
+        val gameRequests = mutableListOf<Triple<String, Int, Int>>()
+        val gameOffsets: List<Int>
+            get() = gameRequests.map { it.third }
 
-        override suspend fun fetchDeveloper(
+        override suspend fun fetchDeveloper(id: String): AuthResult<DeveloperProfile> {
+            profileRequests += id
+            return profileResult(id)
+        }
+
+        override suspend fun fetchDeveloperGames(
             id: String,
             limit: Int,
             offset: Int,
-        ): AuthResult<DeveloperPage> {
-            requests += Triple(id, limit, offset)
-            return result(id, limit, offset)
+        ): AuthResult<DeveloperGamesPage> {
+            gameRequests += Triple(id, limit, offset)
+            return gamesResult(id, limit, offset)
         }
     }
 }

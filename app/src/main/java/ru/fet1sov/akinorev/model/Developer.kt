@@ -9,8 +9,7 @@ data class DeveloperProfile(
     val createdAtMillis: Long?,
 )
 
-data class DeveloperPage(
-    val developer: DeveloperProfile,
+data class DeveloperGamesPage(
     val games: List<CatalogGame>,
     val total: Int,
 )

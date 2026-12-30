@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,7 +47,7 @@ class DeveloperProfileViewModel(
             mutableUiState.update { it.copy(isLoadingMore = true) }
             val offset = mutableUiState.value.games.size
             when (
-                val result = developerRepository.fetchDeveloper(
+                val result = developerRepository.fetchDeveloperGames(
                     id = developerId,
                     limit = DeveloperGamesPageSize,
                     offset = offset,
@@ -78,40 +80,60 @@ class DeveloperProfileViewModel(
         )
 
         loadJob = viewModelScope.launch {
-            when (
-                val result = developerRepository.fetchDeveloper(
-                    id = developerId,
-                    limit = DeveloperGamesPageSize,
-                    offset = 0,
-                )
-            ) {
-                is AuthResult.Success -> {
-                    val page = result.value
-                    mutableUiState.update {
-                        it.copy(
-                            isLoading = false,
-                            developer = page.developer,
-                            games = page.games,
-                            total = page.total,
-                            isBanned = false,
-                            loadError = null,
-                        )
-                    }
+            coroutineScope {
+                val profileDeferred = async { developerRepository.fetchDeveloper(developerId) }
+                val gamesDeferred = async {
+                    developerRepository.fetchDeveloperGames(
+                        id = developerId,
+                        limit = DeveloperGamesPageSize,
+                        offset = 0,
+                    )
                 }
 
-                is AuthResult.Failure -> {
-                    val error = result.error
-                    val banned = error.isDeveloperBanned()
-                    mutableUiState.update {
-                        it.copy(
-                            isLoading = false,
-                            isBanned = banned,
-                            loadError = if (banned) {
-                                null
-                            } else {
-                                error.toDeveloperProfileError()
-                            },
-                        )
+                when (val profileResult = profileDeferred.await()) {
+                    is AuthResult.Success -> {
+                        when (val gamesResult = gamesDeferred.await()) {
+                            is AuthResult.Success -> {
+                                val page = gamesResult.value
+                                mutableUiState.update {
+                                    it.copy(
+                                        isLoading = false,
+                                        developer = profileResult.value,
+                                        games = page.games,
+                                        total = page.total,
+                                        isBanned = false,
+                                        loadError = null,
+                                    )
+                                }
+                            }
+
+                            is AuthResult.Failure -> {
+                                val error = gamesResult.error
+                                mutableUiState.update {
+                                    it.copy(
+                                        isLoading = false,
+                                        loadError = error.toDeveloperProfileError(),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    is AuthResult.Failure -> {
+                        gamesDeferred.cancel()
+                        val error = profileResult.error
+                        val banned = error.isDeveloperBanned()
+                        mutableUiState.update {
+                            it.copy(
+                                isLoading = false,
+                                isBanned = banned,
+                                loadError = if (banned) {
+                                    null
+                                } else {
+                                    error.toDeveloperProfileError()
+                                },
+                            )
+                        }
                     }
                 }
             }

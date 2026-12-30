@@ -365,6 +365,14 @@ interface AcinorevApi {
         @Query("offset") offset: Int,
     ): Response<ApiEnvelope<DeveloperPayloadDto>>
 
+    @GET("games")
+    suspend fun getDeveloperGames(
+        @Query("developer_id") developerId: String,
+        @Query("platform") platform: String,
+        @Query("limit") limit: Int,
+        @Query("offset") offset: Int,
+    ): Response<ApiEnvelope<CatalogGamesPayloadDto>>
+
     @GET("search")
     suspend fun search(
         @Query("q") query: String,

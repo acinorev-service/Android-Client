@@ -102,6 +102,7 @@ fun HomeQuickSearch(
     onCancel: () -> Unit,
     onPlay: (String, String) -> Unit,
     onOpenUser: (String) -> Unit,
+    onOpenDeveloper: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val focusManager = LocalFocusManager.current
@@ -239,7 +240,10 @@ fun HomeQuickSearch(
                                             onOpenUser(result.username)
                                         }
 
-                                        is SearchResult.Developer -> Unit
+                                        is SearchResult.Developer -> {
+                                            onQueryChange("")
+                                            onOpenDeveloper(result.id)
+                                        }
                                     }
                                 },
                             )
@@ -290,7 +294,6 @@ private fun QuickSearchResultRow(
     showTopBorder: Boolean,
     onClick: () -> Unit,
 ) {
-    val clickable = result !is SearchResult.Developer
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -304,7 +307,7 @@ private fun QuickSearchResultRow(
                     Modifier
                 },
             )
-            .then(if (clickable) Modifier.clickable(onClick = onClick) else Modifier)
+            .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

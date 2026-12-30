@@ -44,6 +44,7 @@ import ru.fet1sov.akinorev.data.remote.dto.PaymentStatusDto
 import ru.fet1sov.akinorev.data.remote.dto.TopUpRequest
 import ru.fet1sov.akinorev.data.remote.dto.CatalogGamesPayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.CatalogGenresPayloadDto
+import ru.fet1sov.akinorev.data.remote.dto.DeveloperPayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.BlockPayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.CommentLikePayloadDto
 import ru.fet1sov.akinorev.data.remote.dto.CreateCommentRequest
@@ -356,6 +357,13 @@ interface AcinorevApi {
 
     @GET("genres")
     suspend fun getGenres(): Response<ApiEnvelope<CatalogGenresPayloadDto>>
+
+    @GET("developers/{id}")
+    suspend fun getDeveloper(
+        @Path("id") id: String,
+        @Query("limit") limit: Int,
+        @Query("offset") offset: Int,
+    ): Response<ApiEnvelope<DeveloperPayloadDto>>
 
     @GET("search")
     suspend fun search(

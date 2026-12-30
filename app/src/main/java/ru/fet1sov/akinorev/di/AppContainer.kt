@@ -11,6 +11,8 @@ import ru.fet1sov.akinorev.data.catalog.CatalogRepository
 import ru.fet1sov.akinorev.data.catalog.DefaultCatalogRepository
 import ru.fet1sov.akinorev.data.community.CommunityRepository
 import ru.fet1sov.akinorev.data.community.DefaultCommunityRepository
+import ru.fet1sov.akinorev.data.developer.DefaultDeveloperRepository
+import ru.fet1sov.akinorev.data.developer.DeveloperRepository
 import ru.fet1sov.akinorev.data.emojis.ContentResolverEmojiFileSource
 import ru.fet1sov.akinorev.data.emojis.DefaultEmojisRepository
 import ru.fet1sov.akinorev.data.emojis.EmojiFileSource
@@ -89,6 +91,7 @@ interface AppContainer {
     val emojiFileSource: EmojiFileSource
     val libraryRepository: LibraryRepository
     val catalogRepository: CatalogRepository
+    val developerRepository: DeveloperRepository
     val playSessionRepository: PlaySessionRepository
     val gamePlatformRepository: GamePlatformRepository
     val gameUrlResolver: GameUrlResolver
@@ -200,6 +203,13 @@ class DefaultAppContainer(
 
     override val catalogRepository: CatalogRepository by lazy {
         DefaultCatalogRepository(
+            api = networkModule.api,
+            client = apiClient,
+        )
+    }
+
+    override val developerRepository: DeveloperRepository by lazy {
+        DefaultDeveloperRepository(
             api = networkModule.api,
             client = apiClient,
         )

@@ -7,6 +7,7 @@ import ru.fet1sov.akinorev.model.ChatDestination
 import ru.fet1sov.akinorev.model.CreateDestination
 import ru.fet1sov.akinorev.model.DevelopersApiDestination
 import ru.fet1sov.akinorev.model.DevelopersDestination
+import ru.fet1sov.akinorev.model.DeveloperProfileDestination
 import ru.fet1sov.akinorev.model.DevelopersGamesDestination
 import ru.fet1sov.akinorev.model.EmojiCreateDestination
 import ru.fet1sov.akinorev.model.EmojisDestination
@@ -45,6 +46,7 @@ fun NavDestination.toTopLevelDestination(): TopLevelDestination? = when {
     hasRoute<EmojiCreateDestination>() -> MenuDestination
     hasRoute<SettingsDestination>() -> MenuDestination
     hasRoute<ProfileDestination>() -> MenuDestination
+    hasRoute<DeveloperProfileDestination>() -> MenuDestination
     hasRoute<PostDestination>() -> MenuDestination
     hasRoute<LegalInfoDestination>() -> MenuDestination
     hasRoute<LegalDocumentsDestination>() -> MenuDestination

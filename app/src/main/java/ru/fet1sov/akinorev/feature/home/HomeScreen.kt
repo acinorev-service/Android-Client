@@ -77,6 +77,8 @@ import ru.fet1sov.akinorev.feature.search.SearchUiState
 import ru.fet1sov.akinorev.feature.search.SearchViewModel
 import ru.fet1sov.akinorev.model.SearchCategory
 import ru.fet1sov.akinorev.model.SearchResult
+import ru.fet1sov.akinorev.ui.components.CatalogGameCard
+import ru.fet1sov.akinorev.ui.components.CatalogGameCardSkeleton
 import ru.fet1sov.akinorev.ui.components.rememberRefreshWithHaptic
 import ru.fet1sov.akinorev.ui.components.EmojiRichText
 import ru.fet1sov.akinorev.ui.components.LocalNameAnimationsEnabled
@@ -93,32 +95,13 @@ import ru.fet1sov.akinorev.ui.icons.AppIconKind
 import ru.fet1sov.akinorev.ui.navigation.NavigationBarContentPadding
 import ru.fet1sov.akinorev.ui.navigation.NavigationPalette
 import ru.fet1sov.akinorev.ui.navigation.navigationPalette
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.graphics.Path
-import androidx.compose.foundation.border
 import kotlinx.coroutines.launch
-import ru.fet1sov.akinorev.ui.format.rememberReleaseCountdown
-import ru.fet1sov.akinorev.ui.system.LocalUiAnimationsEnabled
-import androidx.compose.animation.core.animateFloat
 
 @Composable
 fun HomeScreen(
     onPlay: (String, String) -> Unit,
     onOpenUser: (String) -> Unit,
+    onOpenDeveloper: (String) -> Unit,
     onOpenCommunity: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
@@ -173,6 +156,7 @@ fun HomeScreen(
                 onClose = closeSearch,
                 onPlay = onPlay,
                 onOpenUser = onOpenUser,
+                onOpenDeveloper = onOpenDeveloper,
             )
         } else {
             CatalogPane(
@@ -184,6 +168,7 @@ fun HomeScreen(
                 onCancelSearch = cancelQuickSearch,
                 onOpenCommunity = onOpenCommunity,
                 onOpenUser = onOpenUser,
+                onOpenDeveloper = onOpenDeveloper,
                 onGenreClick = viewModel::toggleGenre,
                 onRetry = viewModel::retry,
                 onClearFilters = viewModel::clearFilters,
@@ -206,6 +191,7 @@ private fun CatalogPane(
     onCancelSearch: () -> Unit,
     onOpenCommunity: () -> Unit,
     onOpenUser: (String) -> Unit,
+    onOpenDeveloper: (String) -> Unit,
     onGenreClick: (String) -> Unit,
     onRetry: () -> Unit,
     onClearFilters: () -> Unit,
@@ -243,6 +229,7 @@ private fun CatalogPane(
                 onCancel = onCancelSearch,
                 onPlay = onPlay,
                 onOpenUser = onOpenUser,
+                onOpenDeveloper = onOpenDeveloper,
             )
         }
 
@@ -326,7 +313,7 @@ private fun CatalogPane(
 
         when {
             uiState.isLoading -> items(SkeletonCards) {
-                GameCardSkeleton(palette = palette)
+                CatalogGameCardSkeleton(palette = palette)
             }
 
             uiState.isUnavailable -> item(key = ErrorKey, span = { GridItemSpan(maxLineSpan) }) {
@@ -350,10 +337,14 @@ private fun CatalogPane(
 
             else -> {
                 items(uiState.games, key = { it.id }, contentType = { "game" }) { game ->
-                    GameCard(
-                        game = game,
-                        palette = palette,
+                    CatalogGameCard(
+                        title = game.title,
+                        bannerPath = game.bannerPath,
+                        genreSlug = game.genreSlug,
+                        genreTitle = game.genreTitle,
+                        releaseAtMillis = game.releaseAtMillis,
                         onPlay = { onPlay(game.id, game.title) },
+                        palette = palette,
                     )
                 }
 
@@ -386,6 +377,7 @@ private fun SearchPane(
     onClose: () -> Unit,
     onPlay: (String, String) -> Unit,
     onOpenUser: (String) -> Unit,
+    onOpenDeveloper: (String) -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -507,6 +499,7 @@ private fun SearchPane(
                                 palette = palette,
                                 onPlay = onPlay,
                                 onOpenUser = onOpenUser,
+                                onOpenDeveloper = onOpenDeveloper,
                             )
                         }
                     }
@@ -594,6 +587,7 @@ private fun SearchResultRow(
     palette: NavigationPalette,
     onPlay: (String, String) -> Unit,
     onOpenUser: (String) -> Unit,
+    onOpenDeveloper: (String) -> Unit,
 ) {
     when (result) {
         is SearchResult.Game -> SearchRowSurface(
@@ -640,7 +634,10 @@ private fun SearchResultRow(
             }
         }
 
-        is SearchResult.Developer -> SearchRowSurface(palette = palette) {
+        is SearchResult.Developer -> SearchRowSurface(
+            palette = palette,
+            onClick = { onOpenDeveloper(result.id) },
+        ) {
             if (result.avatarPath.isNotBlank()) {
                 RemoteImage(
                     url = resolveMediaUrl(result.avatarPath),
@@ -897,293 +894,6 @@ private fun GenreChip(
 }
 
 @Composable
-private fun GameCard(
-    game: GameCardUi,
-    palette: NavigationPalette,
-    onPlay: () -> Unit,
-) {
-    val density = LocalDensity.current
-    val parallaxRange = with(density) { ParallaxRangeDp.toPx() }
-    var targetX by remember { mutableFloatStateOf(0f) }
-    var targetY by remember { mutableFloatStateOf(0f) }
-    val shiftX by animateFloatAsState(
-        targetValue = targetX,
-        animationSpec = tween(durationMillis = ParallaxSmoothMillis),
-        label = "bannerShiftX",
-    )
-    val shiftY by animateFloatAsState(
-        targetValue = targetY,
-        animationSpec = tween(durationMillis = ParallaxSmoothMillis),
-        label = "bannerShiftY",
-    )
-    val release = rememberReleaseCountdown(game.releaseAtMillis)
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(GameCardHeight)
-            .clip(GameCardShape)
-            .background(palette.activePill)
-            .pointerInput(parallaxRange) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        val change = event.changes.firstOrNull() ?: continue
-                        if (!change.pressed) {
-                            targetX = 0f
-                            targetY = 0f
-                            continue
-                        }
-                        val width = size.width.toFloat()
-                        val height = size.height.toFloat()
-                        if (width <= 0f || height <= 0f) continue
-                        targetX = (0.5f - change.position.x / width) * parallaxRange
-                        targetY = (0.5f - change.position.y / height) * parallaxRange
-                    }
-                }
-            },
-    ) {
-        if (game.bannerPath.isBlank()) {
-            GameBannerPlaceholder(palette = palette)
-        } else {
-            RemoteImage(
-                url = resolveMediaUrl(game.bannerPath),
-                contentDescription = game.title,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        translationX = shiftX
-                        translationY = shiftY
-                        scaleX = ParallaxScale
-                        scaleY = ParallaxScale
-                    },
-                shape = RoundedCornerShape(0.dp),
-                contentScale = ContentScale.Crop,
-                placeholder = { GameBannerPlaceholder(palette = palette) },
-            )
-        }
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        0.45f to Color.Black.copy(alpha = 0.35f),
-                        1f to Color.Black.copy(alpha = 0.85f),
-                    ),
-                ),
-        )
-
-        if (release.pending) {
-            ReleaseBadge(
-                label = stringResource(R.string.release_label),
-                value = release.text,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 8.dp),
-            )
-        }
-
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth()
-                .padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = game.title.uppercase(),
-                color = Color.White,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Black,
-                lineHeight = 19.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-
-            val genreName = genreDisplayName(game.genreSlug, game.genreTitle)
-            if (genreName.isNotBlank()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    AppIcon(
-                        kind = genreIconKind(game.genreSlug),
-                        tint = Color.White.copy(alpha = 0.8f),
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(
-                        text = genreName.uppercase(),
-                        color = Color.White.copy(alpha = 0.8f),
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-
-            if (release.pending) {
-                WaitButton()
-            } else {
-                PlayButton(onPlay = onPlay)
-            }
-        }
-    }
-}
-
-@Composable
-private fun PlayButton(onPlay: () -> Unit) {
-    val animationsEnabled = LocalUiAnimationsEnabled.current
-    val shine = rememberInfiniteTransition(label = "game-button-shine")
-    val progress by shine.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = ShineCycleMillis, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "game-button-shine-progress",
-    )
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(GamePlayColor)
-            .clickable(onClick = onPlay),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (animationsEnabled) {
-            Canvas(modifier = Modifier.matchParentSize()) {
-                val bandWidth = size.width * ShineBandWidth
-                val center = size.width * (ShineStart + (ShineEnd - ShineStart) * progress)
-                val left = center - bandWidth / 2f
-                val skew = size.height * ShineSkewFraction
-                val path = Path().apply {
-                    moveTo(left + skew, 0f)
-                    lineTo(left + bandWidth + skew, 0f)
-                    lineTo(left + bandWidth, size.height)
-                    lineTo(left, size.height)
-                    close()
-                }
-                drawPath(
-                    path = path,
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            Color.White.copy(alpha = ShineAlpha),
-                            Color.Transparent,
-                        ),
-                        startX = left,
-                        endX = left + bandWidth,
-                    ),
-                )
-            }
-        }
-
-        Text(
-            text = stringResource(R.string.game_play),
-            color = Color.White,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Black,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(vertical = 5.dp),
-        )
-    }
-}
-
-@Composable
-private fun WaitButton() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(ReleaseWaitColor),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = stringResource(R.string.release_wait),
-            color = Color.White,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Black,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(vertical = 5.dp),
-        )
-    }
-}
-
-@Composable
-private fun ReleaseBadge(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color.Black.copy(alpha = 0.55f))
-            .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(10.dp))
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = label.uppercase(),
-            color = Color.White.copy(alpha = 0.7f),
-            fontSize = 8.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.3.sp,
-        )
-        Text(
-            text = value.uppercase(),
-            color = Color.White,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Black,
-            lineHeight = 17.sp,
-        )
-    }
-}
-
-@Composable
-private fun GameBannerPlaceholder(palette: NavigationPalette) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(palette.barBorder.copy(alpha = 0.35f)),
-        contentAlignment = Alignment.Center,
-    ) {
-        AppIcon(
-            kind = AppIconKind.Games,
-            tint = palette.textMuted,
-            modifier = Modifier.size(48.dp),
-        )
-    }
-}
-
-@Composable
-private fun GameCardSkeleton(palette: NavigationPalette) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(GameCardHeight)
-            .clip(GameCardShape)
-            .background(palette.activePill),
-    ) {
-        SkeletonBlock(
-            height = GameCardHeight,
-            modifier = Modifier.fillMaxSize(),
-            shape = GameCardShape,
-        )
-
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth()
-                .padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            SkeletonBlock(height = 17.dp, width = 120.dp)
-            SkeletonBlock(height = 12.dp, width = 70.dp)
-            SkeletonBlock(height = 28.dp, shape = RoundedCornerShape(8.dp))
-        }
-    }
-}
-
-@Composable
 private fun CatalogMessage(
     title: String,
     palette: NavigationPalette,
@@ -1249,18 +959,3 @@ private const val CatalogHeaderBaseIndex = 3
 private const val GenresKey = "home-genres"
 private const val ErrorKey = "home-error"
 private const val EmptyKey = "home-empty"
-
-private const val ShineCycleMillis = 3000
-private const val ShineBandWidth = 0.4f
-private const val ShineStart = -0.5f
-private const val ShineEnd = 1.3f
-private const val ShineSkewFraction = 0.35f
-private const val ShineAlpha = 0.35f
-
-private val GameCardHeight = 260.dp
-private val GameCardShape = RoundedCornerShape(15.dp)
-private val GamePlayColor = Color(0xFF0EA800)
-private val ReleaseWaitColor = Color(0xFFF0A800)
-private val ParallaxRangeDp = 18.dp
-private const val ParallaxScale = 1.22f
-private const val ParallaxSmoothMillis = 200
